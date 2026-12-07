@@ -3,6 +3,8 @@
 from fastapi import APIRouter
 
 from modules.auth.api.routes import router as auth_router
+from modules.customers.api.routes import router as customers_router
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(auth_router)
+api_v1_router.include_router(customers_router)

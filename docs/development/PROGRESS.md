@@ -10,7 +10,7 @@
 - [x] Task 1: Create Supabase SQL migrations (`roles`, `users`, `customers`, `products`, `product_aliases`) with RLS and verify via Supabase MCP
 - [x] Task 2: Scaffold modular monolith backend (`apps/api`, `shared/`) with config, DB, exceptions, and response envelope
 - [x] Task 3: Implement Auth & Users modules (`modules/auth`, `modules/users`) with Supabase Auth integration and RBAC + tests
-- [ ] Task 4: Implement Customers module (`modules/customers`) with phone normalization, conflict detection, CSV import, and endpoints + tests
+- [x] Task 4: Implement Customers module (`modules/customers`) with phone normalization, conflict detection, CSV import, and endpoints + tests
 - [ ] Task 5: Implement Products module (`modules/products`) with catalog, aliases, ambiguity detection, search, CSV import, and endpoints + tests
 - [ ] Task 6: Run full test suite, Ruff lint/format, Mypy typecheck, verify Phase 1 criteria, and record reflection
 

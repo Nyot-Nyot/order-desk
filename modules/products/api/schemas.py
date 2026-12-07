@@ -1,6 +1,7 @@
 """Products API Pydantic schemas."""
 
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -69,6 +70,7 @@ class ProductSearchCandidateResponse(BaseModel):
     product: ProductResponse
     match_type: MatchType
     matched_term: str
+    score: float
 
 
 class ProductSearchResponse(BaseModel):
@@ -77,3 +79,24 @@ class ProductSearchResponse(BaseModel):
     query: str
     is_ambiguous: bool
     candidates: list[ProductSearchCandidateResponse]
+
+
+class CreateUnitConversionRequest(BaseModel):
+    """Payload to configure a unit conversion rule."""
+
+    product_identifier: str | None = None
+    from_unit: str = Field(min_length=1, max_length=50)
+    to_unit: str = Field(min_length=1, max_length=50)
+    factor: Decimal = Field(gt=0)
+
+
+class UnitConversionResponse(BaseModel):
+    """Serialized unit conversion rule."""
+
+    id: UUID
+    product_id: UUID | None
+    from_unit: str
+    to_unit: str
+    factor: Decimal
+    is_active: bool
+    created_at: datetime

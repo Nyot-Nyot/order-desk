@@ -484,6 +484,8 @@ Operator harus selalu mengetahui apakah suatu tindakan dilakukan oleh agent atau
 
 ## 6.2 Visual Direction
 
+UI dashboard dibangun menggunakan **HeroUI** (`@heroui/react` + Tailwind CSS) di atas Next.js + TypeScript.
+
 Arah visual yang disarankan:
 
 - Clean, modern B2B SaaS.

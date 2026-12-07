@@ -11,16 +11,17 @@ Source-of-truth documents live under `docs/`:
 - [UI/UX Design](docs/design.md)
 - [Technical Design Document (TDD)](docs/tdd.md)
 
-## Tech Stack (Proposed MVP)
+## Tech Stack
 
-- **Backend:** Python 3.13, FastAPI, SQLAlchemy, Alembic, Pydantic
-- **Database:** PostgreSQL
+- **Backend:** Python 3.13, FastAPI, SQLAlchemy, Pydantic
+- **Database, Auth & Storage:** Supabase (PostgreSQL, Supabase Auth, Supabase Storage)
+- **Migrations:** Supabase SQL migrations (`supabase/migrations/`)
 - **Async Queue:** Redis + Celery
-- **Frontend:** Next.js + TypeScript (planned under `frontend/`)
+- **Frontend:** Next.js + TypeScript + HeroUI (planned under `frontend/`)
 
 ## Local Setup
 
-1. Copy environment variables:
+1. Copy environment variables and fill in your Supabase credentials:
    ```powershell
    Copy-Item .env.example .env
    ```
@@ -28,7 +29,7 @@ Source-of-truth documents live under `docs/`:
    ```powershell
    uv sync
    ```
-3. Start infrastructure services (PostgreSQL & Redis):
+3. Start local Redis (and optional local services) via Docker Compose:
    ```powershell
    docker compose up -d
    ```

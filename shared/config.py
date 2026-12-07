@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     # Queue
     redis_url: str = "redis://localhost:6379/0"
 
+    # Inventory
+    inventory_max_age_minutes: int = 1440
+
 
 @lru_cache
 def get_settings() -> Settings:

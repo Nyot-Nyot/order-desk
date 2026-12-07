@@ -1,0 +1,79 @@
+"""Products API Pydantic schemas."""
+
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from modules.products.domain.rules import MatchType
+
+
+class ProductAliasResponse(BaseModel):
+    """Serialized product alias."""
+
+    id: UUID
+    alias: str
+    normalized_alias: str
+    created_at: datetime
+
+
+class ProductResponse(BaseModel):
+    """Serialized catalog product."""
+
+    id: UUID
+    sku: str
+    name: str
+    brand: str | None
+    description: str | None
+    base_unit: str
+    selling_unit: str
+    status: str
+    aliases: list[ProductAliasResponse]
+    created_at: datetime
+    updated_at: datetime
+
+
+class ProductImportRowErrorResponse(BaseModel):
+    """Error reported for a rejected product CSV row."""
+
+    row_number: int
+    sku: str | None
+    reason: str
+
+
+class ProductImportResponse(BaseModel):
+    """Summary returned after product CSV import."""
+
+    created: int
+    rejected: int
+    errors: list[ProductImportRowErrorResponse]
+
+
+class CreateProductAliasRequest(BaseModel):
+    """Payload to register an alternative product alias."""
+
+    alias: str = Field(min_length=1, max_length=255)
+
+
+class CreateProductAliasResponse(BaseModel):
+    """Alias creation outcome including ambiguity warning."""
+
+    alias: ProductAliasResponse
+    is_ambiguous: bool
+    ambiguous_with_skus: list[str]
+
+
+class ProductSearchCandidateResponse(BaseModel):
+    """Matched product candidate in search results."""
+
+    product: ProductResponse
+    match_type: MatchType
+    matched_term: str
+
+
+class ProductSearchResponse(BaseModel):
+    """Search response exposing ambiguity flag when multiple SKUs match."""
+
+    query: str
+    is_ambiguous: bool
+    candidates: list[ProductSearchCandidateResponse]

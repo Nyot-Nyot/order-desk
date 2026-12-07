@@ -1,0 +1,63 @@
+"""FastAPI dependency injection helpers for DB, Auth, and RBAC."""
+
+from collections.abc import Callable
+from typing import Annotated
+
+from fastapi import Depends, Header
+from sqlalchemy.orm import Session
+
+from modules.auth.application.ports import AuthGateway
+from modules.auth.application.services import AuthService
+from modules.auth.infrastructure.supabase_auth import SupabaseAuthGateway
+from modules.users.domain.entities import AuthenticatedUser
+from modules.users.infrastructure.repositories import UserRepository
+from shared.config import Settings, get_settings
+from shared.database.session import get_db
+from shared.exceptions.errors import AuthenticationError, AuthorizationError
+from shared.security.rbac import Permission, has_permission
+
+
+def get_auth_gateway(settings: Annotated[Settings, Depends(get_settings)]) -> AuthGateway:
+    """Provide configured Supabase Auth gateway."""
+    return SupabaseAuthGateway(settings)
+
+
+def get_auth_service(
+    db: Annotated[Session, Depends(get_db)],
+    gateway: Annotated[AuthGateway, Depends(get_auth_gateway)],
+) -> AuthService:
+    """Provide AuthService instance bound to current request DB session."""
+    return AuthService(gateway=gateway, users=UserRepository(db))
+
+
+def extract_bearer_token(authorization: Annotated[str | None, Header()] = None) -> str:
+    """Parse Bearer token from Authorization header."""
+    if not authorization:
+        raise AuthenticationError(message="Missing Authorization header", code="UNAUTHORIZED")
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        raise AuthenticationError(message="Invalid Authorization header", code="UNAUTHORIZED")
+    return token.strip()
+
+
+def get_current_user(
+    token: Annotated[str, Depends(extract_bearer_token)],
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+) -> AuthenticatedUser:
+    """Resolve and verify the currently authenticated OrderDesk user."""
+    return auth_service.authenticate_token(token)
+
+
+def require_permission(permission: Permission) -> Callable[[AuthenticatedUser], AuthenticatedUser]:
+    """Return a dependency enforcing a specific RBAC permission on the backend."""
+
+    def _checker(
+        user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    ) -> AuthenticatedUser:
+        if not has_permission(user.role, permission):
+            raise AuthorizationError(
+                message=f"Role '{user.role.value}' lacks permission '{permission.value}'",
+            )
+        return user
+
+    return _checker

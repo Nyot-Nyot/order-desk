@@ -3,22 +3,24 @@
 ## Current Milestone
 
 - **Milestone:** Phase 2: Deterministic Order Engine
-- **Status:** Ready to start
+- **Status:** In Progress
+
+### Phase 2 Task Checklist
+
+- [x] Task 1: Create Phase 2 Supabase SQL migration (`unit_conversions`, `price_lists`, `product_prices`, `inventory_records`, `order_tasks`, `order_drafts`, `order_items`) and verify via Supabase MCP
+- [ ] Task 2: Add fuzzy product matching & unit conversion rules (`modules/products`) + unit tests
+- [ ] Task 3: Implement Pricing module (`modules/pricing`) with customer-specific priority, effective date checks, and deterministic decimal calculation + unit tests
+- [ ] Task 4: Implement Inventory module (`modules/inventory`) with stock freshness check and availability validation + unit tests
+- [ ] Task 5: Implement Orders module (`modules/orders`) with draft creation, deterministic validation pipeline, calculation, and `/api/v1/orders*` endpoints + integration tests
+- [ ] Task 6: Run full test suite, Ruff lint/format, Mypy typecheck, verify Phase 2 criteria, and record reflection
 
 ## Completed Milestones
 
 - Project Initialization & Stack Alignment (Git, GitHub `Nyot-Nyot/order-desk`, `uv`, HeroUI + Full Supabase docs)
-- **Phase 1: Foundation** (`supabase/migrations/20261208013600_phase1_foundation.sql`, `shared/`, `apps/api/`, `modules/users`, `modules/auth`, `modules/customers`, `modules/products`)
-  - [x] Task 1: Create Supabase SQL migrations (`roles`, `users`, `customers`, `products`, `product_aliases`) with RLS and verify via Supabase MCP
-  - [x] Task 2: Scaffold modular monolith backend (`apps/api`, `shared/`) with config, DB, exceptions, and response envelope
-  - [x] Task 3: Implement Auth & Users modules (`modules/auth`, `modules/users`) with Supabase Auth integration and RBAC + tests
-  - [x] Task 4: Implement Customers module (`modules/customers`) with phone normalization, conflict detection, CSV import, and endpoints + tests
-  - [x] Task 5: Implement Products module (`modules/products`) with catalog, aliases, ambiguity detection, search, CSV import, and endpoints + tests
-  - [x] Task 6: Run full test suite, Ruff lint/format, Mypy typecheck, verify Phase 1 criteria, and record reflection
+- Phase 1: Foundation (`roles`, `users`, `customers`, `products`, `product_aliases`, Supabase Auth + RBAC)
 
 ## Pending Milestones (from TDD Section 20)
 
-- [ ] Phase 2: Deterministic Order Engine
 - [ ] Phase 3: AI Interpretation
 - [ ] Phase 4: Durable Workflow
 - [ ] Phase 5: Transaction Lifecycle

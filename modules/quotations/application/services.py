@@ -62,6 +62,11 @@ class QuotationService:
             )
         return qt
 
+    def list_quotations_for_order(self, order_identifier: str) -> list[QuotationModel]:
+        """List all quotation versions for an order task."""
+        task = self._orders.get_order(order_identifier)
+        return self._repo.list_for_order(task.id)
+
     def generate_quotation(
         self,
         order_identifier: str,

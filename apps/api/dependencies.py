@@ -11,6 +11,7 @@ from modules.agent.infrastructure.mock_provider import DeterministicMockAIProvid
 from modules.agent.infrastructure.nvidia_nim import NvidiaNimAIProvider
 from modules.auth.application.ports import AuthGateway
 from modules.auth.application.services import AuthService
+from modules.auth.infrastructure.local_demo_auth import LocalDemoAuthGateway
 from modules.auth.infrastructure.supabase_auth import SupabaseAuthGateway
 from modules.integrations.whatsapp.adapter import MockWhatsAppGateway, WhatsAppCloudAdapter
 from modules.integrations.whatsapp.contracts import WhatsAppGateway
@@ -31,8 +32,16 @@ def get_ai_provider(settings: Annotated[Settings, Depends(get_settings)]) -> AIP
     return DeterministicMockAIProvider()
 
 
-def get_auth_gateway(settings: Annotated[Settings, Depends(get_settings)]) -> AuthGateway:
-    """Provide configured Supabase Auth gateway."""
+def get_auth_gateway(
+    settings: Annotated[Settings, Depends(get_settings)],
+    db: Annotated[Session, Depends(get_db)],
+) -> AuthGateway:
+    """Provide configured Auth gateway (Supabase Auth by default, or non-prod local_demo)."""
+    if (
+        settings.auth_mode.strip().lower() == "local_demo"
+        and settings.app_env.strip().lower() != "production"
+    ):
+        return LocalDemoAuthGateway(settings, db)
     return SupabaseAuthGateway(settings)
 
 

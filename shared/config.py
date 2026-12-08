@@ -19,11 +19,15 @@ class Settings(BaseSettings):
     app_env: str = "development"
     app_debug: bool = False
     api_v1_prefix: str = "/api/v1"
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     # Database
     database_url: str = "sqlite:///./orderdesk_dev.db"
 
-    # Supabase Auth & Storage
+    # Auth & Supabase Storage
+    auth_mode: str = "supabase"
+    local_demo_jwt_secret: str = "orderdesk-local-demo-dev-secret-change-me"
+    local_demo_password: str = "demo123"
     supabase_url: str = ""
     supabase_publishable_key: str = ""
     supabase_secret_key: str = ""
@@ -56,6 +60,11 @@ class Settings(BaseSettings):
     ai_model: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
     ai_timeout_seconds: float = 30.0
     ai_max_schema_retries: int = 2
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        """Parse comma-separated CORS origins."""
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
 
 @lru_cache

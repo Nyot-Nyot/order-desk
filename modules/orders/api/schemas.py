@@ -39,6 +39,8 @@ class OrderItemResponse(BaseModel):
     line_number: int
     requested_name: str
     product_id: UUID | None
+    product_sku: str | None = None
+    product_name: str | None = None
     requested_quantity: Decimal
     requested_unit: str
     normalized_quantity: Decimal | None
@@ -74,6 +76,9 @@ class OrderTaskResponse(BaseModel):
     id: UUID
     task_number: str
     customer_id: UUID | None
+    customer_name: str | None = None
+    customer_code: str | None = None
+    conversation_id: UUID | None = None
     workflow_state: str
     validation_status: str
     requires_attention: bool

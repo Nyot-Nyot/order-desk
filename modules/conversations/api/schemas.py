@@ -33,11 +33,16 @@ class ConversationSummaryOut(BaseModel):
 
     id: UUID
     customer_id: UUID | None
+    customer_name: str | None = None
+    customer_code: str | None = None
     channel: str
     external_thread_id: str
     status: str
     unread_count: int
     last_message_at: datetime
+    last_message_preview: str | None = None
+    active_order_task_id: UUID | None = None
+    active_order_task_number: str | None = None
     created_at: datetime
     updated_at: datetime
 

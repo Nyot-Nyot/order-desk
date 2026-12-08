@@ -1,11 +1,14 @@
 """Orders REST endpoints (/api/v1/orders/*)."""
 
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from apps.api.dependencies import get_sales_order_gateway, require_permission
+from modules.customers.infrastructure.models import CustomerModel
 from modules.orders.api.schemas import (
     CreateOrderDraftRequest,
     CreateSalesOrderRequest,
@@ -22,6 +25,7 @@ from modules.orders.application.ports import SalesOrderGateway
 from modules.orders.application.sales_orders import SalesOrderService
 from modules.orders.application.services import OrderDraftService, OrderItemInput
 from modules.orders.infrastructure.models import OrderTaskModel, SalesOrderModel
+from modules.products.infrastructure.models import ProductModel
 from modules.users.domain.entities import AuthenticatedUser
 from shared.config import Settings, get_settings
 from shared.database.session import get_db
@@ -31,7 +35,43 @@ from shared.security.rbac import Permission
 router = APIRouter(prefix="/orders", tags=["orders"])
 
 
-def _to_order_response(task: OrderTaskModel) -> OrderTaskResponse:
+def _load_order_lookups(
+    db: Session,
+    tasks: list[OrderTaskModel],
+) -> tuple[dict[UUID, CustomerModel], dict[UUID, ProductModel]]:
+    customer_ids = {task.customer_id for task in tasks if task.customer_id is not None}
+    product_ids: set[UUID] = set()
+    for task in tasks:
+        if task.draft is not None:
+            for item in task.draft.items:
+                if item.product_id is not None:
+                    product_ids.add(item.product_id)
+
+    customers_by_id: dict[UUID, CustomerModel] = {}
+    if customer_ids:
+        for cust in db.scalars(select(CustomerModel).where(CustomerModel.id.in_(customer_ids))):
+            customers_by_id[cust.id] = cust
+
+    products_by_id: dict[UUID, ProductModel] = {}
+    if product_ids:
+        for prod in db.scalars(select(ProductModel).where(ProductModel.id.in_(product_ids))):
+            products_by_id[prod.id] = prod
+
+    return customers_by_id, products_by_id
+
+
+def _to_order_response(
+    task: OrderTaskModel,
+    *,
+    db: Session | None = None,
+    customers_by_id: dict[UUID, CustomerModel] | None = None,
+    products_by_id: dict[UUID, ProductModel] | None = None,
+) -> OrderTaskResponse:
+    if db is not None and (customers_by_id is None or products_by_id is None):
+        customers_by_id, products_by_id = _load_order_lookups(db, [task])
+    customers_by_id = customers_by_id or {}
+    products_by_id = products_by_id or {}
+
     draft_resp: OrderDraftResponse | None = None
     if task.draft is not None:
         draft_resp = OrderDraftResponse(
@@ -51,6 +91,16 @@ def _to_order_response(task: OrderTaskModel) -> OrderTaskResponse:
                     line_number=item.line_number,
                     requested_name=item.requested_name,
                     product_id=item.product_id,
+                    product_sku=(
+                        products_by_id[item.product_id].sku
+                        if item.product_id and item.product_id in products_by_id
+                        else None
+                    ),
+                    product_name=(
+                        products_by_id[item.product_id].name
+                        if item.product_id and item.product_id in products_by_id
+                        else None
+                    ),
                     requested_quantity=item.requested_quantity,
                     requested_unit=item.requested_unit,
                     normalized_quantity=item.normalized_quantity,
@@ -66,10 +116,14 @@ def _to_order_response(task: OrderTaskModel) -> OrderTaskResponse:
                 for item in task.draft.items
             ],
         )
+    customer = customers_by_id.get(task.customer_id) if task.customer_id else None
     return OrderTaskResponse(
         id=task.id,
         task_number=task.task_number,
         customer_id=task.customer_id,
+        customer_name=customer.name if customer else None,
+        customer_code=customer.customer_code if customer else None,
+        conversation_id=task.conversation_id,
         workflow_state=task.workflow_state,
         validation_status=task.validation_status,
         requires_attention=task.requires_attention,
@@ -110,9 +164,17 @@ def list_orders(
         limit=limit,
         offset=offset,
     )
+    customers_by_id, products_by_id = _load_order_lookups(db, items)
     return ok(
         PaginatedData(
-            items=[_to_order_response(item) for item in items],
+            items=[
+                _to_order_response(
+                    item,
+                    customers_by_id=customers_by_id,
+                    products_by_id=products_by_id,
+                )
+                for item in items
+            ],
             meta=PaginatedMeta(total=total, limit=limit, offset=offset),
         )
     )
@@ -152,7 +214,7 @@ def get_order(
 ) -> ApiResponse[OrderTaskResponse]:
     """Retrieve order task and draft details by UUID or task_number."""
     task = OrderDraftService(db).get_order(order_id)
-    return ok(_to_order_response(task))
+    return ok(_to_order_response(task, db=db))
 
 
 @router.patch("/{order_id}/draft", response_model=ApiResponse[OrderTaskResponse])

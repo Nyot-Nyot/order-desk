@@ -120,6 +120,95 @@ class OrderDraftService:
         self._db.commit()
         return self.get_order(str(task.id))
 
+    def create_pending_clarification_draft(
+        self,
+        *,
+        customer_identifier: str | None = None,
+        whatsapp_number: str | None = None,
+        delivery_address: str | None = None,
+        created_by_user_id: UUID | None = None,
+        unclear_items: list[dict[str, object]],
+        unparsed_segments: list[str] | None = None,
+        issues: list[str],
+    ) -> OrderTaskModel:
+        """Create a waiting_for_customer draft when extracted items lack quantity or unit."""
+        customer, customer_status, customer_reason = self._resolve_customer(
+            customer_identifier=customer_identifier,
+            whatsapp_number=whatsapp_number,
+        )
+        resolved_address = delivery_address or (
+            customer.default_delivery_address if customer else None
+        )
+        all_issues = ([customer_reason] if customer_reason else []) + list(issues)
+        overall = (
+            ValidationStatus.REQUIRES_HUMAN_REVIEW
+            if customer_status == ValidationStatus.REQUIRES_HUMAN_REVIEW
+            else ValidationStatus.REQUIRES_CLARIFICATION
+        )
+
+        task = OrderTaskModel(
+            task_number=f"ORD-TASK-{uuid4().hex[:8].upper()}",
+            customer_id=customer.id if customer else None,
+            workflow_state=workflow_state_for_validation(overall).value,
+            validation_status=overall.value,
+            requires_attention=True,
+            attention_reason="; ".join(all_issues) if all_issues else None,
+            created_by_user_id=created_by_user_id,
+        )
+        draft = OrderDraftModel(
+            order_task=task,
+            customer_id=customer.id if customer else None,
+            delivery_address=resolved_address,
+            validation_status=overall.value,
+            validation_summary={
+                "customer_status": customer_status.value,
+                "customer_reason": customer_reason,
+                "item_count": 0,
+                "unclear_items": unclear_items,
+                "unparsed_segments": unparsed_segments or [],
+                "issues": all_issues,
+            },
+        )
+        task.draft = draft
+        self._orders.create_task(task)
+        self._db.commit()
+        return self.get_order(str(task.id))
+
+    def attach_unclear_items(
+        self,
+        order_id: UUID,
+        *,
+        unclear_items: list[dict[str, object]],
+        unparsed_segments: list[str],
+        extra_issues: list[str],
+    ) -> OrderTaskModel:
+        """Record unclear items/unparsed segments on an existing draft and flag clarification."""
+        task = self.get_order(str(order_id))
+        if task.draft is None:
+            raise NotFoundError(code="DRAFT_NOT_FOUND", message="Order draft not found")
+
+        summary = dict(task.draft.validation_summary or {})
+        raw_issues = summary.get("issues")
+        existing_issues = [str(x) for x in raw_issues] if isinstance(raw_issues, list) else []
+        merged_issues = existing_issues + extra_issues
+        summary["unclear_items"] = unclear_items
+        summary["unparsed_segments"] = unparsed_segments
+        summary["issues"] = merged_issues
+
+        task.draft.validation_summary = summary
+        if task.validation_status not in (
+            ValidationStatus.REQUIRES_HUMAN_REVIEW.value,
+            ValidationStatus.SOURCE_UNAVAILABLE.value,
+            ValidationStatus.INVALID.value,
+        ):
+            task.validation_status = ValidationStatus.REQUIRES_CLARIFICATION.value
+            task.draft.validation_status = ValidationStatus.REQUIRES_CLARIFICATION.value
+            task.workflow_state = WorkflowState.WAITING_FOR_CUSTOMER.value
+        task.requires_attention = True
+        task.attention_reason = "; ".join(str(i) for i in merged_issues) if merged_issues else None
+        self._db.commit()
+        return self.get_order(str(task.id))
+
     def update_draft(
         self,
         order_identifier: str,

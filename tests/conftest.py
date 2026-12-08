@@ -10,8 +10,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from apps.api.dependencies import get_auth_gateway
+from apps.api.dependencies import get_ai_provider, get_auth_gateway
 from apps.api.main import create_app
+from modules.agent.infrastructure.mock_provider import DeterministicMockAIProvider
 from modules.auth.application.ports import AuthSession, VerifiedIdentity
 from modules.users.infrastructure.models import UserModel
 from modules.users.infrastructure.repositories import UserRepository
@@ -102,6 +103,7 @@ def app(db_session: Session, fake_auth: FakeAuthGateway) -> FastAPI:
 
     application.dependency_overrides[get_db] = _override_db
     application.dependency_overrides[get_auth_gateway] = lambda: fake_auth
+    application.dependency_overrides[get_ai_provider] = lambda: DeterministicMockAIProvider()
     return application
 
 

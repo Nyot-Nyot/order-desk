@@ -6,6 +6,9 @@ from typing import Annotated
 from fastapi import Depends, Header
 from sqlalchemy.orm import Session
 
+from modules.agent.application.ports import AIProvider
+from modules.agent.infrastructure.mock_provider import DeterministicMockAIProvider
+from modules.agent.infrastructure.nvidia_nim import NvidiaNimAIProvider
 from modules.auth.application.ports import AuthGateway
 from modules.auth.application.services import AuthService
 from modules.auth.infrastructure.supabase_auth import SupabaseAuthGateway
@@ -15,6 +18,13 @@ from shared.config import Settings, get_settings
 from shared.database.session import get_db
 from shared.exceptions.errors import AuthenticationError, AuthorizationError
 from shared.security.rbac import Permission, has_permission
+
+
+def get_ai_provider(settings: Annotated[Settings, Depends(get_settings)]) -> AIProvider:
+    """Provide configured AIProvider adapter (NVIDIA NIM or deterministic mock)."""
+    if settings.ai_provider.strip().lower() == "nvidia_nim":
+        return NvidiaNimAIProvider(settings)
+    return DeterministicMockAIProvider()
 
 
 def get_auth_gateway(settings: Annotated[Settings, Depends(get_settings)]) -> AuthGateway:

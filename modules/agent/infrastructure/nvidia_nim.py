@@ -82,8 +82,11 @@ class NvidiaNimAIProvider:
         system_prompt = (
             f"{_SECURITY_PREAMBLE}\n"
             "Extract order intent and every requested item from the Indonesian/English B2B "
-            "customer message. NEVER invent missing quantities or units (set null if absent). "
-            "NEVER drop mentioned products that lack quantity/unit; include them with "
+            "customer message. Keep product size/volume descriptors (such as '1 liter', '1 L', "
+            "'5 kg', '600 ml') inside mentioned_name or attributes rather than treating them as "
+            "the order quantity/unit when an order quantity and packaging unit (e.g. '2 dus', "
+            "'5 karung') are present. NEVER invent missing quantities or units (set null if "
+            "absent). NEVER drop mentioned products that lack quantity/unit; include them with "
             "quantity_unclear=true or unit_unclear=true, or place unparseable fragments in "
             "unparsed_segments.\n"
             "Allowed intent values: create_order, clarification_reply, confirm_order, "

@@ -2,17 +2,26 @@
 
 ## Current Milestone
 
-- **Milestone:** Phase 8: Evaluation and Hardening
-- **Status:** Completed (All MVP Milestones Complete)
+- **Milestone:** Phase 9: UI Polish & Operator Completeness (Tahap 1)
+- **Status:** In Progress
 
-### Phase 8 Task Checklist
+### Phase 9 Task Checklist (Tahap 1 — UI Polish & Operator Completeness)
 
-- [x] Task 1: Build deterministic Demo Dataset seeder (`scripts/seed_demo.py`) with 100 products, 20 customers, aliases, unit conversions, price lists, inventory records, and demo users/orders
-- [x] Task 2: Implement AI Evaluation suite (`tests/agent/test_ai_evaluation_metrics.py`) measuring SKU matching accuracy (>=95%), quantity extraction (>=95%), price accuracy (100%), ambiguity detection, and prompt injection resistance
-- [x] Task 3: Implement full End-to-End Scenarios A–G suite (`tests/e2e/test_prd_scenarios.py`) covering all 7 PRD Section 12 MVP acceptance scenarios
-- [x] Task 4: Implement Failure Simulation & Durable Recovery tests (`tests/workflow/test_failure_simulation.py`) covering AI outage/timeout, WhatsApp delivery failure, duplicate events, worker crash/resumption, timeout expiration, approval rejection, and DB rollback
-- [x] Task 5: Implement Performance benchmark & Security review tests (`tests/integration/test_performance_and_security.py`) verifying PRD 10.2 latency targets and TDD 13 security/RBAC/audit invariants
-- [x] Task 6: Run full backend + frontend verification suite, generate evaluation report (`docs/development/EVALUATION.md`), update `PROGRESS.md` & `REFLECTION.md`, and finalize MVP
+- [ ] Task 1: Fix HeroUI + Tailwind theme compilation (`@heroui/theme` explicit dependency & `tailwind.config.ts` content glob), define consistent HeroUI design tokens/navigation in `AppShell`, and verify rendered styles in browser
+- [ ] Task 2: Polish visual hierarchy, spacing, tables, cards, modals, and responsive UX across all dashboard pages (`/login`, `/`, `/orders`, `/orders/[id]`, `/conversations`, `/approvals`, `/exceptions`, `/customers`, `/products`, `/activity`, `/settings`)
+- [ ] Task 3: Add `human_takeover` release-to-AI endpoint (`POST /api/v1/conversations/{id}/release`) and automatic live polling/refresh controls in Conversations & Live Orders
+- [ ] Task 4: Add manual Order Draft creation modal (`/orders` wired to `POST /api/v1/orders/drafts`) and single-record Customer/Product create & edit endpoints and UI forms
+- [ ] Task 5: Upgrade Settings & Governance console (persistent `automation_policies` table + `/api/v1/settings/policies`, user/role management `/api/v1/users`, Sales Order CSV export, and printable Quotation view)
+- [ ] Task 6: Run frontend (`test`, `typecheck`, `lint`, `build`), backend (`ruff`, `mypy`, `pytest`), and live browser verification, then record Phase 9 reflection
+
+### Phase 10 Task Checklist (Tahap 2 — Production Readiness & Live Operations)
+
+- [ ] Task 1: Replace no-op outbox publisher in `apps/worker/tasks/workflow_tasks.py` with real transactional outbox dispatcher routing through `WhatsAppGateway`
+- [ ] Task 2: Add deterministic inventory deduction/reservation on Sales Order creation and configurable external webhook/ERP `SalesOrderGateway` adapter
+- [ ] Task 3: Implement auth refresh-token rotation (`/api/v1/auth/refresh` + automatic frontend retry on expiry) and user provisioning sync with Supabase Auth
+- [ ] Task 4: Add Speech-to-Text (`STTProvider`) port/adapter for WhatsApp audio/voice notes and media metadata persistence
+- [ ] Task 5: Add production Dockerfiles (`api`, `worker`, `frontend`), structured request/correlation logging, and `/health/ready` DB readiness probe
+- [ ] Task 6: Run full backend + frontend + Supabase security advisor + live browser smoke verification, update `PROGRESS.md` & `REFLECTION.md`
 
 ## Completed Milestones
 
@@ -26,9 +35,10 @@
 - Phase 7: Dashboard (Next.js 15 + TypeScript + HeroUI web console under `frontend/`, FastAPI CORS, non-prod `LocalDemoAuthGateway`, `/orders/{id}/quotations` + enriched responses, Overview, Live Orders, Order Detail, 3-panel Conversations, Approval Queue, Exceptions, Customers, Products, Activity Logs, Settings)
 - Phase 8: Evaluation and Hardening (100-product / 20-customer demo seeder, quantitative AI eval metrics, PRD Scenarios A–G E2E suite, failure simulation, performance & security hardening, evaluation report)
 
-## Pending Milestones (from TDD Section 20)
+## Pending Milestones (from TDD Section 20 & Product Completeness Roadmap)
 
-- None (All MVP Phases 1–8 Completed)
+- [ ] Phase 9: UI Polish & Operator Completeness (Tahap 1)
+- [ ] Phase 10: Production Readiness & Live Operations (Tahap 2)
 
 ## Known Blockers
 

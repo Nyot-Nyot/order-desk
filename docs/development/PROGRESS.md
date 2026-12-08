@@ -2,17 +2,20 @@
 
 ## Current Milestone
 
-- **Milestone:** Phase 6: Messaging Integration
+- **Milestone:** Phase 7: Dashboard
 - **Status:** In Progress
 
-### Phase 6 Task Checklist
+### Phase 7 Task Checklist
 
-- [x] Task 1: Create Phase 6 Supabase SQL migration (`conversations`, `messages`, `order_tasks.conversation_id` FK) and verify via Supabase MCP
-- [ ] Task 2: Implement WhatsApp adapter (`modules/integrations/whatsapp/`) with HMAC signature validation, payload normalization, and mock/cloud senders
-- [ ] Task 3: Implement `modules/conversations` & `modules/messaging` (idempotent intake, conversation correlation, operator takeover, delivery status updates)
-- [ ] Task 4: Implement WhatsApp webhook (`/api/v1/webhooks/whatsapp`), Conversations (`/api/v1/conversations*`), and Dashboard summary/exceptions/activity (`/api/v1/dashboard/*`) endpoints
-- [ ] Task 5: Write integration tests for webhook verification, signature checks, duplicate external_message_id deduplication, end-to-end WhatsApp order -> quotation -> confirmation -> sales order, and operator takeover
-- [ ] Task 6: Run full test suite, Ruff lint/format, Mypy typecheck, verify Phase 6 criteria, and record reflection
+- [ ] Task 1: Add CORS middleware to FastAPI backend (`apps/api/main.py`) and read-supporting endpoints/query filters if needed by frontend
+- [ ] Task 2: Scaffold Next.js + TypeScript + Tailwind CSS + HeroUI (`@heroui/react`) + Supabase client (`frontend/`)
+- [ ] Task 3: Implement shared API client, Supabase session / OrderDesk Auth context, and responsive AppShell layout (sidebar, topbar, RBAC navigation)
+- [ ] Task 4: Implement P0 Dashboard Overview (`/dashboard`) with KPI cards, workflow breakdown, exceptions preview, and recent activity feed
+- [ ] Task 5: Implement P0 Live Orders (`/orders` and `/orders/[id]`) with status tabs, timeline, validation breakdown, draft item editing, quotation generation/send, and sales order creation
+- [ ] Task 6: Implement P0 Conversations 3-panel workspace (`/conversations`) with thread filter, chat bubbles (customer/agent/operator), customer+order context panel, takeover button, and manual operator reply
+- [ ] Task 7: Implement P0 Approval Queue (`/approvals`) and Exceptions Queue (`/exceptions`) with approve/reject modal actions
+- [ ] Task 8: Implement P1 Master Data pages (`/customers` and `/products`) with search, detail inspection, and CSV import triggers
+- [ ] Task 9: Run frontend typecheck, ESLint, Next.js production build, and backend verification, then record reflection
 
 ## Completed Milestones
 
@@ -22,10 +25,10 @@
 - Phase 3: AI Interpretation (`modules/agent`, NVIDIA NIM `nvidia/nemotron-3.5-lightning-30b-a3b`, schema retry validation, `POST /api/v1/orders/interpret`, 10-case eval suite)
 - Phase 4: Durable Workflow (`workflow_events`, `tool_executions`, `outbox_events`, `audit_logs`, state machine, resumption, timeout, Celery tasks)
 - Phase 5: Transaction Lifecycle (`quotations`, `customer_confirmations`, `approvals`, `sales_orders`, `sales_order_items`)
+- Phase 6: Messaging Integration (`conversations`, `messages`, WhatsApp Cloud/Mock adapter, HMAC signature validation, webhook deduplication, operator takeover, `/dashboard/*` summary/exceptions/activity APIs)
 
 ## Pending Milestones (from TDD Section 20)
 
-- [ ] Phase 7: Dashboard
 - [ ] Phase 8: Evaluation and Hardening
 
 ## Known Blockers

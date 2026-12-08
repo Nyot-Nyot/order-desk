@@ -133,3 +133,32 @@ Status: Completed
 
 ### Follow-up
 - Phase 6 (Messaging Integration) will implement WhatsApp Business Platform webhook verification/signature validation, `conversations`/`messages` persistence, duplicate `external_message_id` filtering, and outbound delivery status handling.
+
+
+---
+
+## Milestone: Phase 6 — Messaging Integration
+
+Status: Completed
+
+### Implemented
+- `supabase/migrations/20261208115700_phase6_messaging_integration.sql` (`conversations`, `messages`, `order_tasks.conversation_id` FK, RLS verified with 0 security lints).
+- `modules/integrations/whatsapp/` (`WhatsAppGateway`, `WhatsAppCloudAdapter`, `MockWhatsAppGateway`, HMAC-SHA256 `X-Hub-Signature-256` validation, Meta webhook parser).
+- `modules/conversations/` (`ConversationModel`, `MessageModel`, thread listing, detail view, `human_takeover`, manual operator replies with `sender_type="operator"`).
+- `modules/messaging/` (`MessageIntakeService` persisting inbound messages first, filtering duplicate `external_message_id`, routing into order interpretation/clarification/quotation confirmation/cancellation, and updating Meta delivery status callbacks).
+- `modules/dashboard/` (`GET /api/v1/dashboard/summary`, `/dashboard/exceptions`, `/dashboard/activity` computed from `order_tasks`, `approvals`, `sales_orders`, `conversations`, and `audit_logs`).
+- `apps/api/routes/__init__.py` & `tests/integration/test_messaging_and_whatsapp.py` (3 integration tests covering webhook verification/HMAC signature, deduplication, status callbacks, end-to-end WhatsApp order-to-sales-order flow, and operator takeover).
+
+### Technical Decisions
+- Kept `MockWhatsAppGateway` sharing the exact `verify_meta_signature` and `parse_whatsapp_webhook` functions with `WhatsAppCloudAdapter` so signature checks and payload parsing are tested uniformly offline without network flakiness.
+- Configured `QuotationRepository` read queries with `populate_existing=True` so freshly committed `CustomerConfirmationModel` rows are immediately visible to subsequent `SalesOrderService` checks within the same request/webhook session.
+- Mapped `DashboardService` attention/completion filters strictly to `WorkflowState` enum values (`completed`, `human_required`, `waiting_for_customer`, `blocked`, `failed`).
+
+### Discoveries
+- SQLAlchemy sessions configured with `expire_on_commit=False` keep `selectinload` collections stale across commits in the same session unless `populate_existing=True` or explicit expiration is applied.
+
+### Problems and Limitations
+- Outbound media/template attachments and multi-turn image OCR are out of scope for MVP (text/interactive messages handled; unsupported media types receive a polite Indonesian text fallback).
+
+### Follow-up
+- Phase 7 (Dashboard) will build the Next.js + TypeScript + HeroUI web application (`frontend/`) consuming `/api/v1/*` and add FastAPI CORS configuration.

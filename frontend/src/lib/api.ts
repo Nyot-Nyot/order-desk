@@ -1,0 +1,296 @@
+import type {
+  ActivityItem,
+  ApiResponse,
+  ApprovalItem,
+  ConversationDetail,
+  ConversationMessage,
+  ConversationSummary,
+  CustomerImportResult,
+  CustomerRecord,
+  DashboardSummary,
+  ExceptionItem,
+  LoginResponse,
+  OrderTask,
+  PaginatedData,
+  ProductImportResult,
+  ProductRecord,
+  ProductSearchResult,
+  Quotation,
+  SalesOrder,
+  TimelineEntry,
+  UnitConversionRecord,
+  UserProfile,
+} from "@/types/api";
+
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") || "http://localhost:8000/api/v1";
+
+export class ApiClientError extends Error {
+  readonly code: string;
+  readonly status: number;
+  readonly details?: unknown;
+
+  constructor(code: string, message: string, status: number, details?: unknown) {
+    super(message);
+    this.code = code;
+    this.status = status;
+    this.details = details;
+  }
+}
+
+async function request<T>(
+  path: string,
+  options: {
+    method?: string;
+    token?: string | null;
+    body?: unknown;
+    formData?: FormData;
+  } = {},
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (options.token) {
+    headers.Authorization = `Bearer ${options.token}`;
+  }
+  let body: BodyInit | undefined;
+  if (options.formData) {
+    body = options.formData;
+  } else if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(options.body);
+  }
+
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    method: options.method ?? "GET",
+    headers,
+    body,
+    cache: "no-store",
+  });
+
+  let payload: ApiResponse<T> | null = null;
+  try {
+    payload = (await res.json()) as ApiResponse<T>;
+  } catch {
+    throw new ApiClientError(
+      "NETWORK_PARSE_ERROR",
+      `Unexpected response from server (${res.status})`,
+      res.status,
+    );
+  }
+
+  if (!res.ok || !payload.success || payload.data === null) {
+    throw new ApiClientError(
+      payload.error?.code ?? "API_ERROR",
+      payload.error?.message ?? `Request failed (${res.status})`,
+      res.status,
+      payload.error?.details,
+    );
+  }
+
+  return payload.data;
+}
+
+export const api = {
+  health: async (): Promise<{ status: string; service: string }> => {
+    const rootUrl = API_BASE_URL.replace(/\/api\/v1$/, "");
+    const res = await fetch(`${rootUrl}/health`, { cache: "no-store" });
+    const payload = (await res.json()) as ApiResponse<{ status: string; service: string }>;
+    if (!res.ok || !payload.success || !payload.data) {
+      throw new ApiClientError("HEALTH_ERROR", "Backend health check failed", res.status);
+    }
+    return payload.data;
+  },
+
+  login: (email: string, password: string) =>
+    request<LoginResponse>("/auth/login", { method: "POST", body: { email, password } }),
+
+  logout: (token: string) =>
+    request<{ logged_out: boolean }>("/auth/logout", { method: "POST", token }),
+
+  me: (token: string) => request<UserProfile>("/auth/me", { token }),
+
+  getDashboardSummary: (token: string) => request<DashboardSummary>("/dashboard/summary", { token }),
+
+  getDashboardExceptions: (token: string, limit = 50, offset = 0) =>
+    request<PaginatedData<ExceptionItem>>(
+      `/dashboard/exceptions?limit=${limit}&offset=${offset}`,
+      { token },
+    ),
+
+  getDashboardActivity: (token: string, limit = 30, offset = 0) =>
+    request<PaginatedData<ActivityItem>>(`/dashboard/activity?limit=${limit}&offset=${offset}`, {
+      token,
+    }),
+
+  listOrders: (
+    token: string,
+    params: { workflow_state?: string; search?: string; limit?: number; offset?: number } = {},
+  ) => {
+    const qs = new URLSearchParams();
+    if (params.workflow_state) qs.set("workflow_state", params.workflow_state);
+    if (params.search) qs.set("search", params.search);
+    qs.set("limit", String(params.limit ?? 50));
+    qs.set("offset", String(params.offset ?? 0));
+    return request<PaginatedData<OrderTask>>(`/orders?${qs.toString()}`, { token });
+  },
+
+  getOrder: (token: string, orderId: string) => request<OrderTask>(`/orders/${orderId}`, { token }),
+
+  getOrderTimeline: (token: string, orderId: string) =>
+    request<TimelineEntry[]>(`/orders/${orderId}/timeline`, { token }),
+
+  getOrderQuotations: (token: string, orderId: string) =>
+    request<Quotation[]>(`/orders/${orderId}/quotations`, { token }),
+
+  getOrderSalesOrder: (token: string, orderId: string) =>
+    request<SalesOrder>(`/orders/${orderId}/sales-order`, { token }),
+
+  updateOrderDraft: (
+    token: string,
+    orderId: string,
+    body: {
+      delivery_address?: string | null;
+      items?: Array<{ product_query: string; sku?: string | null; quantity: number; unit: string }>;
+    },
+  ) => request<OrderTask>(`/orders/${orderId}/draft`, { method: "PATCH", token, body }),
+
+  cancelOrder: (token: string, orderId: string) =>
+    request<OrderTask>(`/orders/${orderId}/cancel`, { method: "POST", token }),
+
+  generateQuotation: (token: string, orderId: string) =>
+    request<Quotation>(`/orders/${orderId}/quotation`, { method: "POST", token }),
+
+  sendQuotation: (token: string, quotationId: string) =>
+    request<Quotation>(`/quotations/${quotationId}/send`, { method: "POST", token }),
+
+  confirmQuotation: (
+    token: string,
+    quotationId: string,
+    body: { decision: "confirmed" | "rejected" | "change_requested"; idempotency_key: string; raw_response?: string },
+  ) =>
+    request<{ quotation: Quotation; deduplicated: boolean }>(
+      `/quotations/${quotationId}/confirm`,
+      { method: "POST", token, body },
+    ),
+
+  createSalesOrder: (token: string, orderId: string) =>
+    request<{ sales_order: SalesOrder; deduplicated: boolean }>(
+      `/orders/${orderId}/sales-order`,
+      { method: "POST", token, body: {} },
+    ),
+
+  reconcileSalesOrder: (token: string, orderId: string) =>
+    request<SalesOrder>(`/orders/${orderId}/sales-order/reconcile`, { method: "POST", token }),
+
+  listConversations: (token: string, params: { status?: string; limit?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.status) qs.set("status", params.status);
+    qs.set("limit", String(params.limit ?? 50));
+    return request<PaginatedData<ConversationSummary>>(`/conversations?${qs.toString()}`, {
+      token,
+    });
+  },
+
+  getConversation: (token: string, conversationId: string) =>
+    request<ConversationDetail>(`/conversations/${conversationId}`, { token }),
+
+  takeoverConversation: (token: string, conversationId: string) =>
+    request<ConversationDetail>(`/conversations/${conversationId}/takeover`, {
+      method: "POST",
+      token,
+    }),
+
+  sendOperatorMessage: (
+    token: string,
+    conversationId: string,
+    body: { text: string; order_task_id?: string | null },
+  ) =>
+    request<ConversationMessage>(`/conversations/${conversationId}/messages`, {
+      method: "POST",
+      token,
+      body,
+    }),
+
+  listApprovals: (token: string, params: { status?: string; limit?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.status) qs.set("status", params.status);
+    qs.set("limit", String(params.limit ?? 50));
+    return request<PaginatedData<ApprovalItem>>(`/approvals?${qs.toString()}`, { token });
+  },
+
+  approveRequest: (token: string, approvalId: string, note?: string) =>
+    request<ApprovalItem>(`/approvals/${approvalId}/approve`, {
+      method: "POST",
+      token,
+      body: note ? { note } : {},
+    }),
+
+  rejectRequest: (token: string, approvalId: string, note?: string) =>
+    request<ApprovalItem>(`/approvals/${approvalId}/reject`, {
+      method: "POST",
+      token,
+      body: note ? { note } : {},
+    }),
+
+  listCustomers: (token: string, params: { search?: string; status?: string; limit?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.search) qs.set("search", params.search);
+    if (params.status) qs.set("status", params.status);
+    qs.set("limit", String(params.limit ?? 100));
+    return request<PaginatedData<CustomerRecord>>(`/customers?${qs.toString()}`, { token });
+  },
+
+  importCustomersCsv: (token: string, file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return request<CustomerImportResult>("/customers/import", {
+      method: "POST",
+      token,
+      formData,
+    });
+  },
+
+  listProducts: (token: string, params: { search?: string; status?: string; limit?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.search) qs.set("search", params.search);
+    if (params.status) qs.set("status", params.status);
+    qs.set("limit", String(params.limit ?? 100));
+    return request<PaginatedData<ProductRecord>>(`/products?${qs.toString()}`, { token });
+  },
+
+  searchProducts: (token: string, query: string) =>
+    request<ProductSearchResult>(`/products/search?q=${encodeURIComponent(query)}`, { token }),
+
+  addProductAlias: (token: string, productId: string, alias: string) =>
+    request<{ is_ambiguous: boolean; ambiguous_with_skus: string[] }>(
+      `/products/${productId}/aliases`,
+      { method: "POST", token, body: { alias } },
+    ),
+
+  listUnitConversions: (token: string, productIdentifier?: string) => {
+    const qs = productIdentifier
+      ? `?product_identifier=${encodeURIComponent(productIdentifier)}`
+      : "";
+    return request<UnitConversionRecord[]>(`/products/unit-conversions${qs}`, { token });
+  },
+
+  importProductsCsv: (token: string, file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return request<ProductImportResult>("/products/import", {
+      method: "POST",
+      token,
+      formData,
+    });
+  },
+
+  listAuditLogs: (
+    token: string,
+    params: { order_task_id?: string; entity_type?: string; limit?: number } = {},
+  ) => {
+    const qs = new URLSearchParams();
+    if (params.order_task_id) qs.set("order_task_id", params.order_task_id);
+    if (params.entity_type) qs.set("entity_type", params.entity_type);
+    qs.set("limit", String(params.limit ?? 100));
+    return request<PaginatedData<ActivityItem>>(`/audit-logs?${qs.toString()}`, { token });
+  },
+};

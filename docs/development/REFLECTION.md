@@ -162,3 +162,31 @@ Status: Completed
 
 ### Follow-up
 - Phase 7 (Dashboard) will build the Next.js + TypeScript + HeroUI web application (`frontend/`) consuming `/api/v1/*` and add FastAPI CORS configuration.
+
+---
+
+## Milestone: Phase 7 — Dashboard
+
+Status: Completed
+
+### Implemented
+- Backend API readiness (`apps/api/main.py`, `shared/config.py`, `apps/api/dependencies.py`): added configurable `CORSMiddleware`, `LocalDemoAuthGateway` (strictly blocked when `app_env == "production"`), `GET /api/v1/orders/{order_id}/quotations`, and additive optional enrichment fields (`customer_name`, `customer_code`, `conversation_id`, `product_sku`, `product_name`) on order, conversation, and approval responses.
+- Next.js 15 + TypeScript + HeroUI (`@heroui/react@2.8.10` + Tailwind CSS) application under `frontend/` with typed API client (`src/lib/api.ts`), session auth provider (`src/lib/auth.tsx`), RBAC capability map (`src/lib/rbac.ts`), and responsive `AppShell`.
+- P0 operational screens: Overview (`/`), Live Orders (`/orders`), Order Detail (`/orders/[id]` with visual separation of mutable Draft vs verified Sales Order, draft editor modal, quotation lifecycle actions, and chronological workflow/audit timeline), 3-panel Conversations (`/conversations` with takeover and manual operator replies), Approval Queue (`/approvals`), and Exceptions (`/exceptions`).
+- P1/P2 screens: Customers (`/customers` + CSV import), Products (`/products` + match tester + alias/unit conversion inspection + CSV import), Activity Logs (`/activity`), and Settings (`/settings`).
+- Frontend unit tests (`frontend/src/__tests__/lib.test.ts`), TypeScript typecheck, ESLint, and production `next build` all passing.
+
+### Technical Decisions
+- Used system font stack variables instead of `next/font/google` so `next build` succeeds deterministically in offline/sandboxed CI environments without external Google Fonts requests.
+- Enriched list responses using bulk `IN (...)` queries in API route helpers to preserve zero-N+1 query behavior while keeping domain/service contracts intact.
+- Kept `LocalDemoAuthGateway` opt-in (`AUTH_MODE=local_demo`) and explicitly disallowed in `production` so local/demo evaluation works without exposing Supabase secrets while production remains strictly Supabase Auth.
+
+### Discoveries
+- `@heroui/react@2.8.10` bundles nested Tailwind v4 types inside its package, requiring a narrow plugin type assertion in `tailwind.config.ts` when paired with Tailwind v3.4.
+- ESLint flat config needed explicit `.next/**` and `next-env.d.ts` ignores so `eslint .` does not lint generated Next.js build output.
+
+### Problems and Limitations
+- Live browser Playwright E2E against a running Next.js + FastAPI pair is not bundled in Phase 7; frontend verification currently covers TypeScript compilation, ESLint, production build, and Node unit tests alongside backend `TestClient` integration tests.
+
+### Follow-up
+- Phase 8 (Evaluation and Hardening) will deliver the 100-product / 20-customer demo dataset seeder, quantitative AI & product-matching evaluation suite, PRD Scenarios A–G E2E tests, failure simulation tests, performance benchmarks, and security review.

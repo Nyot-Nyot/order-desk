@@ -1,0 +1,370 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Button, Card, CardBody, CardHeader, Progress } from "@heroui/react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Inbox,
+  RefreshCw,
+} from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
+import { StatusBadge } from "@/components/StatusBadge";
+import { api, ApiClientError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { formatCurrency, formatRelativeTime, humanizeSnakeCase } from "@/lib/format";
+import type { ActivityItem, ApprovalItem, DashboardSummary, ExceptionItem } from "@/types/api";
+
+export default function OverviewPage() {
+  const { token } = useAuth();
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [exceptions, setExceptions] = useState<ExceptionItem[]>([]);
+  const [activity, setActivity] = useState<ActivityItem[]>([]);
+  const [pendingApprovals, setPendingApprovals] = useState<ApprovalItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadOverview = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const [sumRes, excRes, actRes, aprRes] = await Promise.all([
+        api.getDashboardSummary(token),
+        api.getDashboardExceptions(token, 6, 0),
+        api.getDashboardActivity(token, 10, 0),
+        api.listApprovals(token, { status: "pending", limit: 5 }),
+      ]);
+      setSummary(sumRes);
+      setExceptions(excRes.items);
+      setActivity(actRes.items);
+      setPendingApprovals(aprRes.items);
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Failed to load dashboard overview");
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    void loadOverview();
+  }, [loadOverview]);
+
+  const totalTasks = summary
+    ? Object.values(summary.state_counts).reduce((acc, count) => acc + count, 0)
+    : 0;
+  const awaitingCustomerCount = summary?.state_counts.waiting_for_customer ?? 0;
+  const completedTotal = summary?.state_counts.completed ?? 0;
+  const stpRate =
+    totalTasks > 0 ? Math.round(((summary?.auto_processed_orders ?? 0) / totalTasks) * 100) : 0;
+  const interventionRate =
+    totalTasks > 0
+      ? Math.round(((summary?.orders_needing_attention ?? 0) / totalTasks) * 100)
+      : 0;
+
+  return (
+    <AppShell
+      title="Operations Overview"
+      subtitle="Real-time visibility into WhatsApp order processing, exceptions, and approvals"
+      actions={
+        <Button
+          size="sm"
+          variant="bordered"
+          startContent={<RefreshCw className="h-3.5 w-3.5" />}
+          onPress={loadOverview}
+          isLoading={loading}
+        >
+          Refresh
+        </Button>
+      }
+    >
+      {loading && !summary ? (
+        <LoadingState message="Loading operational summary…" />
+      ) : error ? (
+        <ErrorState message={error} onRetry={loadOverview} />
+      ) : (
+        <div className="space-y-6">
+          {/* KPI Summary Cards */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Link href="/orders" className="block">
+              <Card className="border border-slate-200 shadow-none transition hover:border-slate-300">
+                <CardBody className="p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                      Orders Received Today
+                    </span>
+                    <Inbox className="h-4 w-4 text-[#0F4C81]" />
+                  </div>
+                  <p className="mt-2 text-3xl font-semibold text-slate-900">
+                    {summary?.orders_received_today ?? 0}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {summary?.open_conversations ?? 0} active WhatsApp threads
+                  </p>
+                </CardBody>
+              </Card>
+            </Link>
+
+            <Link href="/orders?state=completed" className="block">
+              <Card className="border border-slate-200 shadow-none transition hover:border-slate-300">
+                <CardBody className="p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                      Orders Completed
+                    </span>
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                  </div>
+                  <p className="mt-2 text-3xl font-semibold text-slate-900">
+                    {summary?.sales_orders_created_today ?? 0}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {completedTotal} total verified sales orders
+                  </p>
+                </CardBody>
+              </Card>
+            </Link>
+
+            <Link href="/orders?state=waiting_for_customer" className="block">
+              <Card className="border border-slate-200 shadow-none transition hover:border-slate-300">
+                <CardBody className="p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                      Awaiting Confirmation
+                    </span>
+                    <Clock className="h-4 w-4 text-amber-600" />
+                  </div>
+                  <p className="mt-2 text-3xl font-semibold text-slate-900">
+                    {awaitingCustomerCount}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Clarifications &amp; sent quotations
+                  </p>
+                </CardBody>
+              </Card>
+            </Link>
+
+            <Link href="/exceptions" className="block">
+              <Card className="border border-slate-200 shadow-none transition hover:border-slate-300">
+                <CardBody className="p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                      Requires Attention
+                    </span>
+                    <AlertTriangle className="h-4 w-4 text-red-600" />
+                  </div>
+                  <p className="mt-2 text-3xl font-semibold text-slate-900">
+                    {summary?.orders_needing_attention ?? 0}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {summary?.pending_approvals ?? 0} pending approvals
+                  </p>
+                </CardBody>
+              </Card>
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            {/* Attention Required Panel */}
+            <Card className="border border-slate-200 shadow-none lg:col-span-2">
+              <CardHeader className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900">Attention Required</h2>
+                  <p className="text-xs text-slate-500">
+                    Tasks waiting on clarification, human review, or internal approval
+                  </p>
+                </div>
+                <Button
+                  as={Link}
+                  href="/exceptions"
+                  size="sm"
+                  variant="light"
+                  endContent={<ArrowRight className="h-3.5 w-3.5" />}
+                >
+                  View all
+                </Button>
+              </CardHeader>
+              <CardBody className="p-5">
+                {exceptions.length === 0 && pendingApprovals.length === 0 ? (
+                  <EmptyState
+                    title="No items require attention"
+                    description="All active orders are progressing through automated validation and confirmation."
+                  />
+                ) : (
+                  <div className="space-y-3">
+                    {pendingApprovals.map((apr) => (
+                      <Link
+                        key={apr.id}
+                        href="/approvals"
+                        className="flex items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 transition hover:bg-amber-50"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-semibold text-slate-900">
+                              {apr.task_number ?? apr.order_task_id.slice(0, 8)}
+                            </span>
+                            <StatusBadge status="waiting_for_approval" label="Approval Required" />
+                          </div>
+                          <p className="truncate text-xs text-slate-700">
+                            {apr.customer_name ?? "Customer"} &mdash; {apr.reason}
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-xs font-medium text-[#0F4C81]">
+                          Review &rarr;
+                        </span>
+                      </Link>
+                    ))}
+
+                    {exceptions.map((item) => (
+                      <Link
+                        key={item.order_task_id}
+                        href={`/orders/${item.order_task_id}`}
+                        className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-3.5 transition hover:border-slate-300"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs font-semibold text-slate-900">
+                              {item.task_number}
+                            </span>
+                            <StatusBadge status={item.workflow_state} />
+                            <StatusBadge status={item.validation_status} />
+                          </div>
+                          <p className="truncate text-xs text-slate-600">
+                            {item.customer_name ?? "Unidentified Customer"}
+                            {item.attention_reason ? ` — ${item.attention_reason}` : ""}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="text-xs font-semibold text-slate-900">
+                            {formatCurrency(item.total_amount)}
+                          </p>
+                          <p className="text-[11px] text-slate-400">
+                            {formatRelativeTime(item.updated_at)}
+                          </p>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </CardBody>
+            </Card>
+
+            {/* Automation Performance Panel */}
+            <Card className="border border-slate-200 shadow-none">
+              <CardHeader className="border-b border-slate-100 px-5 py-4">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900">Automation Performance</h2>
+                  <p className="text-xs text-slate-500">Workflow throughput &amp; state breakdown</p>
+                </div>
+              </CardHeader>
+              <CardBody className="space-y-5 p-5">
+                <div className="space-y-2">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-slate-600">Straight-Through Processing</span>
+                    <span className="font-semibold text-slate-900">{stpRate}%</span>
+                  </div>
+                  <Progress value={stpRate} color="success" size="sm" aria-label="STP Rate" />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-slate-600">Human Intervention Rate</span>
+                    <span className="font-semibold text-slate-900">{interventionRate}%</span>
+                  </div>
+                  <Progress
+                    value={interventionRate}
+                    color="warning"
+                    size="sm"
+                    aria-label="Human Intervention Rate"
+                  />
+                </div>
+
+                <div className="space-y-2 pt-2 border-t border-slate-100">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    Workflow States ({totalTasks} total)
+                  </p>
+                  {totalTasks === 0 ? (
+                    <p className="text-xs text-slate-500">No workflow tasks recorded yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {Object.entries(summary?.state_counts ?? {}).map(([state, count]) => (
+                        <div key={state} className="flex items-center justify-between text-xs">
+                          <span className="text-slate-600">{humanizeSnakeCase(state)}</span>
+                          <span className="font-mono font-semibold text-slate-900">{count}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </CardBody>
+            </Card>
+          </div>
+
+          {/* Live Order Activity Feed */}
+          <Card className="border border-slate-200 shadow-none">
+            <CardHeader className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">Live Order Activity</h2>
+                <p className="text-xs text-slate-500">
+                  Append-only system, AI agent, and operator audit events
+                </p>
+              </div>
+              <Button
+                as={Link}
+                href="/activity"
+                size="sm"
+                variant="light"
+                endContent={<ArrowRight className="h-3.5 w-3.5" />}
+              >
+                Full audit log
+              </Button>
+            </CardHeader>
+            <CardBody className="p-5">
+              {activity.length === 0 ? (
+                <EmptyState
+                  title="No recent activity"
+                  description="System events and operator decisions will appear here as orders arrive."
+                />
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {activity.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                    >
+                      <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                        <StatusBadge status={ev.actor_type} label={ev.actor_type.toUpperCase()} />
+                        <span className="text-sm font-medium text-slate-900">
+                          {humanizeSnakeCase(ev.action)}
+                        </span>
+                        <span className="font-mono text-xs text-slate-500">
+                          {ev.entity_type}:{ev.entity_id.slice(0, 14)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        {ev.order_task_id && (
+                          <Link
+                            href={`/orders/${ev.order_task_id}`}
+                            className="text-xs font-medium text-[#0F4C81] hover:underline"
+                          >
+                            Open Order
+                          </Link>
+                        )}
+                        <span className="font-mono text-[11px] text-slate-400">
+                          {formatRelativeTime(ev.created_at)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardBody>
+          </Card>
+        </div>
+      )}
+    </AppShell>
+  );
+}

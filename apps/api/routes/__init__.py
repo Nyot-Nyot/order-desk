@@ -8,6 +8,7 @@ from modules.auth.api.routes import router as auth_router
 from modules.customers.api.routes import router as customers_router
 from modules.orders.api.routes import router as orders_router
 from modules.products.api.routes import router as products_router
+from modules.workflows.api.routes import router as workflows_router
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(auth_router)
@@ -15,4 +16,5 @@ api_v1_router.include_router(customers_router)
 api_v1_router.include_router(products_router)
 api_v1_router.include_router(agent_router)
 api_v1_router.include_router(orders_router)
+api_v1_router.include_router(workflows_router)
 api_v1_router.include_router(audit_router)

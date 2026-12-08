@@ -168,8 +168,8 @@ function ConversationsContent() {
 
       <div className="mt-2 grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left Panel: Conversation List */}
-        <Card className="border border-slate-200 shadow-none lg:col-span-3">
-          <CardHeader className="flex flex-col items-stretch gap-2 border-b border-slate-100 p-3.5">
+        <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-3">
+          <CardHeader className="flex flex-col items-stretch gap-2 border-b border-divider p-3.5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-slate-900">Threads</h2>
               <Chip size="sm" variant="flat">
@@ -210,8 +210,8 @@ function ConversationsContent() {
                     onClick={() => setSelectedId(conv.id)}
                     className={`w-full rounded-xl border p-3 text-left transition ${
                       selected
-                        ? "border-[#0F4C81] bg-sky-50/60"
-                        : "border-transparent hover:border-slate-200 hover:bg-slate-50"
+                        ? "border-primary bg-primary-50/50 shadow-sm"
+                        : "border-transparent hover:border-divider hover:bg-content2"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -246,7 +246,7 @@ function ConversationsContent() {
         </Card>
 
         {/* Center Panel: Chat View */}
-        <Card className="border border-slate-200 shadow-none lg:col-span-5">
+        <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-5">
           {!activeConv ? (
             <CardBody className="p-6">
               <EmptyState
@@ -332,8 +332,8 @@ function ConversationsContent() {
         </Card>
 
         {/* Right Panel: Order Context */}
-        <Card className="border border-slate-200 shadow-none lg:col-span-4">
-          <CardHeader className="border-b border-slate-100 px-4 py-3.5">
+        <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-4">
+          <CardHeader className="border-b border-divider px-4 py-3.5">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Order Context</h2>
               <p className="text-xs text-slate-500">

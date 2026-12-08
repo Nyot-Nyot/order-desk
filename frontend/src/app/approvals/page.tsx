@@ -151,10 +151,10 @@ export default function ApprovalsPage() {
                     key={item.id}
                     type="button"
                     onClick={() => setSelectedId(item.id)}
-                    className={`w-full rounded-xl border p-4 text-left transition ${
+                    className={`w-full rounded-2xl border p-4 text-left transition-all ${
                       active
-                        ? "border-[#0F4C81] bg-white shadow-xs"
-                        : "border-slate-200 bg-white hover:border-slate-300"
+                        ? "border-primary bg-primary-50/40 shadow-sm"
+                        : "border-divider bg-content1 hover:border-primary/40 hover:shadow-sm"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -177,10 +177,10 @@ export default function ApprovalsPage() {
             </div>
 
             {/* Detail */}
-            <Card className="border border-slate-200 shadow-none lg:col-span-7">
+            <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-7">
               {selected ? (
                 <>
-                  <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
+                  <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-5 py-4">
                     <div>
                       <div className="flex items-center gap-2">
                         <h2 className="text-base font-semibold text-slate-900">

@@ -220,7 +220,7 @@ export default function ProductsPage() {
         </div>
 
         {testResult && (
-          <Card className="border border-sky-200 bg-sky-50/40 shadow-none">
+          <Card shadow="sm" className="border border-primary-200 bg-primary-50/40">
             <CardBody className="space-y-2 p-4">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold text-slate-800">
@@ -263,9 +263,10 @@ export default function ProductsPage() {
         ) : (
           <Table
             aria-label="Product catalog table"
+            isStriped
             classNames={{
-              wrapper: "border border-slate-200 shadow-none bg-white",
-              th: "bg-slate-50 text-slate-600 text-xs font-semibold",
+              wrapper: "border border-divider shadow-sm bg-content1 rounded-2xl",
+              th: "bg-default-100/80 text-default-600 text-xs font-semibold",
             }}
           >
             <TableHeader>

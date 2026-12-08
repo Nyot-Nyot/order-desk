@@ -99,9 +99,10 @@ export default function ActivityLogsPage() {
         ) : (
           <Table
             aria-label="Audit logs table"
+            isStriped
             classNames={{
-              wrapper: "border border-slate-200 shadow-none bg-white",
-              th: "bg-slate-50 text-slate-600 text-xs font-semibold",
+              wrapper: "border border-divider shadow-sm bg-content1 rounded-2xl",
+              th: "bg-default-100/80 text-default-600 text-xs font-semibold",
             }}
           >
             <TableHeader>

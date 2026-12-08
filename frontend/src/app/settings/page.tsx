@@ -45,8 +45,8 @@ export default function SettingsPage() {
       subtitle="Account role permissions, backend connectivity, and integration endpoints"
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card className="border border-slate-200 shadow-none">
-          <CardHeader className="border-b border-slate-100 px-5 py-4">
+        <Card shadow="sm" className="border border-divider bg-content1">
+          <CardHeader className="border-b border-divider px-5 py-4">
             <div className="flex items-center gap-2">
               <Shield className="h-4 w-4 text-[#0F4C81]" />
               <h2 className="text-sm font-semibold text-slate-900">Account &amp; RBAC Profile</h2>
@@ -97,8 +97,8 @@ export default function SettingsPage() {
           </CardBody>
         </Card>
 
-        <Card className="border border-slate-200 shadow-none">
-          <CardHeader className="border-b border-slate-100 px-5 py-4">
+        <Card shadow="sm" className="border border-divider bg-content1">
+          <CardHeader className="border-b border-divider px-5 py-4">
             <h2 className="text-sm font-semibold text-slate-900">Backend &amp; Integrations</h2>
           </CardHeader>
           <CardBody className="space-y-4 p-5 text-sm">

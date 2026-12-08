@@ -109,7 +109,7 @@ export default function ExceptionsPage() {
         ) : (
           <div className="space-y-3">
             {filtered.map((item) => (
-              <Card key={item.order_task_id} className="border border-slate-200 shadow-none">
+              <Card key={item.order_task_id} shadow="sm" className="border border-divider bg-content1 transition hover:border-primary/40">
                 <CardBody className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                   <div className="space-y-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">

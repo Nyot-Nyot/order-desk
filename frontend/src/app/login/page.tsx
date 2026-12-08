@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, CardBody, CardHeader, Input } from "@heroui/react";
-import { Lock, Mail } from "lucide-react";
+import { Button, Card, CardBody, CardHeader, Chip, Divider, Input } from "@heroui/react";
+import { Eye, EyeOff, Lock, Mail, ShieldCheck } from "lucide-react";
 import { ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -12,6 +12,7 @@ export default function LoginPage() {
   const { user, token, isLoading, login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -40,49 +41,70 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-background to-primary-50/40 px-4 py-12">
       <div className="w-full max-w-md space-y-6">
-        <div className="text-center space-y-2">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#0F4C81] text-lg font-bold text-white shadow-sm">
+        <div className="space-y-2 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-primary-foreground shadow-md">
             OD
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             OrderDesk Operations
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-default-500">
             Sign in to monitor WhatsApp orders, approvals, and exceptions.
           </p>
         </div>
 
-        <Card className="border border-slate-200 shadow-sm">
-          <CardHeader className="px-6 pt-6 pb-0">
-            <h2 className="text-base font-semibold text-slate-900">Staff &amp; Manager Login</h2>
+        <Card shadow="md" className="border border-divider bg-content1">
+          <CardHeader className="flex items-center justify-between px-6 pt-6 pb-2">
+            <div>
+              <h2 className="text-base font-semibold text-foreground">Operator Sign In</h2>
+              <p className="text-xs text-default-500">Staff, Manager &amp; Owner access</p>
+            </div>
+            <Chip size="sm" variant="flat" color="primary" startContent={<ShieldCheck className="h-3.5 w-3.5" />}>
+              RBAC
+            </Chip>
           </CardHeader>
+          <Divider />
           <CardBody className="p-6">
             <form onSubmit={handleSubmit} className="space-y-4">
               <Input
                 type="email"
-                label="Email"
+                label="Email Address"
+                labelPlacement="outside"
                 placeholder="operator@company.com"
                 value={email}
                 onValueChange={setEmail}
                 isRequired
                 variant="bordered"
-                startContent={<Mail className="h-4 w-4 text-slate-400" />}
+                radius="lg"
+                startContent={<Mail className="h-4 w-4 text-default-400" />}
               />
               <Input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 label="Password"
+                labelPlacement="outside"
                 placeholder="Enter your password"
                 value={password}
                 onValueChange={setPassword}
                 isRequired
                 variant="bordered"
-                startContent={<Lock className="h-4 w-4 text-slate-400" />}
+                radius="lg"
+                startContent={<Lock className="h-4 w-4 text-default-400" />}
+                endContent={
+                  <button
+                    type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="text-default-400 hover:text-default-600 focus:outline-none"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                }
               />
 
               {error && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <div className="rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-2.5 text-xs font-medium text-danger-700">
                   {error}
                 </div>
               )}
@@ -90,10 +112,12 @@ export default function LoginPage() {
               <Button
                 type="submit"
                 color="primary"
-                className="w-full font-medium"
+                radius="lg"
+                size="md"
+                className="w-full font-semibold shadow-sm"
                 isLoading={submitting}
               >
-                Sign in
+                Sign in to Workspace
               </Button>
             </form>
           </CardBody>

@@ -3,7 +3,7 @@
 ## Current Milestone
 
 - **Milestone:** Phase 9: UI Polish & Operator Completeness (Tahap 1)
-- **Status:** In Progress
+- **Status:** Completed
 
 ### Phase 9 Task Checklist (Tahap 1 — UI Polish & Operator Completeness)
 
@@ -12,7 +12,7 @@
 - [x] Task 3: Add `human_takeover` release-to-AI endpoint (`POST /api/v1/conversations/{id}/release`) and automatic live polling/refresh controls in Conversations & Live Orders
 - [x] Task 4: Add manual Order Draft creation modal (`/orders` wired to `POST /api/v1/orders/drafts`) and single-record Customer/Product create & edit endpoints and UI forms
 - [x] Task 5: Upgrade Settings & Governance console (persistent `automation_policies` table + `/api/v1/settings/policies`, user/role management `/api/v1/users`, Sales Order CSV export, and printable Quotation view)
-- [ ] Task 6: Run frontend (`test`, `typecheck`, `lint`, `build`), backend (`ruff`, `mypy`, `pytest`), and live browser verification, then record Phase 9 reflection
+- [x] Task 6: Run frontend (`test`, `typecheck`, `lint`, `build`), backend (`ruff`, `mypy`, `pytest`), and live browser verification, then record Phase 9 reflection
 
 ### Phase 10 Task Checklist (Tahap 2 — Production Readiness & Live Operations)
 
@@ -34,10 +34,10 @@
 - Phase 6: Messaging Integration (`conversations`, `messages`, WhatsApp Cloud/Mock adapter, HMAC signature validation, webhook deduplication, operator takeover, `/dashboard/*` summary/exceptions/activity APIs)
 - Phase 7: Dashboard (Next.js 15 + TypeScript + HeroUI web console under `frontend/`, FastAPI CORS, non-prod `LocalDemoAuthGateway`, `/orders/{id}/quotations` + enriched responses, Overview, Live Orders, Order Detail, 3-panel Conversations, Approval Queue, Exceptions, Customers, Products, Activity Logs, Settings)
 - Phase 8: Evaluation and Hardening (100-product / 20-customer demo seeder, quantitative AI eval metrics, PRD Scenarios A–G E2E suite, failure simulation, performance & security hardening, evaluation report)
+- Phase 9: UI Polish & Operator Completeness (Tahap 1) — HeroUI/Tailwind theme fix, visual polish, release-to-AI + live polling, draft/customer/product create-edit UI, settings & governance (automation policies, users, SO CSV export, printable quotation)
 
 ## Pending Milestones (from TDD Section 20 & Product Completeness Roadmap)
 
-- [ ] Phase 9: UI Polish & Operator Completeness (Tahap 1)
 - [ ] Phase 10: Production Readiness & Live Operations (Tahap 2)
 
 ## Known Blockers

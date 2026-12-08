@@ -3,23 +3,25 @@
 ## Current Milestone
 
 - **Milestone:** Phase 3: AI Interpretation
-- **Status:** Ready to start
+- **Status:** In Progress
+
+### Phase 3 Task Checklist
+
+- [x] Task 1: Configure NVIDIA NIM provider (`nvidia/nemotron-3.5-lightning-30b-a3b`), settings, and update TDD decision status
+- [ ] Task 2: Create AI domain schemas, `AIProvider` port, and Pydantic output validation with schema retries (`modules/agent`)
+- [ ] Task 3: Implement `NvidiaNimAIProvider` (HTTP OpenAI-compatible with `enable_thinking: False`) and `DeterministicMockAIProvider` + unit tests
+- [ ] Task 4: Implement `OrderInterpretationService` (intent classification, extraction -> deterministic validation, product matching assistance, targeted clarification generation) + `POST /api/v1/orders/interpret`
+- [ ] Task 5: Add AI evaluation test suite covering all 10 TDD 15.3 cases (official/informal/abbreviation/typo/multi-item/unclear qty/unknown unit/ambiguous/non-order/prompt injection)
+- [ ] Task 6: Run full test suite, Ruff lint/format, Mypy typecheck, live NVIDIA NIM smoke check, update `PROGRESS.md` & `REFLECTION.md`, and commit
 
 ## Completed Milestones
 
 - Project Initialization & Stack Alignment (Git, GitHub `Nyot-Nyot/order-desk`, `uv`, HeroUI + Full Supabase docs)
-- **Phase 1: Foundation** (`supabase/migrations/20261208013600_phase1_foundation.sql`, `shared/`, `apps/api/`, `modules/users`, `modules/auth`, `modules/customers`, `modules/products`)
-- **Phase 2: Deterministic Order Engine** (`supabase/migrations/20261208014600_phase2_deterministic_order_engine.sql`, `modules/products` fuzzy/conversions, `modules/pricing`, `modules/inventory`, `modules/orders`)
-  - [x] Task 1: Create Phase 2 Supabase SQL migration (`unit_conversions`, `price_lists`, `product_prices`, `inventory_records`, `order_tasks`, `order_drafts`, `order_items`) and verify via Supabase MCP
-  - [x] Task 2: Add fuzzy product matching & unit conversion rules (`modules/products`) + unit tests
-  - [x] Task 3: Implement Pricing module (`modules/pricing`) with customer-specific priority, effective date checks, and deterministic decimal calculation + unit tests
-  - [x] Task 4: Implement Inventory module (`modules/inventory`) with stock freshness check and availability validation + unit tests
-  - [x] Task 5: Implement Orders module (`modules/orders`) with draft creation, deterministic validation pipeline, calculation, and `/api/v1/orders*` endpoints + integration tests
-  - [x] Task 6: Run full test suite, Ruff lint/format, Mypy typecheck, verify Phase 2 criteria, and record reflection
+- Phase 1: Foundation (`roles`, `users`, `customers`, `products`, `product_aliases`, Supabase Auth + RBAC)
+- Phase 2: Deterministic Order Engine (`unit_conversions`, `price_lists`, `product_prices`, `inventory_records`, `order_tasks`, `order_drafts`, `order_items`)
 
 ## Pending Milestones (from TDD Section 20)
 
-- [ ] Phase 3: AI Interpretation
 - [ ] Phase 4: Durable Workflow
 - [ ] Phase 5: Transaction Lifecycle
 - [ ] Phase 6: Messaging Integration

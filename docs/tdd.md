@@ -326,7 +326,7 @@ State penting tetap disimpan di PostgreSQL.
 | FastAPI | Recommended |
 | Next.js + TypeScript + HeroUI | Selected |
 | Redis + Celery | Recommended |
-| AI provider | Undecided |
+| AI provider | Selected (NVIDIA NIM via `AIProvider` adapter) |
 | Speech-to-text provider | Undecided |
 | Deployment provider | Undecided |
 
@@ -2138,7 +2138,7 @@ Keputusan berikut perlu dikunci sebelum atau selama implementasi awal.
 | Queue | Redis + Celery | Proposed |
 | Workflow state | Supabase PostgreSQL | Selected |
 | Workflow execution | Custom state machine initially | Proposed |
-| AI provider | Select after evaluation | Open |
+| AI provider | NVIDIA NIM (`nvidia/nemotron-3.5-lightning-30b-a3b`) via adapter | Selected (MVP) |
 | STT provider | Select after evaluation | Open |
 | Storage | Supabase Storage | Selected |
 | Authentication | Supabase Auth + Backend RBAC | Selected |

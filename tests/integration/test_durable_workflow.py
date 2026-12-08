@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 
 from modules.agent.infrastructure.mock_provider import DeterministicMockAIProvider
 from modules.customers.infrastructure.models import CustomerModel
+from modules.integrations.whatsapp.adapter import MockWhatsAppGateway
+from modules.integrations.whatsapp.contracts import OutboundSendResult
 from modules.inventory.application.services import InventoryService
 from modules.orders.domain.rules import WorkflowState
 from modules.pricing.application.services import PricingService
@@ -257,3 +259,104 @@ def test_workflow_timeout_retry_and_outbox_publishing(
     pub_count, fail_count = wf.publish_pending_outbox(_publish, as_of=now + timedelta(minutes=5))
     assert pub_count >= 1
     assert fail_count == 0
+
+
+def test_outbox_publishes_via_whatsapp_gateway(
+    client: TestClient,
+    db_session: Session,
+    fake_auth: FakeAuthGateway,
+) -> None:
+    """Outbox clarification/quotation events are dispatched through WhatsAppGateway."""
+    _, staff_token = seed_user(
+        db_session,
+        fake_auth,
+        email="staff-outbox@orderdesk.test",
+        role=Role.STAFF,
+    )
+
+    customer = CustomerModel(
+        customer_code="CUS-OUTBOX",
+        name="Outbox Customer",
+        whatsapp_number="+6281234567890",
+        status="active",
+    )
+    db_session.add(customer)
+    db_session.flush()
+
+    from modules.orders.infrastructure.models import OrderTaskModel
+    from modules.workflows.infrastructure.models import OutboxEventModel
+
+    task = OrderTaskModel(
+        task_number="ORD-OUTBOX-001",
+        customer_id=customer.id,
+        workflow_state="waiting_for_customer",
+    )
+    db_session.add(task)
+    db_session.flush()
+
+    clarification_event = OutboxEventModel(
+        order_task_id=task.id,
+        event_type="clarification.requested",
+        payload={"message": "Mohon konfirmasi jumlah minyak goreng"},
+        status="pending",
+    )
+    quotation_event = OutboxEventModel(
+        order_task_id=task.id,
+        event_type="quotation.ready",
+        payload={"order_task_id": str(task.id)},
+        status="pending",
+    )
+    db_session.add_all([clarification_event, quotation_event])
+    db_session.commit()
+
+    whatsapp = MockWhatsAppGateway(app_secret="test-secret")
+    wf = WorkflowService(db_session)
+
+    published, failed = wf.publish_pending_outbox(
+        lambda ev: _publish_via_whatsapp(db_session, whatsapp, ev),
+        as_of=datetime.now(UTC),
+    )
+    assert published == 2, f"expected 2 published, got {published}, failed={failed}"
+    assert failed == 0
+
+    sent_texts = [m["text"] for m in whatsapp.store.sent_messages]
+    assert any("Mohon konfirmasi jumlah minyak goreng" in t for t in sent_texts)
+    assert any("siap untuk dikonfirmasi" in t for t in sent_texts)
+
+    # Published events are no longer pending
+    pending = wf._repo.list_pending_outbox(as_of=datetime.now(UTC))
+    assert len(pending) == 0
+
+
+def _publish_via_whatsapp(
+    db: Session, whatsapp: MockWhatsAppGateway, event: OutboxEventModel
+) -> None:
+    """Publish a single outbox event via WhatsApp, mirroring the Celery dispatcher."""
+    from modules.customers.infrastructure.models import CustomerModel
+    from modules.orders.infrastructure.models import OrderTaskModel
+
+    task: OrderTaskModel | None = None
+    if event.order_task_id is not None:
+        task = db.get(OrderTaskModel, event.order_task_id)
+
+    recipient: str | None = None
+    if task is not None and task.customer_id is not None:
+        customer = db.get(CustomerModel, task.customer_id)
+        if customer is not None:
+            recipient = customer.whatsapp_number
+
+    text: str | None = None
+    if event.event_type == "clarification.requested":
+        text = str(event.payload.get("message") or "")
+    elif event.event_type == "quotation.ready":
+        order_task_id = event.payload.get("order_task_id") or str(
+            event.order_task_id or ""
+        )
+        text = f"Pesanan {order_task_id} telah tervalidasi dan siap untuk dikonfirmasi."
+
+    if not recipient or not text:
+        return
+
+    result: OutboundSendResult = whatsapp.send_text(recipient, text)
+    if result.status != "sent" and result.error_message:
+        raise RuntimeError(result.error_message or "WhatsApp send failed")

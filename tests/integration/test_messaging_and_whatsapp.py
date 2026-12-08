@@ -345,3 +345,24 @@ def test_operator_takeover_pauses_ai_and_dashboard_summary(
     actions = [row["action"] for row in activity.json()["data"]["items"]]
     assert "conversation.takeover" in actions
     assert "message.operator_sent" in actions
+
+    # Release takeover back to AI and verify AI responds again
+    released = client.post(f"/api/v1/conversations/{conv_id}/release", headers=headers)
+    assert released.status_code == 200
+    assert released.json()["data"]["status"] == "open"
+
+    sent_before_release_msg = len(mock_whatsapp.store.sent_messages)
+    resumed_msg = client.post(
+        "/api/v1/webhooks/whatsapp",
+        json=_wa_payload(
+            sender="628999000111",
+            message_id="wamid.unk.3",
+            text="Jam berapa toko buka?",
+        ),
+    )
+    assert resumed_msg.status_code == 200
+    assert len(mock_whatsapp.store.sent_messages) == sent_before_release_msg + 1
+
+    activity_after = client.get("/api/v1/dashboard/activity", headers=headers)
+    actions_after = [row["action"] for row in activity_after.json()["data"]["items"]]
+    assert "conversation.released_to_ai" in actions_after

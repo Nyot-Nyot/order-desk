@@ -12,9 +12,10 @@ import {
   Divider,
   Select,
   SelectItem,
+  Switch,
   Textarea,
 } from "@heroui/react";
-import { ExternalLink, Hand, RefreshCw, Send } from "lucide-react";
+import { Bot, ExternalLink, Hand, RefreshCw, Send } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ChatBubble } from "@/components/ChatBubble";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -44,6 +45,9 @@ function ConversationsContent() {
   const [sending, setSending] = useState(false);
   const [takeoverOpen, setTakeoverOpen] = useState(false);
   const [takingOver, setTakingOver] = useState(false);
+  const [releaseOpen, setReleaseOpen] = useState(false);
+  const [releasing, setReleasing] = useState(false);
+  const [liveRefresh, setLiveRefresh] = useState(true);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
   const loadList = useCallback(async () => {
@@ -109,6 +113,17 @@ function ConversationsContent() {
     }
   }, [selectedId, loadDetail]);
 
+  useEffect(() => {
+    if (!liveRefresh || !token) return;
+    const interval = setInterval(() => {
+      void loadList();
+      if (selectedId) {
+        void loadDetail(selectedId);
+      }
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [liveRefresh, token, selectedId, loadList, loadDetail]);
+
   const handleTakeover = async () => {
     if (!token || !activeConv) return;
     setTakingOver(true);
@@ -123,6 +138,23 @@ function ConversationsContent() {
     } finally {
       setTakingOver(false);
       setTakeoverOpen(false);
+    }
+  };
+
+  const handleRelease = async () => {
+    if (!token || !activeConv) return;
+    setReleasing(true);
+    setActionMsg(null);
+    try {
+      const updated = await api.releaseConversation(token, activeConv.id);
+      setActiveConv(updated);
+      setActionMsg("Returned to AI assistant. Automated replies are enabled for this thread.");
+      await loadList();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Failed to return conversation to AI");
+    } finally {
+      setReleasing(false);
+      setReleaseOpen(false);
     }
   };
 
@@ -150,18 +182,28 @@ function ConversationsContent() {
       title="Conversations"
       subtitle="Three-panel WhatsApp thread monitor, manual operator messaging, and live order context"
       actions={
-        <Button
-          size="sm"
-          variant="bordered"
-          startContent={<RefreshCw className="h-3.5 w-3.5" />}
-          onPress={() => {
-            void loadList();
-            if (selectedId) void loadDetail(selectedId);
-          }}
-          isLoading={loadingList || loadingDetail}
-        >
-          Refresh
-        </Button>
+        <div className="flex items-center gap-3">
+          <Switch
+            size="sm"
+            isSelected={liveRefresh}
+            onValueChange={setLiveRefresh}
+            color="primary"
+          >
+            <span className="text-xs font-medium text-default-600">Live 5s</span>
+          </Switch>
+          <Button
+            size="sm"
+            variant="bordered"
+            startContent={<RefreshCw className="h-3.5 w-3.5" />}
+            onPress={() => {
+              void loadList();
+              if (selectedId) void loadDetail(selectedId);
+            }}
+            isLoading={loadingList || loadingDetail}
+          >
+            Refresh
+          </Button>
+        </div>
       }
     >
       {error && <ErrorState message={error} onRetry={loadList} />}
@@ -268,7 +310,7 @@ function ConversationsContent() {
                     {activeConv.channel.toUpperCase()} &middot; {activeConv.external_thread_id}
                   </p>
                 </div>
-                {activeConv.status !== "human_takeover" && (
+                {activeConv.status !== "human_takeover" ? (
                   <Button
                     size="sm"
                     color="warning"
@@ -277,6 +319,16 @@ function ConversationsContent() {
                     onPress={() => setTakeoverOpen(true)}
                   >
                     Take Over
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    color="primary"
+                    variant="flat"
+                    startContent={<Bot className="h-3.5 w-3.5" />}
+                    onPress={() => setReleaseOpen(true)}
+                  >
+                    Return to AI
                   </Button>
                 )}
               </CardHeader>
@@ -455,6 +507,17 @@ function ConversationsContent() {
         confirmLabel="Confirm Takeover"
         confirmColor="warning"
         isLoading={takingOver}
+      />
+
+      <ConfirmDialog
+        isOpen={releaseOpen}
+        onClose={() => setReleaseOpen(false)}
+        onConfirm={handleRelease}
+        title="Return Conversation to AI"
+        description="Automated AI order interpretation and replies will resume for incoming customer messages on this thread."
+        confirmLabel="Resume AI Assistant"
+        confirmColor="primary"
+        isLoading={releasing}
       />
     </AppShell>
   );

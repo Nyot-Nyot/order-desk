@@ -199,6 +199,12 @@ export const api = {
       token,
     }),
 
+  releaseConversation: (token: string, conversationId: string) =>
+    request<ConversationDetail>(`/conversations/${conversationId}/release`, {
+      method: "POST",
+      token,
+    }),
+
   sendOperatorMessage: (
     token: string,
     conversationId: string,

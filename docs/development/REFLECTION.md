@@ -108,3 +108,28 @@ Status: Completed
 
 ### Follow-up
 - Phase 5 (Transaction Lifecycle) will build versioned `quotations`, `customer_confirmations`, policy-enforced `approvals`, idempotent `sales_orders` creation, and timeout reconciliation.
+
+---
+
+## Milestone: Phase 5 — Transaction Lifecycle
+
+Status: Completed
+
+### Implemented
+- Supabase SQL migration (`supabase/migrations/20261208114900_phase5_transaction_lifecycle.sql`) applied via MCP: `quotations`, `customer_confirmations`, `approvals`, `sales_orders`, `sales_order_items` with RLS enabled (`0` security lints).
+- `modules/quotations`: versioned quotation generation from valid drafts (`QT-<task>-V<n>`), automatic superseding of prior versions, outbox-driven sending, and explicit confirmation recording (`confirmed`, `rejected`, `change_requested`, `ambiguous`) via `/api/v1/quotations/*` and `/api/v1/orders/{id}/quotation`.
+- `modules/approvals`: policy evaluation (`auto_approve_max_total`, unverified/conflicting customer), invalidation of approvals tied to older quotation versions, RBAC-enforced `approve`/`reject` (`/api/v1/approvals/*`).
+- `modules/orders`: `SalesOrderGateway` port + `InternalDatabaseSalesOrderGateway`, atomic idempotent `SalesOrderService.create_sales_order` enforcing all FR-SO-01 preconditions, `uncertain` timeout capture, and `reconcile_sales_order` (`/api/v1/orders/{id}/sales-order*`).
+
+### Technical Decisions
+- Defaulted sales order idempotency keys to `create-sales-order:{order_task_id}:{quotation_version}` per TDD Section 12.1 and enforced unique constraints on both `sales_orders.idempotency_key` and `sales_orders.order_task_id`.
+- Stored `items_snapshot` on `quotations` so sales order items reflect the exact prices and quantities confirmed by the customer even if the catalog or draft later changes.
+
+### Discoveries
+- Gateway timeout tests verified that `uncertain` sales orders remain reconcilable without creating duplicate transactions when `SalesOrderGateway.get_sales_order_status` confirms prior creation.
+
+### Problems and Limitations
+- External ERP connectors remain deferred behind `SalesOrderGateway` per TDD Section 10.6; only `InternalDatabaseSalesOrderGateway` is implemented for MVP.
+
+### Follow-up
+- Phase 6 (Messaging Integration) will implement WhatsApp Business Platform webhook verification/signature validation, `conversations`/`messages` persistence, duplicate `external_message_id` filtering, and outbound delivery status handling.

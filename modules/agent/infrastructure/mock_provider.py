@@ -190,11 +190,11 @@ class DeterministicMockAIProvider:
         return items
 
     def _parse_clause(self, clause: str) -> ExtractedOrderItem | None:
-        m_name_qty = _NAME_QTY_UNIT_RE.match(clause)
-        if m_name_qty:
-            qty = self._to_decimal(m_name_qty.group("qty"))
-            unit = m_name_qty.group("unit")
-            name = m_name_qty.group("name").strip()
+        m_qty_unit = _QTY_UNIT_NAME_RE.match(clause)
+        if m_qty_unit and m_qty_unit.group("unit").lower() in _KNOWN_UNITS:
+            qty = self._to_decimal(m_qty_unit.group("qty"))
+            unit = m_qty_unit.group("unit")
+            name = m_qty_unit.group("name").strip()
             if qty is not None and name:
                 return ExtractedOrderItem(
                     mentioned_name=name,
@@ -203,11 +203,11 @@ class DeterministicMockAIProvider:
                     source_excerpt=clause,
                 )
 
-        m_qty_unit = _QTY_UNIT_NAME_RE.match(clause)
-        if m_qty_unit and m_qty_unit.group("unit").lower() in _KNOWN_UNITS:
-            qty = self._to_decimal(m_qty_unit.group("qty"))
-            unit = m_qty_unit.group("unit")
-            name = m_qty_unit.group("name").strip()
+        m_name_qty = _NAME_QTY_UNIT_RE.match(clause)
+        if m_name_qty:
+            qty = self._to_decimal(m_name_qty.group("qty"))
+            unit = m_name_qty.group("unit")
+            name = m_name_qty.group("name").strip()
             if qty is not None and name:
                 return ExtractedOrderItem(
                     mentioned_name=name,

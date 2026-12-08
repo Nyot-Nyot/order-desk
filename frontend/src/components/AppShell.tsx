@@ -3,7 +3,16 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Avatar, Button, Chip, Divider, Spinner } from "@heroui/react";
+import {
+  Avatar,
+  Button,
+  Chip,
+  Divider,
+  Drawer,
+  DrawerBody,
+  DrawerContent,
+  Spinner,
+} from "@heroui/react";
 import {
   Activity,
   AlertTriangle,
@@ -16,7 +25,6 @@ import {
   Settings,
   ShoppingCart,
   Users,
-  X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
@@ -63,10 +71,10 @@ export function AppShell({
 
   if (isLoading || !user || !token) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3">
           <Spinner size="lg" color="primary" />
-          <p className="text-sm text-slate-500">Loading OrderDesk workspace…</p>
+          <p className="text-sm text-default-500">Loading OrderDesk workspace…</p>
         </div>
       </div>
     );
@@ -79,7 +87,7 @@ export function AppShell({
 
   const renderNavGroup = (group: NavItem["group"], heading: string) => (
     <div className="space-y-1">
-      <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+      <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-default-400">
         {heading}
       </p>
       {NAV_ITEMS.filter((item) => item.group === group).map((item) => {
@@ -87,48 +95,42 @@ export function AppShell({
         const isActive =
           item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
         return (
-          <Link
+          <Button
             key={item.href}
+            as={Link}
             href={item.href}
-            onClick={() => setMobileOpen(false)}
-            className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-              isActive
-                ? "bg-slate-900 text-white"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            fullWidth
+            size="sm"
+            radius="lg"
+            variant={isActive ? "flat" : "light"}
+            color={isActive ? "primary" : "default"}
+            onPress={() => setMobileOpen(false)}
+            startContent={<Icon className="h-4 w-4 shrink-0" />}
+            className={`justify-start font-medium h-9 px-3 ${
+              isActive ? "font-semibold" : "text-default-600"
             }`}
           >
-            <Icon className="h-4 w-4 shrink-0" />
-            <span>{item.label}</span>
-          </Link>
+            {item.label}
+          </Button>
         );
       })}
     </div>
   );
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-white px-3 py-4">
+    <div className="flex h-full flex-col justify-between bg-content1 px-3 py-5">
       <div className="space-y-6">
-        <div className="flex items-center justify-between px-2">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F4C81] text-sm font-bold text-white">
-              OD
-            </div>
-            <div>
-              <p className="text-sm font-semibold tracking-tight text-slate-900">OrderDesk</p>
-              <p className="text-[11px] text-slate-500">B2B Order Operations</p>
-            </div>
-          </Link>
-          <button
-            type="button"
-            aria-label="Close navigation"
-            className="rounded-md p-1 text-slate-500 hover:bg-slate-100 lg:hidden"
-            onClick={() => setMobileOpen(false)}
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+        <Link href="/" className="flex items-center gap-3 px-2" onClick={() => setMobileOpen(false)}>
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-sm">
+            OD
+          </div>
+          <div>
+            <p className="text-sm font-semibold tracking-tight text-foreground">OrderDesk</p>
+            <p className="text-[11px] text-default-500">B2B Order Operations</p>
+          </div>
+        </Link>
 
-        <nav className="space-y-5">
+        <nav className="space-y-5" aria-label="Primary navigation">
           {renderNavGroup("operations", "Operations")}
           {renderNavGroup("master", "Master Data")}
           {renderNavGroup("system", "Governance")}
@@ -137,15 +139,16 @@ export function AppShell({
 
       <div className="space-y-3 pt-4">
         <Divider />
-        <div className="flex items-center gap-2.5 px-2">
+        <div className="flex items-center gap-2.5 rounded-xl bg-content2 px-2.5 py-2">
           <Avatar
             name={user.full_name}
             size="sm"
-            className="bg-slate-200 text-slate-800 font-semibold shrink-0"
+            color="primary"
+            className="shrink-0 font-semibold"
           />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold text-slate-900">{user.full_name}</p>
-            <p className="truncate text-[11px] text-slate-500">{user.email}</p>
+            <p className="truncate text-xs font-semibold text-foreground">{user.full_name}</p>
+            <p className="truncate text-[11px] text-default-500">{user.email}</p>
           </div>
           <Chip size="sm" variant="flat" color="primary" className="capitalize text-[11px]">
             {user.role}
@@ -153,9 +156,10 @@ export function AppShell({
         </div>
         <Button
           size="sm"
-          variant="light"
+          variant="flat"
           color="danger"
-          className="w-full justify-start"
+          radius="lg"
+          className="w-full justify-start font-medium"
           startContent={<LogOut className="h-4 w-4" />}
           onPress={handleLogout}
         >
@@ -166,41 +170,43 @@ export function AppShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
-      <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:block">
+    <div className="flex min-h-screen bg-background text-foreground">
+      <aside className="hidden w-64 shrink-0 border-r border-divider bg-content1 lg:block">
         <div className="sticky top-0 h-screen overflow-y-auto">{sidebarContent}</div>
       </aside>
 
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-slate-900/40"
-            onClick={() => setMobileOpen(false)}
-          />
-          <div className="relative z-10 w-64 border-r border-slate-200 bg-white">
-            {sidebarContent}
-          </div>
-        </div>
-      )}
+      <Drawer
+        isOpen={mobileOpen}
+        onOpenChange={setMobileOpen}
+        placement="left"
+        size="xs"
+        classNames={{ base: "max-w-[17rem]" }}
+      >
+        <DrawerContent>
+          <DrawerBody className="p-0">{sidebarContent}</DrawerBody>
+        </DrawerContent>
+      </Drawer>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
-          <div className="flex items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+        <header className="sticky top-0 z-30 border-b border-divider bg-content1/85 backdrop-blur-md">
+          <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
-              <button
-                type="button"
+              <Button
+                isIconOnly
+                size="sm"
+                variant="flat"
                 aria-label="Open navigation"
-                className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden"
-                onClick={() => setMobileOpen(true)}
+                className="lg:hidden"
+                onPress={() => setMobileOpen(true)}
               >
-                <Menu className="h-5 w-5" />
-              </button>
+                <Menu className="h-4 w-4" />
+              </Button>
               <div className="min-w-0">
-                <h1 className="truncate text-lg font-semibold tracking-tight text-slate-900">
+                <h1 className="truncate text-lg font-semibold tracking-tight text-foreground">
                   {title}
                 </h1>
                 {subtitle && (
-                  <p className="truncate text-xs text-slate-500">{subtitle}</p>
+                  <p className="truncate text-xs text-default-500">{subtitle}</p>
                 )}
               </div>
             </div>
@@ -208,7 +214,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">{children}</main>
       </div>
     </div>
   );

@@ -1,0 +1,1 @@
+"""Quotations infrastructure layer."""

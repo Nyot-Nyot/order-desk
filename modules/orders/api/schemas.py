@@ -81,3 +81,53 @@ class OrderTaskResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     draft: OrderDraftResponse | None
+
+
+class SalesOrderItemResponse(BaseModel):
+    """Serialized finalized sales order line item."""
+
+    id: UUID
+    product_id: UUID
+    sku: str
+    product_name: str
+    quantity: Decimal
+    unit: str
+    unit_price: Decimal
+    discount_amount: Decimal
+    subtotal_amount: Decimal
+    price_source_id: UUID | None
+
+
+class SalesOrderResponse(BaseModel):
+    """Serialized finalized sales order."""
+
+    id: UUID
+    order_number: str
+    idempotency_key: str
+    order_task_id: UUID
+    quotation_id: UUID
+    confirmation_id: UUID
+    customer_id: UUID
+    currency: str
+    subtotal_amount: Decimal
+    discount_amount: Decimal
+    tax_amount: Decimal
+    total_amount: Decimal
+    delivery_address: str | None
+    status: str
+    external_reference: str | None
+    created_at: datetime
+    items: list[SalesOrderItemResponse]
+
+
+class CreateSalesOrderRequest(BaseModel):
+    """Optional custom idempotency key for sales order creation."""
+
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=255)
+
+
+class CreateSalesOrderResponse(BaseModel):
+    """Result of idempotent sales order creation."""
+
+    sales_order: SalesOrderResponse
+    deduplicated: bool

@@ -6,7 +6,11 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from modules.customers.infrastructure.models import CustomerModel
-from modules.orders.infrastructure.models import OrderDraftModel, OrderTaskModel
+from modules.orders.infrastructure.models import (
+    OrderDraftModel,
+    OrderTaskModel,
+    SalesOrderModel,
+)
 
 
 class OrderRepository:
@@ -81,3 +85,52 @@ class OrderRepository:
         self._db.add(task)
         self._db.flush()
         return task
+
+
+class SalesOrderRepository:
+    """Data access layer for finalized sales orders."""
+
+    def __init__(self, db: Session) -> None:
+        self._db = db
+
+    def get_by_id(self, sales_order_id: UUID) -> SalesOrderModel | None:
+        """Fetch sales order by UUID with items."""
+        stmt = (
+            select(SalesOrderModel)
+            .options(selectinload(SalesOrderModel.items))
+            .where(SalesOrderModel.id == sales_order_id)
+        )
+        return self._db.scalar(stmt)
+
+    def get_by_order_task(self, order_task_id: UUID) -> SalesOrderModel | None:
+        """Fetch sales order by order_task_id."""
+        stmt = (
+            select(SalesOrderModel)
+            .options(selectinload(SalesOrderModel.items))
+            .where(SalesOrderModel.order_task_id == order_task_id)
+        )
+        return self._db.scalar(stmt)
+
+    def get_by_idempotency_key(self, idempotency_key: str) -> SalesOrderModel | None:
+        """Fetch sales order by idempotency_key."""
+        stmt = (
+            select(SalesOrderModel)
+            .options(selectinload(SalesOrderModel.items))
+            .where(SalesOrderModel.idempotency_key == idempotency_key)
+        )
+        return self._db.scalar(stmt)
+
+    def get_by_order_number(self, order_number: str) -> SalesOrderModel | None:
+        """Fetch sales order by unique order_number."""
+        stmt = (
+            select(SalesOrderModel)
+            .options(selectinload(SalesOrderModel.items))
+            .where(SalesOrderModel.order_number == order_number.strip())
+        )
+        return self._db.scalar(stmt)
+
+    def create(self, sales_order: SalesOrderModel) -> SalesOrderModel:
+        """Persist a finalized sales order and its items."""
+        self._db.add(sales_order)
+        self._db.flush()
+        return sales_order

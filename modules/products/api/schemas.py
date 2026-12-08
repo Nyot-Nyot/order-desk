@@ -100,3 +100,38 @@ class UnitConversionResponse(BaseModel):
     factor: Decimal
     is_active: bool
     created_at: datetime
+
+
+class CreateProductRequest(BaseModel):
+    """Payload to create a single catalog product manually."""
+
+    sku: str = Field(min_length=1, max_length=100)
+    name: str = Field(min_length=1, max_length=255)
+    brand: str | None = Field(default=None, max_length=255)
+    description: str | None = Field(default=None, max_length=1000)
+    base_unit: str = Field(min_length=1, max_length=50)
+    selling_unit: str = Field(min_length=1, max_length=50)
+    status: str = Field(default="active", max_length=50)
+
+
+class CreateProductResponse(BaseModel):
+    """Result of creating a single catalog product."""
+
+    product: ProductResponse
+
+
+class UpdateProductRequest(BaseModel):
+    """Payload to update a single catalog product manually."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    brand: str | None = Field(default=None, max_length=255)
+    description: str | None = Field(default=None, max_length=1000)
+    base_unit: str | None = Field(default=None, min_length=1, max_length=50)
+    selling_unit: str | None = Field(default=None, min_length=1, max_length=50)
+    status: str | None = Field(default=None, max_length=50)
+
+
+class UpdateProductResponse(BaseModel):
+    """Result of updating a single catalog product."""
+
+    product: ProductResponse

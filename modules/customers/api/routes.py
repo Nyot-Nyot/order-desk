@@ -1,21 +1,26 @@
 """Customers REST endpoints (/api/v1/customers/*)."""
 
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Query, UploadFile
 from sqlalchemy.orm import Session
 
 from apps.api.dependencies import get_current_user, require_permission
 from modules.customers.api.schemas import (
+    CreateCustomerRequest,
+    CreateCustomerResponse,
     CustomerImportResponse,
     CustomerImportRowErrorResponse,
     CustomerResponse,
+    UpdateCustomerRequest,
+    UpdateCustomerResponse,
 )
 from modules.customers.application.services import CustomerService
 from modules.customers.infrastructure.models import CustomerModel
 from modules.users.domain.entities import AuthenticatedUser
 from shared.database.session import get_db
-from shared.exceptions.errors import ValidationAppError
+from shared.exceptions.errors import NotFoundError, ValidationAppError
 from shared.schemas.api import ApiResponse, PaginatedData, PaginatedMeta, ok
 from shared.security.rbac import Permission
 
@@ -65,6 +70,59 @@ def get_customer(
     """Fetch a single customer by UUID or customer_code."""
     customer = CustomerService(db).get_customer(customer_id)
     return ok(_to_customer_response(customer))
+
+
+@router.post("", response_model=ApiResponse[CreateCustomerResponse])
+def create_customer(
+    payload: CreateCustomerRequest,
+    _current_user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.MANAGE_CUSTOMERS))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+) -> ApiResponse[CreateCustomerResponse]:
+    """Create a single customer account manually (Owner and Manager only)."""
+    customer = CustomerService(db).create_customer(
+        customer_code=payload.customer_code,
+        name=payload.name,
+        whatsapp_number=payload.whatsapp_number,
+        status=payload.status,
+        default_delivery_address=payload.default_delivery_address,
+    )
+    return ok(
+        CreateCustomerResponse(
+            customer=_to_customer_response(customer),
+        )
+    )
+
+
+@router.patch("/{customer_id}", response_model=ApiResponse[UpdateCustomerResponse])
+def update_customer(
+    customer_id: str,
+    payload: UpdateCustomerRequest,
+    _current_user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.MANAGE_CUSTOMERS))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+) -> ApiResponse[UpdateCustomerResponse]:
+    """Update fields of an existing customer account (Owner and Manager only)."""
+    try:
+        customer_uuid = UUID(customer_id)
+    except ValueError as exc:
+        raise NotFoundError(
+            code="CUSTOMER_NOT_FOUND", message=f"Customer '{customer_id}' was not found"
+        ) from exc
+    customer = CustomerService(db).update_customer(
+        customer_uuid,
+        name=payload.name,
+        whatsapp_number=payload.whatsapp_number,
+        status=payload.status,
+        default_delivery_address=payload.default_delivery_address,
+    )
+    return ok(
+        UpdateCustomerResponse(
+            customer=_to_customer_response(customer),
+        )
+    )
 
 
 @router.post("/import", response_model=ApiResponse[CustomerImportResponse])

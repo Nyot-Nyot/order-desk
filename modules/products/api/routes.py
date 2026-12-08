@@ -1,6 +1,7 @@
 """Products REST endpoints (/api/v1/products/*)."""
 
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Query, UploadFile
 from sqlalchemy.orm import Session
@@ -9,6 +10,8 @@ from apps.api.dependencies import get_current_user, require_permission
 from modules.products.api.schemas import (
     CreateProductAliasRequest,
     CreateProductAliasResponse,
+    CreateProductRequest,
+    CreateProductResponse,
     CreateUnitConversionRequest,
     ProductAliasResponse,
     ProductImportResponse,
@@ -17,6 +20,8 @@ from modules.products.api.schemas import (
     ProductSearchCandidateResponse,
     ProductSearchResponse,
     UnitConversionResponse,
+    UpdateProductRequest,
+    UpdateProductResponse,
 )
 from modules.products.application.services import ProductService
 from modules.products.infrastructure.models import (
@@ -26,7 +31,7 @@ from modules.products.infrastructure.models import (
 )
 from modules.users.domain.entities import AuthenticatedUser
 from shared.database.session import get_db
-from shared.exceptions.errors import ValidationAppError
+from shared.exceptions.errors import NotFoundError, ValidationAppError
 from shared.schemas.api import ApiResponse, PaginatedData, PaginatedMeta, ok
 from shared.security.rbac import Permission
 
@@ -158,6 +163,63 @@ def get_product(
     """Retrieve a single product by UUID or SKU."""
     product = ProductService(db).get_product(product_id)
     return ok(_to_product_response(product))
+
+
+@router.post("", response_model=ApiResponse[CreateProductResponse])
+def create_product(
+    payload: CreateProductRequest,
+    _current_user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.MANAGE_PRODUCTS))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+) -> ApiResponse[CreateProductResponse]:
+    """Create a single catalog product manually (Owner and Manager only)."""
+    product = ProductService(db).create_product(
+        sku=payload.sku,
+        name=payload.name,
+        brand=payload.brand,
+        description=payload.description,
+        base_unit=payload.base_unit,
+        selling_unit=payload.selling_unit,
+        status=payload.status,
+    )
+    return ok(
+        CreateProductResponse(
+            product=_to_product_response(product),
+        )
+    )
+
+
+@router.patch("/{product_id}", response_model=ApiResponse[UpdateProductResponse])
+def update_product(
+    product_id: str,
+    payload: UpdateProductRequest,
+    _current_user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.MANAGE_PRODUCTS))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+) -> ApiResponse[UpdateProductResponse]:
+    """Update fields of an existing catalog product (Owner and Manager only)."""
+    try:
+        product_uuid = UUID(product_id)
+    except ValueError as exc:
+        raise NotFoundError(
+            code="PRODUCT_NOT_FOUND", message=f"Product '{product_id}' was not found"
+        ) from exc
+    product = ProductService(db).update_product(
+        product_uuid,
+        name=payload.name,
+        brand=payload.brand,
+        description=payload.description,
+        base_unit=payload.base_unit,
+        selling_unit=payload.selling_unit,
+        status=payload.status,
+    )
+    return ok(
+        UpdateProductResponse(
+            product=_to_product_response(product),
+        )
+    )
 
 
 @router.post("/import", response_model=ApiResponse[ProductImportResponse])

@@ -103,3 +103,90 @@ def test_product_import_search_aliases_and_ambiguity(
     )
     assert detail.status_code == 200
     assert len(detail.json()["data"]["aliases"]) == 2
+
+
+def test_create_and_edit_product_single_record(client, db_session, fake_auth) -> None:
+    _, owner_token = seed_user(
+        db_session, fake_auth, email="owner2@orderdesk.test", role=Role.OWNER
+    )
+    _, staff_token = seed_user(
+        db_session, fake_auth, email="stf2@orderdesk.test", role=Role.STAFF
+    )
+
+    # Staff cannot create products (RBAC)
+    forbidden = client.post(
+        "/api/v1/products",
+        headers={"Authorization": f"Bearer {staff_token}"},
+        json={
+            "sku": "STF-001",
+            "name": "Staff Product",
+            "base_unit": "pcs",
+            "selling_unit": "box",
+        },
+    )
+    assert forbidden.status_code == 403
+
+    # Owner creates product (units normalized)
+    resp = client.post(
+        "/api/v1/products",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={
+            "sku": "MG-001",
+            "name": "Minyak Goreng 1 Liter",
+            "brand": "Bimoli",
+            "description": "Cooking oil",
+            "base_unit": "liter",
+            "selling_unit": "dus",
+            "status": "active",
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()["data"]["product"]
+    assert data["sku"] == "MG-001"
+    assert data["name"] == "Minyak Goreng 1 Liter"
+    assert data["brand"] == "Bimoli"
+    assert data["base_unit"] == "liter"
+    assert data["selling_unit"] == "dus"
+    assert data["status"] == "active"
+    product_id = data["id"]
+
+    # Duplicate SKU rejected
+    dup = client.post(
+        "/api/v1/products",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={
+            "sku": "MG-001",
+            "name": "Dup",
+            "base_unit": "pcs",
+            "selling_unit": "box",
+        },
+    )
+    assert dup.status_code == 409
+
+    # Owner edits product (name + status), SKU unchanged
+    edit = client.patch(
+        f"/api/v1/products/{product_id}",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={"name": "Minyak Goreng 1L Baru", "status": "inactive"},
+    )
+    assert edit.status_code == 200, edit.text
+    edit_data = edit.json()["data"]["product"]
+    assert edit_data["name"] == "Minyak Goreng 1L Baru"
+    assert edit_data["sku"] == "MG-001"
+    assert edit_data["status"] == "inactive"
+
+    # Staff cannot edit products (RBAC)
+    forbidden_edit = client.patch(
+        f"/api/v1/products/{product_id}",
+        headers={"Authorization": f"Bearer {staff_token}"},
+        json={"name": "X"},
+    )
+    assert forbidden_edit.status_code == 403
+
+    # Invalid status rejected
+    bad_status = client.patch(
+        f"/api/v1/products/{product_id}",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={"status": "not_a_status"},
+    )
+    assert bad_status.status_code == 422

@@ -7,6 +7,11 @@ import {
   Button,
   Chip,
   Input,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
   Switch,
   Tab,
   Table,
@@ -17,14 +22,15 @@ import {
   TableRow,
   Tabs,
 } from "@heroui/react";
-import { AlertTriangle, ExternalLink, RefreshCw, Search } from "lucide-react";
+import { AlertTriangle, ExternalLink, Plus, RefreshCw, Search } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api, ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatCurrency, formatDateTime } from "@/lib/format";
-import type { OrderTask } from "@/types/api";
+import { hasPermission } from "@/lib/rbac";
+import type { CreateOrderDraftRequest, OrderTask } from "@/types/api";
 
 const FILTER_TABS = [
   { key: "all", label: "All Orders", state: "" },
@@ -51,6 +57,60 @@ function OrdersListContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [liveRefresh, setLiveRefresh] = useState(true);
+
+  const { user } = useAuth();
+  const canCreateDraft = hasPermission(user?.role, "edit_order_draft");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [customerIdentifier, setCustomerIdentifier] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [draftItems, setDraftItems] = useState<Array<{
+    product_query: string;
+    sku: string | null;
+    quantity: number;
+    unit: string;
+  }>>([{ product_query: "", sku: null, quantity: 1, unit: "pcs" }]);
+
+  const handleAddItem = () => {
+    setDraftItems([...draftItems, { product_query: "", sku: null, quantity: 1, unit: "pcs" }]);
+  };
+
+  const handleRemoveItem = (idx: number) => {
+    setDraftItems(draftItems.filter((_, i) => i !== idx));
+  };
+
+  const handleCreateDraft = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) return;
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const body: CreateOrderDraftRequest = {
+        customer_identifier: customerIdentifier.trim() || undefined,
+        whatsapp_number: whatsappNumber.trim() || undefined,
+        delivery_address: deliveryAddress.trim() || undefined,
+        items: draftItems.map((it) => ({
+          product_query: it.product_query,
+          sku: it.sku || undefined,
+          quantity: it.quantity,
+          unit: it.unit,
+        })),
+      };
+      await api.createOrderDraft(token, body);
+      setCreateOpen(false);
+      setDraftItems([{ product_query: "", sku: null, quantity: 1, unit: "pcs" }]);
+      setCustomerIdentifier("");
+      setWhatsappNumber("");
+      setDeliveryAddress("");
+      await loadOrders();
+    } catch (err) {
+      setCreateError(err instanceof ApiClientError ? err.message : "Failed to create order draft");
+    } finally {
+      setCreating(false);
+    }
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 250);
@@ -103,6 +163,17 @@ function OrdersListContent() {
           >
             <span className="text-xs font-medium text-default-600">Live 5s</span>
           </Switch>
+          {canCreateDraft && (
+            <Button
+              size="sm"
+              color="primary"
+              variant="flat"
+              startContent={<Plus className="h-3.5 w-3.5" />}
+              onPress={() => setCreateOpen(true)}
+            >
+              Create Draft
+            </Button>
+          )}
           <Button
             size="sm"
             variant="bordered"
@@ -245,6 +316,177 @@ function OrdersListContent() {
           </Table>
         )}
       </div>
+
+      {createError && (
+        <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+          {createError}
+        </div>
+      )}
+
+      <Modal isOpen={createOpen} onClose={() => setCreateOpen(false)} size="lg">
+        <ModalContent>
+          <ModalHeader className="flex items-center justify-between">
+            <div>
+              <p className="text-base font-semibold text-slate-900">Create Order Draft</p>
+              <p className="text-xs text-slate-500">
+                Manually create and deterministically validate a new order draft.
+              </p>
+            </div>
+          </ModalHeader>
+          <ModalBody className="space-y-4 p-5">
+            <form onSubmit={handleCreateDraft} className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="col-span-3 sm:col-span-2">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                    Customer (code, name, or WhatsApp)
+                  </label>
+                  <Input
+                    value={customerIdentifier}
+                    onValueChange={setCustomerIdentifier}
+                    placeholder="e.g. CUST-001 or +6281234567890"
+                    size="sm"
+                    variant="bordered"
+                  />
+                </div>
+                <div className="col-span-3 sm:col-span-1">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                    WhatsApp Number
+                  </label>
+                  <Input
+                    value={whatsappNumber}
+                    onValueChange={setWhatsappNumber}
+                    placeholder="+62 812…"
+                    size="sm"
+                    variant="bordered"
+                  />
+                </div>
+                <div className="col-span-3">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                    Delivery Address
+                  </label>
+                  <Input
+                    value={deliveryAddress}
+                    onValueChange={setDeliveryAddress}
+                    placeholder="Jl. Raya No. 1, Jakarta"
+                    size="sm"
+                    variant="bordered"
+                  />
+                </div>
+              </div>
+
+              <div className="border-t border-slate-100 pt-3">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    Draft Items ({draftItems.length})
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="light"
+                    color="primary"
+                    onPress={handleAddItem}
+                    startContent={<Plus className="h-3 w-3" />}
+                  >
+                    Add Item
+                  </Button>
+                </div>
+                <div className="space-y-2">
+                  {draftItems.map((item, idx) => (
+                    <div key={idx} className="rounded-lg border border-slate-200 p-2.5 space-y-2">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-5 items-end">
+                        <Input
+                          value={item.product_query}
+                          onValueChange={(v) =>
+                            setDraftItems(
+                              draftItems.map((it, i) =>
+                                i === idx ? { ...it, product_query: v } : it
+                              )
+                            )
+                          }
+                          placeholder="Product name or SKU…"
+                          size="sm"
+                          variant="bordered"
+                        />
+                        <Input
+                          value={item.sku ?? ""}
+                          onValueChange={(v) =>
+                            setDraftItems(
+                              draftItems.map((it, i) =>
+                                i === idx ? { ...it, sku: v || null } : it
+                              )
+                            )
+                          }
+                          placeholder="SKU (optional)"
+                          size="sm"
+                          variant="bordered"
+                        />
+                        <Input
+                          type="number"
+                          value={String(item.quantity)}
+                          onValueChange={(v) => {
+                            const q = parseFloat(v);
+                            setDraftItems(
+                              draftItems.map((it, i) =>
+                                i === idx
+                                  ? { ...it, quantity: isNaN(q) || q <= 0 ? 1 : q }
+                                  : it
+                              )
+                            );
+                          }}
+                          placeholder="Qty"
+                          size="sm"
+                          variant="bordered"
+                          className="w-20"
+                        />
+                        <Input
+                          value={item.unit}
+                          onValueChange={(v) =>
+                            setDraftItems(
+                              draftItems.map((it, i) =>
+                                i === idx ? { ...it, unit: v || "pcs" } : it
+                              )
+                            )
+                          }
+                          placeholder="Unit"
+                          size="sm"
+                          variant="bordered"
+                          className="w-24"
+                        />
+                        {draftItems.length > 1 && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="flat"
+                            color="danger"
+                            onPress={() => handleRemoveItem(idx)}
+                            isIconOnly
+                          >
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <ModalFooter className="pt-4">
+                <Button variant="light" onPress={() => setCreateOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  color="primary"
+                  isLoading={creating}
+                  isDisabled={creating}
+                >
+                  Create &amp; Validate Draft
+                </Button>
+              </ModalFooter>
+            </form>
+          </ModalBody>
+        </ModalContent>
+      </Modal>
     </AppShell>
   );
 }

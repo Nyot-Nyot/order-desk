@@ -55,3 +55,30 @@ Status: Completed
 
 ### Follow-up
 - Phase 3 (AI Interpretation) will wrap `AIProvider` adapter, intent classification, structured Pydantic order extraction, and clarification generation around `CustomerService`, `ProductService`, and `OrderDraftService`.
+
+---
+
+## Milestone: Phase 3 — AI Interpretation
+
+Status: Completed
+
+### Implemented
+- `modules/agent/domain/schemas.py` & `application/validation.py`: Pydantic output schemas (`OrderExtractionOutput`, `IntentClassificationOutput`, `ProductCandidateChoiceOutput`, `ClarificationMessageOutput`, `AgentContext`) with markdown-fence stripping, bounded retry loop (`run_with_schema_retry`), and explicit `quantity_unclear`/`unit_unclear` flags so incomplete items are never dropped or defaulted.
+- `modules/agent/infrastructure/nvidia_nim.py`: `NvidiaNimAIProvider` targeting NVIDIA NIM `nvidia/nemotron-3.5-lightning-30b-a3b` with `chat_template_kwargs: {"enable_thinking": False}`, `<untrusted_customer_message>` prompt-injection isolation, and `TokenUsage` tracking.
+- `modules/agent/infrastructure/mock_provider.py`: `DeterministicMockAIProvider` for fast offline unit/integration evaluation.
+- `modules/agent/application/services.py` & `api/routes.py`: `OrderInterpretationService` + `POST /api/v1/orders/interpret` bridging AI extraction, catalog-constrained disambiguation, deterministic `OrderDraftService` validation, and targeted Indonesian clarification generation.
+- `tests/integration/test_ai_interpretation_eval.py`: Automated evaluation suite covering all 10 TDD Section 15.3 test cases.
+
+### Technical Decisions
+- Selected `nvidia/nemotron-3.5-lightning-30b-a3b` with `enable_thinking: False` after benchmarking live NVIDIA NIM endpoints (`google/gemma-3-12b-it` returned 404, `kimi-k3.1-pro` returned 503 queue wait, `mistral-large` timed out, while Nemotron 3.5 Lightning responded in ~1.6s with clean JSON).
+- Kept NVIDIA NIM API key strictly in local gitignored `.env` (`AI_API_KEY`) and defaulted `AI_PROVIDER=mock` in `.env.example` and `tests/conftest.py`.
+- Handled unclear quantities/units (`create_pending_clarification_draft` / `attach_unclear_items`) separately from `OrderItemModel.requested_quantity > 0` so missing quantities never trigger hallucinated `1` values.
+
+### Discoveries
+- Live NVIDIA NIM prompt testing revealed that `"minyak 1 liter 2 dus"` initially split `"1 liter"` into an extra item until the system prompt explicitly instructed the model to keep size/volume descriptors inside `mentioned_name` / `attributes`.
+
+### Problems and Limitations
+- Multi-turn clarification reply merging (`CLARIFICATION_REPLY` updating an existing `waiting_for_customer` draft) and persistent workflow event/timeout tracking require the durable workflow engine in Phase 4.
+
+### Follow-up
+- Phase 4 (Durable Workflow) will add `conversations`, `messages`, `workflow_events`, `tool_executions`, and `outbox_events` tables, workflow state machine transitions, Celery + Redis task stubs, retry/timeout handling, and multi-turn workflow resumption.

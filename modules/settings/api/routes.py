@@ -1,0 +1,79 @@
+"""Settings API endpoints (/api/v1/settings/policies)."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from apps.api.dependencies import require_permission
+from modules.settings.api.schemas import AutomationPolicyOut, UpdateAutomationPolicyRequest
+from modules.settings.application.services import AutomationPolicyService
+from modules.users.domain.entities import AuthenticatedUser
+from shared.database.session import get_db
+from shared.schemas.api import ApiResponse, PaginatedData, PaginatedMeta, ok
+from shared.security.rbac import Permission
+
+router = APIRouter(prefix="/settings", tags=["settings"])
+
+
+def _to_policy_out(policy) -> AutomationPolicyOut:
+    return AutomationPolicyOut(
+        id=policy.id,
+        policy_key=policy.policy_key,
+        policy_value=policy.policy_value,
+        description=policy.description,
+        is_active=policy.is_active,
+        created_at=policy.created_at,
+        updated_at=policy.updated_at,
+    )
+
+
+@router.get("/policies", response_model=ApiResponse[PaginatedData[AutomationPolicyOut]])
+def list_automation_policies(
+    _user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.MANAGE_AUTOMATION_POLICIES))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+) -> ApiResponse[PaginatedData[AutomationPolicyOut]]:
+    """List all automation policy rules."""
+    items = AutomationPolicyService(db).list_policies()
+    return ok(
+        PaginatedData(
+            items=[_to_policy_out(p) for p in items[offset : offset + limit]],
+            meta=PaginatedMeta(total=len(items), limit=limit, offset=offset),
+        )
+    )
+
+
+@router.put("/policies/{policy_key}", response_model=ApiResponse[AutomationPolicyOut])
+def upsert_automation_policy(
+    policy_key: str,
+    payload: UpdateAutomationPolicyRequest,
+    _user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.MANAGE_AUTOMATION_POLICIES))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+) -> ApiResponse[AutomationPolicyOut]:
+    """Insert or update a single automation policy rule (Owner and Manager only)."""
+    policy = AutomationPolicyService(db).upsert_policy(
+        policy_key=policy_key,
+        policy_value=payload.policy_value,
+        description=payload.description,
+        is_active=payload.is_active,
+    )
+    return ok(_to_policy_out(policy))
+
+
+@router.delete("/policies/{policy_key}", response_model=ApiResponse[dict[str, str]])
+def delete_automation_policy(
+    policy_key: str,
+    _user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.MANAGE_AUTOMATION_POLICIES))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+) -> ApiResponse[dict[str, str]]:
+    """Delete an automation policy rule by its key (Owner and Manager only)."""
+    AutomationPolicyService(db).delete_policy(policy_key)
+    return ok({"status": "deleted", "policy_key": policy_key})

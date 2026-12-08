@@ -1,0 +1,47 @@
+"""Settings application services (automation policies)."""
+
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from modules.settings.infrastructure.models import AutomationPolicyModel
+from modules.settings.infrastructure.repositories import AutomationPolicyRepository
+
+
+class AutomationPolicyService:
+    """Business operations for persistent automation policy rules."""
+
+    def __init__(self, db: Session, repo: AutomationPolicyRepository | None = None) -> None:
+        self._db = db
+        self._repo = repo or AutomationPolicyRepository(db)
+
+    def list_policies(self) -> list[AutomationPolicyModel]:
+        """List all automation policies ordered by key."""
+        return self._repo.list_policies()
+
+    def get_policy(self, policy_key: str) -> AutomationPolicyModel:
+        """Fetch a single automation policy by its key."""
+        return self._repo.get_or_404(policy_key)
+
+    def upsert_policy(
+        self,
+        *,
+        policy_key: str,
+        policy_value: dict[str, Any],
+        description: str | None = None,
+        is_active: bool = True,
+    ) -> AutomationPolicyModel:
+        """Insert or update an automation policy rule."""
+        policy = self._repo.upsert(
+            policy_key=policy_key,
+            policy_value=policy_value,
+            description=description,
+            is_active=is_active,
+        )
+        self._db.commit()
+        return policy
+
+    def delete_policy(self, policy_key: str) -> None:
+        """Delete an automation policy by its key."""
+        self._repo.delete_by_key(policy_key)
+        self._db.commit()

@@ -26,13 +26,14 @@ _INJECTION_PATTERNS = (
 )
 _CONFIRM_WORDS = ("setuju", "konfirmasi", "oke lanjut", "deal", "confirm")
 _CANCEL_WORDS = ("batalkan", "batal order", "cancel")
+_CHANGE_WORDS = ("ubah", "ganti", "revisi", "tukar")
 _ORDER_VERBS = ("pesan", "kirim", "order", "mau", "beli", "ambil", "tambah", "minta")
 _CLAUSE_SPLIT_RE = re.compile(r"(?:,|\n|;|\bsama\b|\bdan\b)", re.IGNORECASE)
 _QTY_UNIT_NAME_RE = re.compile(r"^(?P<qty>\d+(?:[.,]\d+)?)\s+(?P<unit>[a-zA-Z]+)\s+(?P<name>.+)$")
 _NAME_QTY_UNIT_RE = re.compile(r"^(?P<name>.+?)\s+(?P<qty>\d+(?:[.,]\d+)?)\s+(?P<unit>[a-zA-Z]+)$")
 _QTY_NAME_NO_UNIT_RE = re.compile(r"^(?P<qty>\d+(?:[.,]\d+)?)\s+(?P<name>[a-zA-Z].+)$")
 _LEADING_FILLER_RE = re.compile(
-    r"^(?:halo|hi|selamat\s+\w+|bang|pak|bu|mas|mbak|kak|tolong|mohon|mau|minta|pesan|kirim|order|beli)\b[\s,:]*",
+    r"^(?:halo|hi|oke|ok|ya|baik|selamat\s+\w+|bang|pak|bu|mas|mbak|kak|tolong|mohon|mau|minta|pesan|kirim|order|beli|ubah|ganti|revisi|jadi)\b[\s,:]*",
     re.IGNORECASE,
 )
 _DELIVERY_TAIL_RE = re.compile(r"\b(?:kirim\s+besok|antar\s+besok|besok\s+pagi)\b", re.IGNORECASE)
@@ -62,6 +63,15 @@ class DeterministicMockAIProvider:
                 intent=MessageIntent.CANCEL_ORDER,
                 confidence=0.92,
                 reason="Customer requested order cancellation",
+            )
+        if context.current_workflow_state in (
+            "waiting_for_customer",
+            "quotation_ready",
+        ) and any(word in lowered for word in _CHANGE_WORDS):
+            return IntentClassificationOutput(
+                intent=MessageIntent.REQUEST_CHANGE,
+                confidence=0.92,
+                reason="Customer requested a change to the pending quotation or draft",
             )
         if context.current_workflow_state in (
             "waiting_for_customer",
@@ -124,6 +134,26 @@ class DeterministicMockAIProvider:
         delivery_req = delivery_match.group(0) if delivery_match else None
         cleaned_msg = _DELIVERY_TAIL_RE.sub("", message).strip()
         items = self._extract_items(cleaned_msg)
+        if (
+            intent_res.intent == MessageIntent.REQUEST_CHANGE
+            and not items
+            and len(context.draft_items_summary) == 1
+        ):
+            # Support shorthand like "Ubah jadi 8 karung" on a single-item draft
+            target_name = str(context.draft_items_summary[0].get("name") or "").strip()
+            bare_match = re.search(r"(\d+(?:[.,]\d+)?)\s+([a-zA-Z]+)\b", cleaned_msg)
+            if bare_match and target_name:
+                qty = self._to_decimal(bare_match.group(1))
+                unit = bare_match.group(2)
+                if qty is not None:
+                    items = [
+                        ExtractedOrderItem(
+                            mentioned_name=target_name,
+                            quantity=qty,
+                            unit=unit,
+                            source_excerpt=cleaned_msg,
+                        )
+                    ]
         return OrderExtractionOutput(
             intent=intent_res.intent,
             items=items,
@@ -220,7 +250,7 @@ class DeterministicMockAIProvider:
         if m_qty_only:
             qty = self._to_decimal(m_qty_only.group("qty"))
             name = m_qty_only.group("name").strip()
-            if qty is not None and name:
+            if qty is not None and name and name.lower() not in _KNOWN_UNITS:
                 return ExtractedOrderItem(
                     mentioned_name=name,
                     quantity=qty,
@@ -228,6 +258,7 @@ class DeterministicMockAIProvider:
                     unit_unclear=True,
                     source_excerpt=clause,
                 )
+            return None
 
         # No quantity/unit detected: keep item flagged with quantity_unclear if product-like
         if len(clause.split()) <= 5 and not any(

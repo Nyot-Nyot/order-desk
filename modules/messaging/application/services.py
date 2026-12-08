@@ -1,0 +1,400 @@
+"""Inbound WhatsApp message intake, deduplication, and workflow orchestration."""
+
+from dataclasses import dataclass
+from decimal import Decimal
+
+from sqlalchemy.orm import Session
+
+from modules.agent.application.ports import AIProvider
+from modules.agent.application.services import OrderInterpretationService
+from modules.agent.domain.schemas import AgentContext, MessageIntent
+from modules.conversations.infrastructure.models import ConversationModel, MessageModel
+from modules.conversations.infrastructure.repositories import ConversationRepository
+from modules.customers.application.services import CustomerService
+from modules.customers.domain.rules import CustomerLookupStatus, normalize_whatsapp_number
+from modules.integrations.whatsapp.contracts import InternalMessageContract, WhatsAppGateway
+from modules.orders.application.ports import SalesOrderGateway
+from modules.orders.application.sales_orders import SalesOrderService
+from modules.orders.application.services import OrderDraftService
+from modules.orders.domain.rules import ValidationStatus, WorkflowState
+from modules.orders.infrastructure.models import OrderTaskModel
+from modules.quotations.application.services import QuotationService
+from modules.quotations.domain.enums import ConfirmationDecision, QuotationStatus
+from modules.quotations.infrastructure.repositories import QuotationRepository
+from modules.workflows.application.services import WorkflowService
+from shared.database.base import utc_now
+from shared.exceptions.errors import ConflictError, ValidationAppError
+
+
+@dataclass(frozen=True, slots=True)
+class WebhookProcessResult:
+    """Summary of webhook message and status callback processing."""
+
+    processed_messages: int
+    deduplicated_messages: int
+    status_updates: int
+    order_task_ids: list[str]
+
+
+class MessageIntakeService:
+    """Persists incoming WhatsApp events and routes them into durable workflows."""
+
+    def __init__(
+        self,
+        db: Session,
+        *,
+        whatsapp: WhatsAppGateway,
+        ai_provider: AIProvider,
+        sales_order_gateway: SalesOrderGateway | None = None,
+        inventory_max_age_minutes: int = 1440,
+        quotation_validity_hours: int = 48,
+        auto_approve_max_total: Decimal = Decimal("5000000.00"),
+    ) -> None:
+        self._db = db
+        self._whatsapp = whatsapp
+        self._ai = ai_provider
+        self._conv_repo = ConversationRepository(db)
+        self._customers = CustomerService(db)
+        self._orders = OrderDraftService(
+            db,
+            customers=self._customers,
+            inventory_max_age_minutes=inventory_max_age_minutes,
+        )
+        self._qt_repo = QuotationRepository(db)
+        self._quotations = QuotationService(
+            db,
+            repo=self._qt_repo,
+            orders=self._orders,
+        )
+        self._workflows = WorkflowService(
+            db,
+            ai_provider=ai_provider,
+            orders=self._orders,
+            customers=self._customers,
+            inventory_max_age_minutes=inventory_max_age_minutes,
+        )
+        self._interpreter = OrderInterpretationService(
+            db,
+            ai_provider=ai_provider,
+            customers=self._customers,
+            orders=self._orders,
+            inventory_max_age_minutes=inventory_max_age_minutes,
+        )
+        self._sales_orders = SalesOrderService(
+            db,
+            gateway=sales_order_gateway,
+            orders=self._orders,
+            quotations=self._qt_repo,
+            customers=self._customers,
+            workflows=self._workflows,
+        )
+        self._qt_validity_hours = quotation_validity_hours
+        self._auto_approve_max_total = auto_approve_max_total
+
+    def process_webhook(self, payload: dict[str, object]) -> WebhookProcessResult:
+        """Process incoming Meta WhatsApp webhook messages and delivery statuses."""
+        inbound_msgs, status_events = self._whatsapp.parse_webhook(payload)
+        status_updates = 0
+        for st in status_events:
+            msg_row = self._conv_repo.get_message_by_external_id(st.external_message_id)
+            if msg_row is not None:
+                msg_row.delivery_status = st.status
+                if st.error_message:
+                    msg_row.error_message = st.error_message
+                status_updates += 1
+        if status_updates:
+            self._db.commit()
+
+        processed = 0
+        deduplicated = 0
+        task_ids: list[str] = []
+
+        for msg in inbound_msgs:
+            if self._conv_repo.get_message_by_external_id(msg.external_id) is not None:
+                deduplicated += 1
+                continue
+            task_id = self._handle_single_inbound(msg)
+            processed += 1
+            if task_id is not None:
+                task_ids.append(task_id)
+
+        return WebhookProcessResult(
+            processed_messages=processed,
+            deduplicated_messages=deduplicated,
+            status_updates=status_updates,
+            order_task_ids=task_ids,
+        )
+
+    def _handle_single_inbound(self, msg: InternalMessageContract) -> str | None:
+        try:
+            normalized_sender = normalize_whatsapp_number(msg.sender)
+        except ValidationAppError:
+            normalized_sender = msg.sender
+
+        customer_id = None
+        lookup = self._customers.identify_by_whatsapp(normalized_sender)
+        if lookup.status == CustomerLookupStatus.FOUND and lookup.customer is not None:
+            customer_id = lookup.customer.id
+
+        conv = self._conv_repo.get_by_thread(
+            channel=msg.channel,
+            external_thread_id=normalized_sender,
+        )
+        if conv is None:
+            conv = self._conv_repo.create_conversation(
+                ConversationModel(
+                    customer_id=customer_id,
+                    channel=msg.channel,
+                    external_thread_id=normalized_sender,
+                    status="open",
+                    unread_count=1,
+                    last_message_at=msg.received_at,
+                )
+            )
+        else:
+            if conv.customer_id is None and customer_id is not None:
+                conv.customer_id = customer_id
+            conv.unread_count += 1
+            conv.last_message_at = msg.received_at
+
+        # Persist inbound message BEFORE workflow interpretation (FR-MSG-01)
+        is_supported_text = msg.message_type in ("text", "interactive")
+        inbound_row = self._conv_repo.add_message(
+            MessageModel(
+                conversation_id=conv.id,
+                external_message_id=msg.external_id,
+                direction="inbound",
+                sender_type="customer",
+                sender_id=normalized_sender,
+                message_type=msg.message_type,
+                content=msg.content,
+                delivery_status="received" if is_supported_text else "unsupported",
+                received_at=msg.received_at,
+            )
+        )
+        self._db.commit()
+
+        if conv.status == "human_takeover":
+            return None
+
+        if not is_supported_text:
+            self._send_agent_reply(
+                conv=conv,
+                recipient=normalized_sender,
+                text=(
+                    "Maaf, saat ini kami hanya memproses pesan teks. "
+                    "Silakan kirim detail pesanan Anda melalui teks."
+                ),
+                order_task_id=None,
+            )
+            return None
+
+        text = str(msg.content.get("text") or "").strip()
+        if not text:
+            return None
+
+        active_task = self._conv_repo.find_active_order_task(conv.id)
+        if active_task is not None:
+            return self._route_to_active_task(
+                conv=conv,
+                inbound_row=inbound_row,
+                task=active_task,
+                sender=normalized_sender,
+                text=text,
+                external_id=msg.external_id,
+            )
+
+        # Start new order interpretation
+        interp = self._interpreter.interpret_message(
+            message=text,
+            whatsapp_number=normalized_sender,
+        )
+        if interp.order_task is None:
+            if interp.reply_text:
+                self._send_agent_reply(
+                    conv=conv,
+                    recipient=normalized_sender,
+                    text=interp.reply_text,
+                    order_task_id=None,
+                )
+            return None
+
+        task = interp.order_task
+        task.conversation_id = conv.id
+        inbound_row.order_task_id = task.id
+        self._db.commit()
+
+        if task.validation_status == ValidationStatus.VALID.value:
+            self._issue_and_send_quotation(conv=conv, task=task, sender=normalized_sender)
+        elif interp.reply_text:
+            conv.status = "waiting_customer"
+            self._send_agent_reply(
+                conv=conv,
+                recipient=normalized_sender,
+                text=interp.reply_text,
+                order_task_id=task.id,
+            )
+
+        return str(task.id)
+
+    def _route_to_active_task(
+        self,
+        *,
+        conv: ConversationModel,
+        inbound_row: MessageModel,
+        task: OrderTaskModel,
+        sender: str,
+        text: str,
+        external_id: str,
+    ) -> str:
+        inbound_row.order_task_id = task.id
+        self._db.commit()
+
+        latest_qt = self._qt_repo.get_latest_for_order(task.id)
+        if latest_qt is not None and latest_qt.status == QuotationStatus.SENT.value:
+            intent_res = self._ai.classify_intent(
+                text,
+                AgentContext(current_workflow_state=task.workflow_state),
+            )
+            if intent_res.intent == MessageIntent.CONFIRM_ORDER:
+                self._quotations.record_confirmation(
+                    str(latest_qt.id),
+                    decision=ConfirmationDecision.CONFIRMED,
+                    idempotency_key=f"wa-conf:{external_id}",
+                    raw_response=text,
+                    source_message_id=external_id,
+                )
+                try:
+                    so, _ = self._sales_orders.create_sales_order(
+                        str(task.id),
+                        max_auto_total=self._auto_approve_max_total,
+                    )
+                    conv.status = "open"
+                    self._send_agent_reply(
+                        conv=conv,
+                        recipient=sender,
+                        text=(
+                            f"Pesanan Anda berhasil dikonfirmasi.\n"
+                            f"Nomor Order: {so.order_number}\n"
+                            "Pesanan sedang diproses oleh tim kami."
+                        ),
+                        order_task_id=task.id,
+                    )
+                except ConflictError as exc:
+                    if exc.code == "APPROVAL_REQUIRED":
+                        self._send_agent_reply(
+                            conv=conv,
+                            recipient=sender,
+                            text=(
+                                "Terima kasih atas konfirmasinya. Pesanan Anda sedang "
+                                "menunggu persetujuan internal tim kami."
+                            ),
+                            order_task_id=task.id,
+                        )
+                    else:
+                        raise
+                return str(task.id)
+
+            if intent_res.intent == MessageIntent.CANCEL_ORDER:
+                self._quotations.record_confirmation(
+                    str(latest_qt.id),
+                    decision=ConfirmationDecision.REJECTED,
+                    idempotency_key=f"wa-rej:{external_id}",
+                    raw_response=text,
+                    source_message_id=external_id,
+                )
+                conv.status = "closed"
+                self._send_agent_reply(
+                    conv=conv,
+                    recipient=sender,
+                    text=(
+                        "Baik, pesanan Anda telah dibatalkan. "
+                        "Hubungi kami kapan saja jika ingin memesan lagi."
+                    ),
+                    order_task_id=task.id,
+                )
+                return str(task.id)
+
+        if task.workflow_state == WorkflowState.WAITING_FOR_CUSTOMER.value:
+            resumed = self._workflows.handle_customer_reply(
+                str(task.id),
+                message=text,
+                idempotency_key=f"wa-msg:{external_id}",
+            )
+            if resumed.task.workflow_state == WorkflowState.QUOTATION_READY.value:
+                self._issue_and_send_quotation(
+                    conv=conv,
+                    task=resumed.task,
+                    sender=sender,
+                )
+            elif resumed.reply_text:
+                self._send_agent_reply(
+                    conv=conv,
+                    recipient=sender,
+                    text=resumed.reply_text,
+                    order_task_id=resumed.task.id,
+                )
+        return str(task.id)
+
+    def _issue_and_send_quotation(
+        self,
+        *,
+        conv: ConversationModel,
+        task: OrderTaskModel,
+        sender: str,
+    ) -> None:
+        qt = self._quotations.generate_quotation(
+            str(task.id),
+            valid_hours=self._qt_validity_hours,
+        )
+        sent_qt = self._quotations.send_quotation(str(qt.id))
+        conv.status = "waiting_customer"
+
+        lines = [
+            f"{idx}. {item['product_name']}, {item['quantity']} {item['unit']} "
+            f"(Subtotal: {sent_qt.currency} {item['subtotal_amount']})"
+            for idx, item in enumerate(sent_qt.items_snapshot, start=1)
+        ]
+        summary_msg = (
+            f"Berikut ringkasan pesanan Anda ({sent_qt.quotation_number}):\n\n"
+            + "\n".join(lines)
+            + f"\n\nTotal: {sent_qt.currency} {sent_qt.total_amount}\n"
+            "Apakah pesanan ini sudah benar? Balas 'Setuju' untuk konfirmasi."
+        )
+        self._send_agent_reply(
+            conv=conv,
+            recipient=sender,
+            text=summary_msg,
+            order_task_id=task.id,
+        )
+
+    def _send_agent_reply(
+        self,
+        *,
+        conv: ConversationModel,
+        recipient: str,
+        text: str,
+        order_task_id: object,
+    ) -> None:
+        from uuid import UUID
+
+        task_uuid = order_task_id if isinstance(order_task_id, UUID) else None
+        res = self._whatsapp.send_text(recipient, text)
+        now = utc_now()
+        self._conv_repo.add_message(
+            MessageModel(
+                conversation_id=conv.id,
+                order_task_id=task_uuid,
+                external_message_id=res.external_message_id,
+                direction="outbound",
+                sender_type="agent",
+                sender_id="orderdesk-agent",
+                message_type="text",
+                content={"text": text},
+                delivery_status=res.status,
+                error_message=res.error_message,
+                received_at=now,
+            )
+        )
+        conv.last_message_at = now
+        self._db.commit()

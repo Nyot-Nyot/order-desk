@@ -10,10 +10,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from apps.api.dependencies import get_ai_provider, get_auth_gateway
+from apps.api.dependencies import get_ai_provider, get_auth_gateway, get_whatsapp_gateway
 from apps.api.main import create_app
 from modules.agent.infrastructure.mock_provider import DeterministicMockAIProvider
 from modules.auth.application.ports import AuthSession, VerifiedIdentity
+from modules.integrations.whatsapp.adapter import MockWhatsAppGateway
 from modules.users.infrastructure.models import UserModel
 from modules.users.infrastructure.repositories import UserRepository
 from shared.database.base import Base
@@ -94,7 +95,17 @@ def fake_auth() -> FakeAuthGateway:
 
 
 @pytest.fixture()
-def app(db_session: Session, fake_auth: FakeAuthGateway) -> FastAPI:
+def mock_whatsapp() -> MockWhatsAppGateway:
+    """Provide an isolated Mock WhatsApp gateway storing sent messages in-memory."""
+    return MockWhatsAppGateway()
+
+
+@pytest.fixture()
+def app(
+    db_session: Session,
+    fake_auth: FakeAuthGateway,
+    mock_whatsapp: MockWhatsAppGateway,
+) -> FastAPI:
     """Create FastAPI app wired to test DB session and fake auth gateway."""
     application = create_app()
 
@@ -104,6 +115,7 @@ def app(db_session: Session, fake_auth: FakeAuthGateway) -> FastAPI:
     application.dependency_overrides[get_db] = _override_db
     application.dependency_overrides[get_auth_gateway] = lambda: fake_auth
     application.dependency_overrides[get_ai_provider] = lambda: DeterministicMockAIProvider()
+    application.dependency_overrides[get_whatsapp_gateway] = lambda: mock_whatsapp
     return application
 
 

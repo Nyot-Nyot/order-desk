@@ -20,6 +20,7 @@ class QuotationRepository:
         stmt = (
             select(QuotationModel)
             .options(selectinload(QuotationModel.confirmations))
+            .execution_options(populate_existing=True)
             .where(QuotationModel.id == quotation_id)
         )
         return self._db.scalar(stmt)
@@ -29,6 +30,7 @@ class QuotationRepository:
         stmt = (
             select(QuotationModel)
             .options(selectinload(QuotationModel.confirmations))
+            .execution_options(populate_existing=True)
             .where(QuotationModel.quotation_number == quotation_number.strip())
         )
         return self._db.scalar(stmt)
@@ -38,6 +40,7 @@ class QuotationRepository:
         stmt = (
             select(QuotationModel)
             .options(selectinload(QuotationModel.confirmations))
+            .execution_options(populate_existing=True)
             .where(QuotationModel.order_task_id == order_task_id)
             .order_by(QuotationModel.version.desc())
             .limit(1)

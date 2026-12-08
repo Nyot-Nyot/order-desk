@@ -12,6 +12,8 @@ from modules.agent.infrastructure.nvidia_nim import NvidiaNimAIProvider
 from modules.auth.application.ports import AuthGateway
 from modules.auth.application.services import AuthService
 from modules.auth.infrastructure.supabase_auth import SupabaseAuthGateway
+from modules.integrations.whatsapp.adapter import MockWhatsAppGateway, WhatsAppCloudAdapter
+from modules.integrations.whatsapp.contracts import WhatsAppGateway
 from modules.orders.application.ports import SalesOrderGateway
 from modules.orders.infrastructure.gateway import InternalDatabaseSalesOrderGateway
 from modules.users.domain.entities import AuthenticatedUser
@@ -37,6 +39,13 @@ def get_auth_gateway(settings: Annotated[Settings, Depends(get_settings)]) -> Au
 def get_sales_order_gateway() -> SalesOrderGateway:
     """Provide configured SalesOrderGateway implementation."""
     return InternalDatabaseSalesOrderGateway()
+
+
+def get_whatsapp_gateway(settings: Annotated[Settings, Depends(get_settings)]) -> WhatsAppGateway:
+    """Provide configured WhatsApp gateway (Cloud API or offline Mock simulator)."""
+    if settings.whatsapp_mode.strip().lower() == "cloud":
+        return WhatsAppCloudAdapter(settings)
+    return MockWhatsAppGateway(app_secret=settings.whatsapp_app_secret)
 
 
 def get_auth_service(

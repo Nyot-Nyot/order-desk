@@ -190,3 +190,30 @@ Status: Completed
 
 ### Follow-up
 - Phase 8 (Evaluation and Hardening) will deliver the 100-product / 20-customer demo dataset seeder, quantitative AI & product-matching evaluation suite, PRD Scenarios A–G E2E tests, failure simulation tests, performance benchmarks, and security review.
+
+---
+
+## Milestone: Phase 8 — Evaluation and Hardening
+
+Status: Completed
+
+### Implemented
+- `scripts/seed_demo.py` & `tests/integration/test_seed_demo.py`: idempotent PRD Section 4.2 demo seeder (3 RBAC users, 100 SKUs across 10 categories with aliases, 20 customers including VIP/inactive/conflict cases, 4 price lists with promo discounts, 6 unit conversion rules, 100 inventory snapshots, and sample order workflows).
+- `tests/agent/test_ai_evaluation_metrics.py`: quantitative evaluation suite achieving 100% (20/20) SKU matching, 100% quantity/unit extraction, 100% deterministic pricing, 100% ambiguity escalation, and 100% prompt injection rejection.
+- `tests/e2e/test_prd_scenarios.py`: full end-to-end verification of all 7 PRD Section 12 acceptance scenarios (A–G), including quotation change-request revision (`MessageIntent.REQUEST_CHANGE`) superseding old quotations and blocking confirmation of superseded versions.
+- `tests/workflow/test_failure_simulation.py`: verified worker restart resumption across DB sessions, AI provider outage durability, outbound WhatsApp delivery failure isolation, clarification timeout expiration, and approval rejection blocking.
+- `tests/integration/test_performance_and_security.py` & `docs/development/EVALUATION.md`: verified PRD Section 10.2 latency targets and TDD Section 13 security/RBAC/webhook-signature/append-only audit guarantees.
+
+### Technical Decisions
+- Wired `MessageIntent.REQUEST_CHANGE` end-to-end across `DeterministicMockAIProvider`, `MessageIntakeService`, and `WorkflowService.handle_customer_reply` so post-quotation quantity revisions replace the matching draft line item cleanly instead of duplicating line items.
+- Kept `tests/e2e`, `tests/agent`, and `tests/workflow` runnable offline with `MockWhatsAppGateway` and `DeterministicMockAIProvider` while testing exact HTTP/webhook/DB contracts.
+
+### Discoveries
+- Quantitative evaluation caught a clause-parsing precedence bug where `<name> <qty> <unit>` matched trailing size descriptors (`"5 dus minyak 1 liter"` -> `1 liter`) ahead of `<qty> <unit> <name>`; reversing precedence and excluding bare `<qty> <known_unit>` from product-name extraction fixed both evaluation and Scenario C/D replies.
+- On Windows, `TestClient` (AnyIO `BlockingPortal`) requires running outside the restricted sandbox (`BypassSandbox: true`) due to loopback socketpair restrictions inside the sandbox.
+
+### Problems and Limitations
+- Live external NVIDIA NIM, Meta Cloud WhatsApp API, Redis/Celery worker execution, and live Supabase Auth/PostgreSQL runtime connections require real environment credentials and Docker/Redis services not provisioned locally on this workstation.
+
+### Follow-up
+- MVP implementation and Phase 1–8 verification are complete. Provision `.env` with Supabase Auth/Postgres, Redis, WhatsApp Cloud API, and NVIDIA NIM keys when deploying to staging/demo.

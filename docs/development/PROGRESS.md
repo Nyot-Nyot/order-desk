@@ -3,16 +3,16 @@
 ## Current Milestone
 
 - **Milestone:** Phase 8: Evaluation and Hardening
-- **Status:** In Progress
+- **Status:** Completed (All MVP Milestones Complete)
 
 ### Phase 8 Task Checklist
 
-- [ ] Task 1: Build deterministic Demo Dataset seeder (`scripts/seed_demo.py`) with 100 products, 20 customers, aliases, unit conversions, price lists, inventory records, and demo users/orders
-- [ ] Task 2: Implement AI Evaluation suite (`tests/agent/test_ai_evaluation_metrics.py`) measuring SKU matching accuracy (>=95%), quantity extraction (>=95%), price accuracy (100%), ambiguity detection, and prompt injection resistance
-- [ ] Task 3: Implement full End-to-End Scenarios A–G suite (`tests/e2e/test_prd_scenarios.py`) covering all 7 PRD Section 12 MVP acceptance scenarios
-- [ ] Task 4: Implement Failure Simulation & Durable Recovery tests (`tests/workflow/test_failure_simulation.py`) covering AI outage/timeout, WhatsApp delivery failure, duplicate events, worker crash/resumption, timeout expiration, approval rejection, and DB rollback
-- [ ] Task 5: Implement Performance benchmark & Security review tests (`tests/integration/test_performance_and_security.py`) verifying PRD 10.2 latency targets and TDD 13 security/RBAC/audit invariants
-- [ ] Task 6: Run full backend + frontend verification suite, generate evaluation report, update `PROGRESS.md` & `REFLECTION.md`, and finalize MVP
+- [x] Task 1: Build deterministic Demo Dataset seeder (`scripts/seed_demo.py`) with 100 products, 20 customers, aliases, unit conversions, price lists, inventory records, and demo users/orders
+- [x] Task 2: Implement AI Evaluation suite (`tests/agent/test_ai_evaluation_metrics.py`) measuring SKU matching accuracy (>=95%), quantity extraction (>=95%), price accuracy (100%), ambiguity detection, and prompt injection resistance
+- [x] Task 3: Implement full End-to-End Scenarios A–G suite (`tests/e2e/test_prd_scenarios.py`) covering all 7 PRD Section 12 MVP acceptance scenarios
+- [x] Task 4: Implement Failure Simulation & Durable Recovery tests (`tests/workflow/test_failure_simulation.py`) covering AI outage/timeout, WhatsApp delivery failure, duplicate events, worker crash/resumption, timeout expiration, approval rejection, and DB rollback
+- [x] Task 5: Implement Performance benchmark & Security review tests (`tests/integration/test_performance_and_security.py`) verifying PRD 10.2 latency targets and TDD 13 security/RBAC/audit invariants
+- [x] Task 6: Run full backend + frontend verification suite, generate evaluation report (`docs/development/EVALUATION.md`), update `PROGRESS.md` & `REFLECTION.md`, and finalize MVP
 
 ## Completed Milestones
 
@@ -24,10 +24,11 @@
 - Phase 5: Transaction Lifecycle (`quotations`, `customer_confirmations`, `approvals`, `sales_orders`, `sales_order_items`)
 - Phase 6: Messaging Integration (`conversations`, `messages`, WhatsApp Cloud/Mock adapter, HMAC signature validation, webhook deduplication, operator takeover, `/dashboard/*` summary/exceptions/activity APIs)
 - Phase 7: Dashboard (Next.js 15 + TypeScript + HeroUI web console under `frontend/`, FastAPI CORS, non-prod `LocalDemoAuthGateway`, `/orders/{id}/quotations` + enriched responses, Overview, Live Orders, Order Detail, 3-panel Conversations, Approval Queue, Exceptions, Customers, Products, Activity Logs, Settings)
+- Phase 8: Evaluation and Hardening (100-product / 20-customer demo seeder, quantitative AI eval metrics, PRD Scenarios A–G E2E suite, failure simulation, performance & security hardening, evaluation report)
 
 ## Pending Milestones (from TDD Section 20)
 
-- [ ] Phase 8: Evaluation and Hardening
+- None (All MVP Phases 1–8 Completed)
 
 ## Known Blockers
 

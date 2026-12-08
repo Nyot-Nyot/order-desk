@@ -16,7 +16,10 @@ from modules.auth.infrastructure.supabase_auth import SupabaseAuthGateway
 from modules.integrations.whatsapp.adapter import MockWhatsAppGateway, WhatsAppCloudAdapter
 from modules.integrations.whatsapp.contracts import WhatsAppGateway
 from modules.orders.application.ports import SalesOrderGateway
-from modules.orders.infrastructure.gateway import InternalDatabaseSalesOrderGateway
+from modules.orders.infrastructure.gateway import (
+    InternalDatabaseSalesOrderGateway,
+    WebhookSalesOrderGateway,
+)
 from modules.users.domain.entities import AuthenticatedUser
 from modules.users.infrastructure.repositories import UserRepository
 from shared.config import Settings, get_settings
@@ -45,8 +48,20 @@ def get_auth_gateway(
     return SupabaseAuthGateway(settings)
 
 
-def get_sales_order_gateway() -> SalesOrderGateway:
-    """Provide configured SalesOrderGateway implementation."""
+def get_sales_order_gateway(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> SalesOrderGateway:
+    """Provide configured SalesOrderGateway implementation.
+
+    Defaults to the internal database gateway (MVP); the external ERP webhook adapter is
+    only used when `SALES_ORDER_GATEWAY_MODE=webhook` is configured explicitly.
+    """
+    if settings.sales_order_gateway_mode.strip().lower() == "webhook":
+        return WebhookSalesOrderGateway(
+            url=settings.sales_order_webhook_url,
+            secret=settings.sales_order_webhook_secret,
+            timeout_seconds=settings.sales_order_webhook_timeout_seconds,
+        )
     return InternalDatabaseSalesOrderGateway()
 
 

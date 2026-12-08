@@ -24,6 +24,20 @@ class InventoryRepository:
         )
         return self._db.scalar(stmt)
 
+    def get_record_for_update(
+        self, *, product_id: UUID, warehouse_id: str = "MAIN"
+    ) -> InventoryRecordModel | None:
+        """Fetch stock record for a product with a row lock for deterministic reservation."""
+        stmt = (
+            select(InventoryRecordModel)
+            .where(
+                InventoryRecordModel.product_id == product_id,
+                InventoryRecordModel.warehouse_id == warehouse_id,
+            )
+            .with_for_update()
+        )
+        return self._db.scalar(stmt)
+
     def save(self, record: InventoryRecordModel) -> InventoryRecordModel:
         """Persist or update an inventory snapshot."""
         self._db.add(record)

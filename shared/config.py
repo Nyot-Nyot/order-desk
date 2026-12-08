@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     quotation_validity_hours: int = 48
     auto_approve_max_total: Decimal = Decimal("5000000.00")
 
+    # Sales Order Gateway (internal database or external ERP webhook)
+    sales_order_gateway_mode: str = "internal"  # "internal" | "webhook"
+    sales_order_webhook_url: str = ""
+    sales_order_webhook_secret: str = ""
+    sales_order_webhook_timeout_seconds: float = 10.0
+
     # WhatsApp Business Platform
     whatsapp_mode: str = "mock"
     whatsapp_verify_token: str = "orderdesk-verify-token"

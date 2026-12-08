@@ -10,6 +10,11 @@ from modules.approvals.domain.enums import ApprovalStatus
 from modules.audit.application.services import AuditService
 from modules.audit.domain.enums import ActorType
 from modules.customers.application.services import CustomerService
+from modules.inventory.application.services import (
+    InventoryService,
+    StockReservationRequest,
+)
+from modules.inventory.domain.rules import InventoryCheckStatus
 from modules.orders.application.ports import GatewayOrderPayload, SalesOrderGateway
 from modules.orders.application.services import OrderDraftService
 from modules.orders.domain.rules import ValidationStatus, WorkflowState
@@ -44,6 +49,7 @@ class SalesOrderService:
         audit: AuditService | None = None,
         workflows: WorkflowService | None = None,
         workflow_repo: WorkflowRepository | None = None,
+        inventory: InventoryService | None = None,
     ) -> None:
         self._db = db
         self._gateway = gateway or InternalDatabaseSalesOrderGateway()
@@ -52,6 +58,7 @@ class SalesOrderService:
         self._orders = orders or OrderDraftService(db, customers=self._customers)
         self._quotations = quotations or QuotationRepository(db)
         self._audit = audit or AuditService(db)
+        self._inventory = inventory or InventoryService(db)
         self._workflow_repo = workflow_repo or WorkflowRepository(db)
         self._workflows = workflows or WorkflowService(
             db,
@@ -166,6 +173,10 @@ class SalesOrderService:
                 ],
             )
 
+        # Fail fast before any state transition when stock cannot cover the confirmed
+        # quotation, so the order task keeps its current state for human follow-up.
+        self._ensure_stock_available(quotation=qt)
+
         # Atomic transaction: transition -> gateway -> insert SO & items -> completed -> outbox
         order_number = f"ORD-{uuid4().hex[:8].upper()}"
         self._workflows.transition_task(
@@ -189,6 +200,9 @@ class SalesOrderService:
         )
 
         try:
+            # Reserve stock deterministically before dispatching to the gateway so that an
+            # external ERP never receives an order OrderDesk cannot fulfil.
+            self._inventory.reserve_stock(self._reservation_requests(quotation=qt))
             gateway_res = self._gateway.create_sales_order(payload)
         except (TimeoutError, ExternalServiceError) as exc:
             # Record uncertain state so reconciliation checks target system before retry (TDD 12.5)
@@ -219,6 +233,22 @@ class SalesOrderService:
                 message="Sales order creation timed out; reconciliation required before retry",
                 status_code=504,
             ) from exc
+        except Exception as exc:
+            # Deterministic failure: release the reservation and escalate for human review.
+            self._db.rollback()
+            task.requires_attention = True
+            task.attention_reason = f"Sales order creation failed: {exc}"
+            self._workflows.transition_task(
+                task,
+                to_state=WorkflowState.HUMAN_REQUIRED,
+                step="sales_order_creation_failed",
+                event_type="sales_order.creation_failed",
+                idempotency_key=f"so-fail:{effective_key}",
+                payload={"order_number": order_number},
+                actor_type=ActorType.USER if actor_id else ActorType.SYSTEM,
+                actor_id=actor_id,
+            )
+            raise
 
         so = self._build_sales_order_model(
             order_number=order_number,
@@ -300,6 +330,15 @@ class SalesOrderService:
             )
             return self._repo.get_by_id(so.id) or so
 
+        if status_res.status == "not_found":
+            # The external system has no record of the order, so the held reservation is
+            # released and the task goes back to human review.
+            quotation = self._quotations.get_by_id(so.quotation_id)
+            if quotation is not None:
+                self._inventory.release_stock_requests(
+                    self._reservation_requests(quotation=quotation)
+                )
+
         task.requires_attention = True
         task.attention_reason = "Sales order reconciliation inconclusive; manual review required"
         self._workflows.transition_task(
@@ -311,6 +350,59 @@ class SalesOrderService:
             payload={"order_number": so.order_number, "gateway_status": status_res.status},
         )
         return self._repo.get_by_id(so.id) or so
+
+    def _reservation_requests(self, *, quotation: object) -> list[StockReservationRequest]:
+        """Build stock reservation requests from a confirmed quotation snapshot."""
+        from modules.quotations.infrastructure.models import QuotationModel
+
+        assert isinstance(quotation, QuotationModel)
+        requests: list[StockReservationRequest] = []
+        for snap in quotation.items_snapshot:
+            raw_product_id = snap.get("product_id")
+            if not raw_product_id:
+                continue
+            requests.append(
+                StockReservationRequest(
+                    product_id=UUID(str(raw_product_id)),
+                    quantity=Decimal(str(snap["quantity"])),
+                    unit=str(snap["unit"]),
+                )
+            )
+        return requests
+
+    def _ensure_stock_available(self, *, quotation: object) -> None:
+        """Raise a conflict error when current stock cannot cover the confirmed quotation.
+
+        The check runs before any workflow transition so a stock problem never leaves an
+        order task stranded in `creating_sales_order`.
+        """
+        for request in self._reservation_requests(quotation=quotation):
+            result = self._inventory.check_availability(
+                product_id=request.product_id,
+                requested_quantity=request.quantity,
+                requested_unit=request.unit,
+            )
+            if result.is_available:
+                continue
+            details: dict[str, object] = {
+                "product_id": str(request.product_id),
+                "requested_quantity": str(result.requested_quantity),
+                "sellable_quantity": (
+                    str(result.sellable_quantity) if result.sellable_quantity is not None else None
+                ),
+                "unit": result.unit,
+            }
+            if result.status == InventoryCheckStatus.INSUFFICIENT:
+                raise ConflictError(
+                    code="INSUFFICIENT_STOCK",
+                    message=result.reason or "Insufficient stock for the confirmed quotation",
+                    details=details,
+                )
+            raise ConflictError(
+                code="INVENTORY_UNAVAILABLE",
+                message=result.reason or "Inventory snapshot is unavailable for reservation",
+                details=details,
+            )
 
     def _build_sales_order_model(
         self,

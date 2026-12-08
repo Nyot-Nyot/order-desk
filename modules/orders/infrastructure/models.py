@@ -40,6 +40,10 @@ class OrderTaskModel(Base):
     validation_status: Mapped[str] = mapped_column(String(50), default="pending", nullable=False)
     requires_attention: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     attention_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    current_step: Mapped[str] = mapped_column(String(64), default="intake", nullable=False)
+    last_processed_event_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    retry_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    expires_at: Mapped[datetime | None] = mapped_column(nullable=True)
     created_by_user_id: Mapped[UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),

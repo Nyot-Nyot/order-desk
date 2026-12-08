@@ -3,7 +3,16 @@
 ## Current Milestone
 
 - **Milestone:** Phase 6: Messaging Integration
-- **Status:** Ready to start
+- **Status:** In Progress
+
+### Phase 6 Task Checklist
+
+- [x] Task 1: Create Phase 6 Supabase SQL migration (`conversations`, `messages`, `order_tasks.conversation_id` FK) and verify via Supabase MCP
+- [ ] Task 2: Implement WhatsApp adapter (`modules/integrations/whatsapp/`) with HMAC signature validation, payload normalization, and mock/cloud senders
+- [ ] Task 3: Implement `modules/conversations` & `modules/messaging` (idempotent intake, conversation correlation, operator takeover, delivery status updates)
+- [ ] Task 4: Implement WhatsApp webhook (`/api/v1/webhooks/whatsapp`), Conversations (`/api/v1/conversations*`), and Dashboard summary/exceptions/activity (`/api/v1/dashboard/*`) endpoints
+- [ ] Task 5: Write integration tests for webhook verification, signature checks, duplicate external_message_id deduplication, end-to-end WhatsApp order -> quotation -> confirmation -> sales order, and operator takeover
+- [ ] Task 6: Run full test suite, Ruff lint/format, Mypy typecheck, verify Phase 6 criteria, and record reflection
 
 ## Completed Milestones
 
@@ -12,17 +21,10 @@
 - Phase 2: Deterministic Order Engine (`unit_conversions`, `price_lists`, `product_prices`, `inventory_records`, `order_tasks`, `order_drafts`, `order_items`)
 - Phase 3: AI Interpretation (`modules/agent`, NVIDIA NIM `nvidia/nemotron-3.5-lightning-30b-a3b`, schema retry validation, `POST /api/v1/orders/interpret`, 10-case eval suite)
 - Phase 4: Durable Workflow (`workflow_events`, `tool_executions`, `outbox_events`, `audit_logs`, state machine, resumption, timeout, Celery tasks)
-- **Phase 5: Transaction Lifecycle** (`supabase/migrations/20261208114900_phase5_transaction_lifecycle.sql`, `modules/quotations`, `modules/approvals`, `modules/orders/application/sales_orders.py`)
-  - [x] Task 1: Create Phase 5 Supabase SQL migration (`quotations`, `customer_confirmations`, `approvals`, `sales_orders`, `sales_order_items`) and verify via Supabase MCP
-  - [x] Task 2: Implement Quotations & Customer Confirmations module (`modules/quotations`) with versioning and superseding logic
-  - [x] Task 3: Implement Approvals module (`modules/approvals`) with policy checks, RBAC enforcement, and approval invalidation on draft changes
-  - [x] Task 4: Implement Sales Order creation, `SalesOrderGateway`, idempotency keys, and timeout reconciliation (`modules/orders`)
-  - [x] Task 5: Write integration tests covering quotation versioning, ambiguous confirmation rejection, RBAC approval enforcement, idempotency, and timeout reconciliation
-  - [x] Task 6: Run full test suite, Ruff lint/format, Mypy typecheck, verify Phase 5 criteria, and record reflection
+- Phase 5: Transaction Lifecycle (`quotations`, `customer_confirmations`, `approvals`, `sales_orders`, `sales_order_items`)
 
 ## Pending Milestones (from TDD Section 20)
 
-- [ ] Phase 6: Messaging Integration
 - [ ] Phase 7: Dashboard
 - [ ] Phase 8: Evaluation and Hardening
 

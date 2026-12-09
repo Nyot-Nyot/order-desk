@@ -1,8 +1,10 @@
 """Celery application configuration backed by Redis (TDD Section 3.5 & 16.2)."""
 
 from celery import Celery
+from celery.signals import setup_logging
 
 from shared.config import get_settings
+from shared.logging import configure_logging
 
 
 def create_celery_app() -> Celery:
@@ -22,6 +24,7 @@ def create_celery_app() -> Celery:
         enable_utc=True,
         task_acks_late=True,
         worker_prefetch_multiplier=1,
+        task_track_started=True,
         beat_schedule={
             "expire-timed-out-workflows": {
                 "task": "orderdesk.workflows.expire_timed_out",
@@ -33,6 +36,16 @@ def create_celery_app() -> Celery:
             },
         },
     )
+
+    @setup_logging.connect
+    def _configure_worker_logging(**_kwargs: object) -> None:
+        """Keep worker logs structured and correlated with request ids."""
+        configure_logging(
+            level="DEBUG" if settings.app_debug else "INFO",
+            json_output=not settings.app_debug,
+            force=True,
+        )
+
     return app
 
 

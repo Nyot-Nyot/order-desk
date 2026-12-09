@@ -1,5 +1,8 @@
 """Celery background tasks for durable workflow execution."""
 
+import time
+from uuid import uuid4
+
 from apps.api.dependencies import get_ai_provider
 from modules.integrations.whatsapp.adapter import MockWhatsAppGateway, WhatsAppCloudAdapter
 from modules.integrations.whatsapp.contracts import OutboundSendResult
@@ -8,7 +11,10 @@ from modules.workflows.application.services import WorkflowService
 from modules.workflows.infrastructure.models import OutboxEventModel
 from shared.config import get_settings
 from shared.database.session import get_session_factory
+from shared.logging import bind_request_id, get_logger, reset_request_id
 from shared.queue.celery_app import celery_app
+
+logger = get_logger("orderdesk.worker")
 
 
 def _provide_whatsapp_gateway(settings) -> object:
@@ -64,22 +70,36 @@ def process_customer_reply_task(
     """Resume a waiting_for_customer workflow from persisted PostgreSQL state."""
     settings = get_settings()
     factory = get_session_factory(settings)
-    with factory() as db:
-        service = WorkflowService(
-            db,
-            ai_provider=get_ai_provider(settings),
-            inventory_max_age_minutes=settings.inventory_max_age_minutes,
-        )
-        result = service.handle_customer_reply(
-            order_task_id,
-            message=message,
-            idempotency_key=idempotency_key,
-        )
-        return {
-            "order_task_id": str(result.task.id),
-            "workflow_state": result.task.workflow_state,
-            "deduplicated": result.deduplicated,
-        }
+    token = bind_request_id(f"celery:{order_task_id}")
+    started = time.perf_counter()
+    try:
+        with factory() as db:
+            service = WorkflowService(
+                db,
+                ai_provider=get_ai_provider(settings),
+                inventory_max_age_minutes=settings.inventory_max_age_minutes,
+            )
+            result = service.handle_customer_reply(
+                order_task_id,
+                message=message,
+                idempotency_key=idempotency_key,
+            )
+            logger.info(
+                "workflow_resumed",
+                extra={
+                    "order_task_id": order_task_id,
+                    "workflow_state": result.task.workflow_state,
+                    "deduplicated": result.deduplicated,
+                    "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+                },
+            )
+            return {
+                "order_task_id": str(result.task.id),
+                "workflow_state": result.task.workflow_state,
+                "deduplicated": result.deduplicated,
+            }
+    finally:
+        reset_request_id(token)
 
 
 @celery_app.task(name="orderdesk.workflows.expire_timed_out")
@@ -87,9 +107,17 @@ def expire_timed_out_workflows_task() -> dict[str, int]:
     """Expire waiting_for_customer workflows whose deadline has passed."""
     settings = get_settings()
     factory = get_session_factory(settings)
-    with factory() as db:
-        expired = WorkflowService(db).expire_timed_out_workflows()
-        return {"expired_count": len(expired)}
+    token = bind_request_id(f"celery:expire:{uuid4().hex[:8]}")
+    try:
+        with factory() as db:
+            expired = WorkflowService(db).expire_timed_out_workflows()
+            logger.info(
+                "workflows_expired",
+                extra={"expired_count": len(expired)},
+            )
+            return {"expired_count": len(expired)}
+    finally:
+        reset_request_id(token)
 
 
 @celery_app.task(name="orderdesk.workflows.publish_outbox")
@@ -97,9 +125,17 @@ def publish_pending_outbox_task() -> dict[str, int]:
     """Publish due transactional outbox events via the configured WhatsAppGateway."""
     settings = get_settings()
     factory = get_session_factory(settings)
-    with factory() as db:
-        whatsapp = _provide_whatsapp_gateway(settings)
-        published, failed = WorkflowService(db).publish_pending_outbox(
-            lambda ev: _publish_outbox_event(db, whatsapp, ev)
-        )
-        return {"published": published, "failed": failed}
+    token = bind_request_id(f"celery:outbox:{uuid4().hex[:8]}")
+    try:
+        with factory() as db:
+            whatsapp = _provide_whatsapp_gateway(settings)
+            published, failed = WorkflowService(db).publish_pending_outbox(
+                lambda ev: _publish_outbox_event(db, whatsapp, ev)
+            )
+            logger.info(
+                "outbox_published",
+                extra={"published": published, "failed": failed},
+            )
+            return {"published": published, "failed": failed}
+    finally:
+        reset_request_id(token)

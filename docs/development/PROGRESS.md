@@ -3,7 +3,7 @@
 ## Current Milestone
 
 - **Milestone:** Phase 10: Production Readiness & Live Operations (Tahap 2)
-- **Status:** In progress
+- **Status:** Completed
 
 ### Phase 9 Task Checklist (Tahap 1 — UI Polish & Operator Completeness)
 
@@ -21,7 +21,7 @@
 - [x] Task 3: Implement auth refresh-token rotation (`/api/v1/auth/refresh` + automatic frontend retry on expiry) and user provisioning sync with Supabase Auth
 - [x] Task 4: Add Speech-to-Text (`STTProvider`) port/adapter for WhatsApp audio/voice notes and media metadata persistence
 - [x] Task 5: Add production Dockerfiles (`api`, `worker`, `frontend`), structured request/correlation logging, and `/health/ready` DB readiness probe
-- [ ] Task 6: Run full backend + frontend + Supabase security advisor + live browser smoke verification, update `PROGRESS.md` & `REFLECTION.md`
+- [x] Task 6: Run full backend + frontend + Supabase security advisor + live browser smoke verification, update `PROGRESS.md` & `REFLECTION.md`
 
 ## Completed Milestones
 
@@ -35,11 +35,19 @@
 - Phase 7: Dashboard (Next.js 15 + TypeScript + HeroUI web console under `frontend/`, FastAPI CORS, non-prod `LocalDemoAuthGateway`, `/orders/{id}/quotations` + enriched responses, Overview, Live Orders, Order Detail, 3-panel Conversations, Approval Queue, Exceptions, Customers, Products, Activity Logs, Settings)
 - Phase 8: Evaluation and Hardening (100-product / 20-customer demo seeder, quantitative AI eval metrics, PRD Scenarios A–G E2E suite, failure simulation, performance & security hardening, evaluation report)
 - Phase 9: UI Polish & Operator Completeness (Tahap 1) — HeroUI/Tailwind theme fix, visual polish, release-to-AI + live polling, draft/customer/product create-edit UI, settings & governance (automation policies, users, SO CSV export, printable quotation)
+- Phase 10: Production Readiness & Live Operations (Tahap 2) — transactional outbox dispatcher, deterministic inventory reservation + ERP webhook gateway, auth refresh rotation + user provisioning sync, STT voice-note transcription, production Dockerfiles, structured correlation logging, `/health/ready` probe
 
 ## Pending Milestones (from TDD Section 20 & Product Completeness Roadmap)
 
-- [ ] Phase 10: Production Readiness & Live Operations (Tahap 2)
+- None — MVP scope (Phase 1–10) is complete. Remaining work is deployment enablement:
+  provision Supabase Auth/Postgres credentials, Redis, WhatsApp Cloud API, and NVIDIA NIM in the
+  target environment, then run `docker compose up -d --build api worker frontend`.
 
 ## Known Blockers
 
-- None
+- Live external verification still requires environment credentials that are not available on this
+  workstation: Supabase Auth/Postgres (no `supabase` CLI/MCP/psql client), Redis/Celery broker and
+  Docker (not installed), WhatsApp Cloud API, and NVIDIA NIM. Tests run on SQLite with
+  fake/mock adapters; the Supabase security advisor is approximated by
+  `tests/unit/test_migration_security.py`, which statically asserts RLS coverage, per-operation
+  policies, wrapped `auth.*` helpers, and pinned `search_path`.

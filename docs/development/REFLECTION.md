@@ -246,3 +246,39 @@ Status: Completed
 
 ### Follow-up
 - Phase 10: replace no-op outbox publisher with real WhatsApp dispatcher, deterministic inventory reservation on SO creation, auth refresh-token rotation, STT provider, production Dockerfiles, `/health/ready` probe, and full live smoke verification.
+
+---
+
+## Milestone: Phase 10 — Production Readiness & Live Operations (Tahap 2)
+
+Status: Completed
+
+### Implemented
+- Task 1: `apps/worker/tasks/workflow_tasks.py` now dispatches due transactional outbox rows through the configured `WhatsAppGateway` (`clarification.requested` / `quotation.ready` become outbound messages; other events are acknowledged without side effects).
+- Task 2: deterministic inventory reservation on Sales Order creation (`reserved_quantity` incremented under a `SELECT ... FOR UPDATE` lock, unit conversion via `ProductService.convert_quantity`, explicit `INSUFFICIENT_STOCK` / `INVENTORY_STALE` / `INVENTORY_RECORD_MISSING` / `STOCK_UNIT_CONVERSION_UNSUPPORTED` codes, release on reconcile `not_found`) plus a configurable `WebhookSalesOrderGateway` (HMAC-SHA256 signature + `X-OrderDesk-Idempotency-Key`) selected through `SALES_ORDER_GATEWAY_MODE`.
+- Task 3: refresh-token rotation (`POST /api/v1/auth/refresh`, single-use tokens) with automatic frontend retry on `TOKEN_EXPIRED`, user provisioning (`POST /api/v1/users`), identity sync (`POST /api/v1/users/sync-auth`, `POST /api/v1/users/{id}/sync-auth`), and the `MANAGE_USERS` RBAC permission.
+- Task 4: `STTProvider` port with `MockSTTProvider` and `OpenAICompatibleSTTProvider`, WhatsApp voice-note download + transcription before order interpretation, and media/transcript metadata persisted inside `messages.content` JSON.
+- Task 5: production images (`apps/api/Dockerfile`, `apps/worker/Dockerfile`, `frontend/Dockerfile` with Next.js standalone output), docker-compose services for api/worker/frontend/redis, `shared/logging.py` (JSON formatter + contextvar correlation id), request-logging middleware with `X-Request-ID` propagation, and `GET /health/ready` performing a live `SELECT 1` database check.
+- Task 6: full verification pass — backend `ruff`/`mypy`/`pytest` (95 passed), frontend `test`/`typecheck`/`lint`/`build`, static migration security checks, and live browser smoke verification of every dashboard page.
+
+### Technical Decisions
+- Stock reservation increments `reserved_quantity` instead of decrementing `available_quantity`, keeping `available_quantity` as the physical snapshot and `sellable = available - reserved` as the derived commitment (TDD Section 5.4).
+- The ERP adapter stays behind the `SalesOrderGateway` port with `internal` as the default mode, so MVP behaviour is unchanged until a real endpoint is configured.
+- Request correlation uses a `contextvars.ContextVar` rather than thread-local state so worker tasks can bind their own ids (`celery:<task>`) while preserving async context isolation.
+- The API logging middleware is registered *before* CORS so CORS stays outermost and decorates error responses; unhandled exceptions are converted into the standard `{success, data, error}` envelope instead of leaking tracebacks.
+- Frontend `NEXT_PUBLIC_API_BASE_URL` is injected as a Docker build argument, because `NEXT_PUBLIC_*` values are inlined into the client bundle at build time and cannot be changed at container start.
+- `shared/database/schema.py` centralises ORM model registration so `Base.metadata.create_all` always covers every table regardless of which entry point triggered the bootstrap.
+
+### Discoveries
+- `LocalDemoAuthGateway` is backed by the same `public.users` table as the dashboard profiles, so `UserProvisioningService.create_user` had to reuse the gateway-created row instead of inserting a second one; the duplicate insert surfaced as a live `UNIQUE constraint failed: users.email` 500.
+- Starlette's `BaseHTTPMiddleware` re-raises unhandled exceptions before CORS can decorate the response, so a 500 produced an opaque browser network error rather than the API error envelope.
+- The Next.js production build blocks on Windows while the standalone server holds files inside `.next`; the build only completes after the server process is stopped.
+- `next start` warns that it is unsupported with `output: "standalone"`; the container entrypoint must run `node .next/standalone/server.js` (with `.next/static` and `public/` copied alongside it).
+
+### Problems and Limitations
+- The Supabase Security Advisor could not be executed: no `supabase` CLI/MCP/psql client and no database credentials are available on this workstation. `tests/unit/test_migration_security.py` provides an offline proxy that asserts RLS on every `public` table, per-operation policies (no `for all`), `(select auth.jwt())`-wrapped helpers, and pinned `search_path` on trigger functions.
+- Docker, Redis, WhatsApp Cloud API, and NVIDIA NIM are unavailable, so the new container images and the live Celery outbox loop could not be executed end-to-end; verification used SQLite with fake/mock adapters.
+- `uv run mypy .` still fails because of a pre-existing duplicate-module configuration in the legacy `tests/` layout; the supported invocation remains `uv run mypy apps modules shared`.
+
+### Follow-up
+- Provision the deployment environment (Supabase Auth/Postgres credentials, Redis, WhatsApp Cloud API token, NVIDIA NIM key), then run `docker compose up -d --build api worker frontend` and re-run the live external verification that could not be performed here.

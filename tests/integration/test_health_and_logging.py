@@ -93,3 +93,21 @@ def test_request_id_context_is_scoped() -> None:
     finally:
         reset_request_id(token)
     assert get_request_id() is None
+
+
+def test_unhandled_errors_return_the_standard_error_envelope() -> None:
+    """Unexpected failures become a 500 envelope instead of a raw traceback."""
+    application = create_app()
+
+    @application.get("/boom")
+    def _boom() -> None:
+        raise RuntimeError("kaboom")
+
+    with TestClient(application, raise_server_exceptions=False) as test_client:
+        resp = test_client.get("/boom")
+
+    assert resp.status_code == 500
+    payload = resp.json()
+    assert payload["success"] is False
+    assert payload["error"]["code"] == "INTERNAL_SERVER_ERROR"
+    assert resp.headers.get("X-Request-ID")

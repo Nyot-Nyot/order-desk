@@ -51,6 +51,9 @@ yarn-error.log*
 pnpm-debug.log*
 .pnpm-store/
 
+# WhatsApp Web bridge session (linked-device credentials, never commit)
+apps/whatsapp-bridge/session/
+
 # Environment variables & secrets
 .env
 .env.*

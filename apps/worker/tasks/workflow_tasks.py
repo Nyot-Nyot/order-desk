@@ -4,8 +4,8 @@ import time
 from uuid import uuid4
 
 from apps.api.dependencies import get_ai_provider
-from modules.integrations.whatsapp.adapter import MockWhatsAppGateway, WhatsAppCloudAdapter
 from modules.integrations.whatsapp.contracts import OutboundSendResult
+from modules.integrations.whatsapp.factory import build_whatsapp_gateway
 from modules.integrations.whatsapp.policy import MessagingPolicy
 from modules.orders.infrastructure.models import OrderTaskModel
 from modules.workflows.application.services import WorkflowService
@@ -20,9 +20,7 @@ logger = get_logger("orderdesk.worker")
 
 def _provide_whatsapp_gateway(settings) -> object:
     """Build the configured WhatsAppGateway adapter for Celery background jobs."""
-    if settings.whatsapp_mode.strip().lower() == "cloud":
-        return WhatsAppCloudAdapter(settings)
-    return MockWhatsAppGateway(app_secret=settings.whatsapp_app_secret)
+    return build_whatsapp_gateway(settings)
 
 
 def _publish_outbox_event(db, whatsapp, event: OutboxEventModel) -> None:

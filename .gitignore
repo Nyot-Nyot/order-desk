@@ -65,6 +65,9 @@ apps/whatsapp-bridge/session/
 *.sqlite3
 *.sql.gz
 
+# Local demo runner state (process IDs and logs)
+.demo/
+
 # Logs & temporary files
 logs/
 *.log

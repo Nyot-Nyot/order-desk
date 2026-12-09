@@ -31,7 +31,7 @@
 - [x] Task 3: PostgreSQL migration runner (`scripts/migrate.py`) and schema seeding for the deployed stack
 - [x] Task 4: Complete production stack — `scheduler`, `caddy` (auto-TLS), `migrate`, and `bridge` services with healthchecks and config preflight
 - [x] Task 5: Free-tier deployment runbooks, bootstrap/update/backup/restore scripts, and a complete `.env.example`
-- [ ] Task 6: One-command demo runner (`scripts/demo_up.sh` / `.ps1`) and presenter demo guide
+- [x] Task 6: One-command demo runner (`scripts/demo_up.sh` / `.ps1`) and presenter demo guide
 - [ ] Task 7: Final verification (backend + frontend + browser + bridge smoke) and `PROGRESS.md` / `REFLECTION.md` update
 
 ## Completed Milestones

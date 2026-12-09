@@ -13,7 +13,12 @@ from modules.conversations.infrastructure.repositories import ConversationReposi
 from modules.customers.application.services import CustomerService
 from modules.customers.domain.rules import CustomerLookupStatus, normalize_whatsapp_number
 from modules.integrations.stt.ports import STTProvider
-from modules.integrations.whatsapp.contracts import InternalMessageContract, WhatsAppGateway
+from modules.integrations.whatsapp.contracts import (
+    InternalMessageContract,
+    OutboundSendResult,
+    WhatsAppGateway,
+)
+from modules.integrations.whatsapp.policy import MessagingPolicy
 from modules.orders.application.ports import SalesOrderGateway
 from modules.orders.application.sales_orders import SalesOrderService
 from modules.orders.application.services import OrderDraftService
@@ -35,6 +40,7 @@ class WebhookProcessResult:
     deduplicated_messages: int
     status_updates: int
     order_task_ids: list[str]
+    ignored_messages: int = 0
 
 
 class MessageIntakeService:
@@ -51,6 +57,7 @@ class MessageIntakeService:
         inventory_max_age_minutes: int = 1440,
         quotation_validity_hours: int = 48,
         auto_approve_max_total: Decimal = Decimal("5000000.00"),
+        policy: MessagingPolicy | None = None,
     ) -> None:
         self._db = db
         self._whatsapp = whatsapp
@@ -93,6 +100,7 @@ class MessageIntakeService:
         )
         self._qt_validity_hours = quotation_validity_hours
         self._auto_approve_max_total = auto_approve_max_total
+        self._policy = policy or MessagingPolicy()
 
     def process_webhook(self, payload: dict[str, object]) -> WebhookProcessResult:
         """Process incoming Meta WhatsApp webhook messages and delivery statuses."""
@@ -110,11 +118,16 @@ class MessageIntakeService:
 
         processed = 0
         deduplicated = 0
+        ignored = 0
         task_ids: list[str] = []
 
         for msg in inbound_msgs:
             if self._conv_repo.get_message_by_external_id(msg.external_id) is not None:
                 deduplicated += 1
+                continue
+            if not self._policy.is_allowed(msg.sender):
+                # Demo safety net: persist but never act on unknown senders.
+                ignored += 1
                 continue
             task_id = self._handle_single_inbound(msg)
             processed += 1
@@ -126,6 +139,7 @@ class MessageIntakeService:
             deduplicated_messages=deduplicated,
             status_updates=status_updates,
             order_task_ids=task_ids,
+            ignored_messages=ignored,
         )
 
     def _handle_single_inbound(self, msg: InternalMessageContract) -> str | None:
@@ -246,6 +260,7 @@ class MessageIntakeService:
                 recipient=normalized_sender,
                 text=interp.reply_text,
                 order_task_id=task.id,
+                template_kind="clarification",
             )
 
         return str(task.id)
@@ -471,6 +486,7 @@ class MessageIntakeService:
             recipient=sender,
             text=summary_msg,
             order_task_id=task.id,
+            template_kind="quotation",
         )
 
     def _send_agent_reply(
@@ -480,12 +496,21 @@ class MessageIntakeService:
         recipient: str,
         text: str,
         order_task_id: object,
+        template_kind: str | None = None,
     ) -> None:
         from uuid import UUID
 
         task_uuid = order_task_id if isinstance(order_task_id, UUID) else None
-        res = self._whatsapp.send_text(recipient, text)
+        res = self._deliver_reply(
+            conv=conv,
+            recipient=recipient,
+            text=text,
+            template_kind=template_kind,
+        )
         now = utc_now()
+        error_message = res.error_message
+        if res.error_code and error_message:
+            error_message = f"{res.error_code}: {error_message}"
         self._conv_repo.add_message(
             MessageModel(
                 conversation_id=conv.id,
@@ -497,9 +522,45 @@ class MessageIntakeService:
                 message_type="text",
                 content={"text": text},
                 delivery_status=res.status,
-                error_message=res.error_message,
+                error_message=error_message,
                 received_at=now,
             )
         )
         conv.last_message_at = now
         self._db.commit()
+
+    def _deliver_reply(
+        self,
+        *,
+        conv: ConversationModel,
+        recipient: str,
+        text: str,
+        template_kind: str | None,
+    ) -> OutboundSendResult:
+        """Deliver a reply, using an approved template once the service window closed."""
+        if template_kind is not None and self._policy.window_expired(
+            self._conv_repo.get_last_inbound_at(conv.id)
+        ):
+            template_name = self._policy.template_for(template_kind)
+            if template_name:
+                template_result = self._whatsapp.send_template(
+                    recipient,
+                    template_name,
+                    self._policy.template_language(),
+                    [text],
+                )
+                if template_result.status == "sent":
+                    return template_result
+                fallback = self._whatsapp.send_text(recipient, text)
+                if fallback.status == "sent":
+                    return fallback
+                return OutboundSendResult(
+                    external_message_id=None,
+                    status="failed",
+                    error_message=(
+                        f"template '{template_name}' failed: {template_result.error_message}; "
+                        f"free-form fallback failed: {fallback.error_message}"
+                    ),
+                    error_code=template_result.error_code,
+                )
+        return self._whatsapp.send_text(recipient, text)

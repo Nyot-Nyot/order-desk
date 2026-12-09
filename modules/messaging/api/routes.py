@@ -18,6 +18,7 @@ from apps.api.dependencies import (
 from modules.agent.application.ports import AIProvider
 from modules.integrations.stt.ports import STTProvider
 from modules.integrations.whatsapp.contracts import WhatsAppGateway
+from modules.integrations.whatsapp.policy import MessagingPolicy
 from modules.messaging.application.services import MessageIntakeService
 from modules.orders.application.ports import SalesOrderGateway
 from shared.config import Settings, get_settings
@@ -35,6 +36,7 @@ class WebhookProcessResponse(BaseModel):
     deduplicated_messages: int
     status_updates: int
     order_task_ids: list[str]
+    ignored_messages: int = 0
 
 
 @router.get("", response_class=PlainTextResponse)
@@ -97,6 +99,7 @@ async def receive_whatsapp_webhook(
         inventory_max_age_minutes=settings.inventory_max_age_minutes,
         quotation_validity_hours=settings.quotation_validity_hours,
         auto_approve_max_total=settings.auto_approve_max_total,
+        policy=MessagingPolicy.from_settings(settings),
     )
     result = service.process_webhook(payload)
     return ok(
@@ -105,5 +108,6 @@ async def receive_whatsapp_webhook(
             deduplicated_messages=result.deduplicated_messages,
             status_updates=result.status_updates,
             order_task_ids=result.order_task_ids,
+            ignored_messages=result.ignored_messages,
         )
     )

@@ -14,6 +14,10 @@ from modules.integrations.whatsapp.contracts import (
     MockWhatsAppStore,
     OutboundSendResult,
 )
+from modules.integrations.whatsapp.errors import (
+    normalize_meta_error,
+    normalize_meta_error_text,
+)
 from shared.config import Settings
 from shared.exceptions.errors import AuthenticationError, ExternalServiceError
 
@@ -157,12 +161,15 @@ def _parse_status_event(raw_st: dict[str, object]) -> DeliveryStatusEvent | None
 class WhatsAppCloudAdapter:
     """Official Meta WhatsApp Business Platform Cloud API adapter."""
 
-    def __init__(self, settings: Settings, timeout_seconds: float = 10.0) -> None:
+    def __init__(self, settings: Settings, timeout_seconds: float | None = None) -> None:
         self._app_secret = settings.whatsapp_app_secret
         self._access_token = settings.whatsapp_access_token
         self._phone_number_id = settings.whatsapp_phone_number_id
         self._api_version = settings.whatsapp_api_version
-        self._timeout = timeout_seconds
+        self._base_url = settings.whatsapp_graph_api_base_url.rstrip("/")
+        self._timeout = (
+            timeout_seconds if timeout_seconds is not None else settings.whatsapp_timeout_seconds
+        )
 
     def verify_signature(self, raw_body: bytes, signature_header: str | None) -> None:
         verify_meta_signature(raw_body, signature_header, self._app_secret)
@@ -173,41 +180,105 @@ class WhatsAppCloudAdapter:
     ) -> tuple[list[InternalMessageContract], list[DeliveryStatusEvent]]:
         return parse_whatsapp_webhook(payload)
 
-    def send_text(self, recipient: str, text: str) -> OutboundSendResult:
+    def _messages_url(self) -> str:
+        return f"{self._base_url}/{self._api_version}/{self._phone_number_id}/messages"
+
+    def _post_message(self, payload: dict[str, object]) -> OutboundSendResult:
+        """Send a Graph API message payload and normalize any failure."""
         if not self._access_token or not self._phone_number_id:
             raise ExternalServiceError(
                 code="WHATSAPP_NOT_CONFIGURED",
                 message="WhatsApp access token or phone number ID is not configured",
                 status_code=503,
             )
-        url = f"https://graph.facebook.com/{self._api_version}/{self._phone_number_id}/messages"
         headers = {
             "Authorization": f"Bearer {self._access_token}",
             "Content-Type": "application/json",
         }
-        payload = {
+        try:
+            resp = httpx.post(
+                self._messages_url(), headers=headers, json=payload, timeout=self._timeout
+            )
+        except httpx.HTTPError as exc:
+            return OutboundSendResult(
+                external_message_id=None,
+                status="failed",
+                error_message=f"WhatsApp API request failed: {exc}",
+                error_code="WHATSAPP_API_UNREACHABLE",
+            )
+
+        if resp.status_code >= 400:
+            try:
+                body: object = resp.json()
+            except ValueError:
+                return OutboundSendResult(
+                    external_message_id=None,
+                    status="failed",
+                    error_message=normalize_meta_error_text(resp.status_code, resp.text).message,
+                    error_code=normalize_meta_error_text(resp.status_code, resp.text).code,
+                )
+            info = normalize_meta_error(resp.status_code, body)
+            return OutboundSendResult(
+                external_message_id=None,
+                status="failed",
+                error_message=info.message,
+                error_code=info.code,
+            )
+
+        try:
+            data = resp.json()
+        except ValueError:
+            return OutboundSendResult(
+                external_message_id=None,
+                status="failed",
+                error_message="WhatsApp API returned a malformed response",
+                error_code="WHATSAPP_MALFORMED_RESPONSE",
+            )
+        msgs = data.get("messages") or []
+        ext_id = str(msgs[0].get("id")) if msgs and isinstance(msgs[0], dict) else None
+        return OutboundSendResult(external_message_id=ext_id, status="sent")
+
+    def send_text(self, recipient: str, text: str) -> OutboundSendResult:
+        payload: dict[str, object] = {
             "messaging_product": "whatsapp",
             "to": recipient.lstrip("+"),
             "type": "text",
             "text": {"body": text},
         }
-        try:
-            resp = httpx.post(url, headers=headers, json=payload, timeout=self._timeout)
-        except httpx.HTTPError as exc:
-            return OutboundSendResult(
-                external_message_id=None, status="failed", error_message=str(exc)
-            )
+        return self._post_message(payload)
 
-        if resp.status_code >= 400:
-            return OutboundSendResult(
-                external_message_id=None,
-                status="failed",
-                error_message=f"Meta API status {resp.status_code}: {resp.text[:200]}",
+    def send_template(
+        self,
+        recipient: str,
+        template_name: str,
+        language: str,
+        parameters: list[str],
+    ) -> OutboundSendResult:
+        """Send an approved Meta message template."""
+        components: list[dict[str, object]] = []
+        if parameters:
+            components.append(
+                {
+                    "type": "body",
+                    "parameters": [{"type": "text", "text": str(value)} for value in parameters],
+                }
             )
-        data = resp.json()
-        msgs = data.get("messages") or []
-        ext_id = str(msgs[0].get("id")) if msgs and isinstance(msgs[0], dict) else None
-        return OutboundSendResult(external_message_id=ext_id, status="sent")
+        payload: dict[str, object] = {
+            "messaging_product": "whatsapp",
+            "to": recipient.lstrip("+"),
+            "type": "template",
+            "template": {
+                "name": template_name,
+                "language": {"code": language or "id"},
+            },
+        }
+        if components:
+            payload["template"] = {  # type: ignore[assignment]
+                "name": template_name,
+                "language": {"code": language or "id"},
+                "components": components,
+            }
+        return self._post_message(payload)
 
     def download_media(
         self,
@@ -226,7 +297,7 @@ class WhatsAppCloudAdapter:
         version = self._api_version
         try:
             meta_resp = httpx.get(
-                f"https://graph.facebook.com/{version}/{media_id}",
+                f"{self._base_url}/{version}/{media_id}",
                 headers={"Authorization": f"Bearer {self._access_token}"},
                 timeout=self._timeout,
             )
@@ -307,6 +378,28 @@ class MockWhatsAppGateway:
     def send_text(self, recipient: str, text: str) -> OutboundSendResult:
         ext_id = f"wamid.out.{uuid4().hex[:12]}"
         self.store.sent_messages.append({"id": ext_id, "recipient": recipient, "text": text})
+        return OutboundSendResult(external_message_id=ext_id, status="sent")
+
+    def send_template(
+        self,
+        recipient: str,
+        template_name: str,
+        language: str,
+        parameters: list[str],
+    ) -> OutboundSendResult:
+        """Record a template send in the in-memory sink used by simulations."""
+        ext_id = f"wamid.tpl.{uuid4().hex[:12]}"
+        rendered = " ".join([template_name, language, *parameters]).strip()
+        self.store.sent_messages.append(
+            {
+                "id": ext_id,
+                "recipient": recipient,
+                "text": rendered,
+                "kind": "template",
+                "template": template_name,
+                "language": language,
+            }
+        )
         return OutboundSendResult(external_message_id=ext_id, status="sent")
 
     def download_media(

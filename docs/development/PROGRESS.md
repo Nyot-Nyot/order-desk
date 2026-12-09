@@ -26,7 +26,7 @@
 
 ### Phase 11 Task Checklist (Tahap 3 — Live Demo & Free Deployment Readiness)
 
-- [ ] Task 1: WhatsApp reliability layer — message templates, customer-service-window policy, and Meta Graph API error normalization
+- [x] Task 1: WhatsApp reliability layer — message templates, customer-service-window policy, and Meta Graph API error normalization
 - [ ] Task 2: WhatsApp Web bridge (zero-cost, no Meta approval) + Python gateway adapter + demo number allowlist
 - [ ] Task 3: PostgreSQL migration runner (`scripts/migrate.py`) and schema seeding for the deployed stack
 - [ ] Task 4: Complete production stack — `scheduler`, `caddy` (auto-TLS), `migrate`, and `bridge` services with healthchecks and config preflight

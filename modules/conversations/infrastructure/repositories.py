@@ -1,5 +1,6 @@
 """Conversations and messages repository operations."""
 
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -68,6 +69,17 @@ class ConversationRepository:
     def get_message_by_external_id(self, external_message_id: str) -> MessageModel | None:
         """Fetch message by external provider ID for deduplication and status updates."""
         stmt = select(MessageModel).where(MessageModel.external_message_id == external_message_id)
+        return self._db.scalar(stmt)
+
+    def get_last_inbound_at(self, conversation_id: UUID) -> datetime | None:
+        """Return the timestamp of the most recent inbound message in a thread.
+
+        Used to decide whether Meta's customer service window is still open.
+        """
+        stmt = select(func.max(MessageModel.received_at)).where(
+            MessageModel.conversation_id == conversation_id,
+            MessageModel.direction == "inbound",
+        )
         return self._db.scalar(stmt)
 
     def add_message(self, message: MessageModel) -> MessageModel:

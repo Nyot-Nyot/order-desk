@@ -39,6 +39,25 @@ export interface LoginResponse {
   user: UserProfile;
 }
 
+export interface CreateUserRequest {
+  email: string;
+  full_name: string;
+  role: Role;
+  password?: string | null;
+}
+
+export interface CreateUserResponse {
+  user: UserOut;
+  temporary_password: string | null;
+}
+
+export interface SyncUserAuthResponse {
+  created: string[];
+  created_count: number;
+  existing: number;
+  total: number;
+}
+
 export interface DashboardSummary {
   orders_received_today: number;
   orders_needing_attention: number;

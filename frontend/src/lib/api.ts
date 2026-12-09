@@ -9,6 +9,8 @@ import type {
   CreateCustomerRequest,
   CreateOrderDraftRequest,
   CreateProductRequest,
+  CreateUserRequest,
+  CreateUserResponse,
   CustomerImportResult,
   CustomerRecord,
   DashboardSummary,
@@ -20,7 +22,9 @@ import type {
   ProductRecord,
   ProductSearchResult,
   Quotation,
+  Role,
   SalesOrder,
+  SyncUserAuthResponse,
   TimelineEntry,
   UnitConversionRecord,
   UpdateAutomationPolicyRequest,
@@ -35,6 +39,10 @@ import type {
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") || "http://localhost:8000/api/v1";
 
+export const ACCESS_TOKEN_KEY = "orderdesk_auth_token";
+export const REFRESH_TOKEN_KEY = "orderdesk_refresh_token";
+export const TOKEN_REFRESHED_EVENT = "orderdesk:token-refreshed";
+
 export class ApiClientError extends Error {
   readonly code: string;
   readonly status: number;
@@ -48,6 +56,24 @@ export class ApiClientError extends Error {
   }
 }
 
+function readStoredToken(key: string): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(key);
+}
+
+function storeSessionTokens(accessToken: string, refreshToken: string): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+  window.localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  window.dispatchEvent(new CustomEvent<string>(TOKEN_REFRESHED_EVENT, { detail: accessToken }));
+}
+
+function clearStoredSession(): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(ACCESS_TOKEN_KEY);
+  window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+}
+
 async function request<T>(
   path: string,
   options: {
@@ -55,6 +81,7 @@ async function request<T>(
     token?: string | null;
     body?: unknown;
     formData?: FormData;
+    retryOnUnauthorized?: boolean;
   } = {},
 ): Promise<T> {
   const headers: Record<string, string> = {};
@@ -87,6 +114,18 @@ async function request<T>(
     );
   }
 
+  // Access token expired: rotate the session once and replay the original request.
+  if (
+    res.status === 401 &&
+    options.retryOnUnauthorized !== false &&
+    payload.error?.code === "TOKEN_EXPIRED"
+  ) {
+    const refreshed = await refreshSession();
+    if (refreshed) {
+      return request<T>(path, { ...options, token: refreshed });
+    }
+  }
+
   if (!res.ok || !payload.success || payload.data === null) {
     throw new ApiClientError(
       payload.error?.code ?? "API_ERROR",
@@ -97,6 +136,36 @@ async function request<T>(
   }
 
   return payload.data;
+}
+
+let refreshInFlight: Promise<string | null> | null = null;
+
+async function refreshSession(): Promise<string | null> {
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    const refreshToken = readStoredToken(REFRESH_TOKEN_KEY);
+    if (!refreshToken) {
+      clearStoredSession();
+      return null;
+    }
+    try {
+      const session = await request<LoginResponse>("/auth/refresh", {
+        method: "POST",
+        body: { refresh_token: refreshToken },
+        retryOnUnauthorized: false,
+      });
+      storeSessionTokens(session.access_token, session.refresh_token);
+      return session.access_token;
+    } catch {
+      clearStoredSession();
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
 }
 
 export const api = {
@@ -112,6 +181,13 @@ export const api = {
 
   login: (email: string, password: string) =>
     request<LoginResponse>("/auth/login", { method: "POST", body: { email, password } }),
+
+  refresh: (refreshToken: string) =>
+    request<LoginResponse>("/auth/refresh", {
+      method: "POST",
+      body: { refresh_token: refreshToken },
+      retryOnUnauthorized: false,
+    }),
 
   logout: (token: string) =>
     request<{ logged_out: boolean }>("/auth/logout", { method: "POST", token }),
@@ -389,4 +465,14 @@ export const api = {
       `/users/${encodeURIComponent(userId)}/role`,
       { method: "PATCH", token, body },
     ),
+
+  createUser: (token: string, body: CreateUserRequest) =>
+    request<CreateUserResponse>("/users", { method: "POST", token, body }),
+
+  syncAuthAccounts: (token: string, defaultRole: Role = "staff") =>
+    request<SyncUserAuthResponse>("/users/sync-auth", {
+      method: "POST",
+      token,
+      body: { default_role: defaultRole },
+    }),
 };

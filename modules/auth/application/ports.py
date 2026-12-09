@@ -32,10 +32,28 @@ class AuthGateway(Protocol):
         """Authenticate credentials and return session tokens."""
         ...
 
+    def refresh_session(self, refresh_token: str) -> AuthSession:
+        """Exchange a refresh token for a new session, rotating the refresh token."""
+        ...
+
     def sign_out(self, access_token: str) -> None:
         """Invalidate the active session for the given access token."""
         ...
 
     def verify_access_token(self, access_token: str) -> VerifiedIdentity:
         """Verify access token signature, claims, and active session."""
+        ...
+
+    def register_account(
+        self,
+        email: str,
+        password: str,
+        *,
+        full_name: str | None = None,
+    ) -> UUID:
+        """Create an identity-provider account and return its user id."""
+        ...
+
+    def list_accounts(self) -> list[VerifiedIdentity]:
+        """List identity-provider accounts for provisioning synchronisation."""
         ...

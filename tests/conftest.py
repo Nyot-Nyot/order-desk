@@ -29,8 +29,17 @@ class FakeAuthGateway:
 
     credentials: dict[str, tuple[str, UUID]] = field(default_factory=dict)
     active_tokens: dict[str, VerifiedIdentity] = field(default_factory=dict)
+    refresh_tokens: dict[str, VerifiedIdentity] = field(default_factory=dict)
+    revoked_refresh_tokens: set[str] = field(default_factory=set)
 
-    def register_account(self, email: str, password: str, user_id: UUID | None = None) -> UUID:
+    def register_account(
+        self,
+        email: str,
+        password: str,
+        *,
+        full_name: str | None = None,
+        user_id: UUID | None = None,
+    ) -> UUID:
         uid = user_id or uuid4()
         self.credentials[email.strip().lower()] = (password, uid)
         return uid
@@ -50,11 +59,40 @@ class FakeAuthGateway:
             )
         uid = record[1]
         token = self.issue_token_for(uid, normalized)
+        refresh_token = f"ref-{uuid4().hex}"
+        self.refresh_tokens[refresh_token] = VerifiedIdentity(user_id=uid, email=normalized)
         return AuthSession(
             user_id=uid,
             email=normalized,
             access_token=token,
-            refresh_token=f"ref-{uuid4().hex}",
+            refresh_token=refresh_token,
+            token_type="bearer",
+            expires_in=3600,
+        )
+
+    def refresh_session(self, refresh_token: str) -> AuthSession:
+        if refresh_token in self.revoked_refresh_tokens:
+            raise AuthenticationError(
+                message="Refresh token is invalid or has expired",
+                code="INVALID_REFRESH_TOKEN",
+            )
+        identity = self.refresh_tokens.get(refresh_token)
+        if identity is None:
+            raise AuthenticationError(
+                message="Refresh token is invalid or has expired",
+                code="INVALID_REFRESH_TOKEN",
+            )
+        # Rotation: the consumed refresh token can no longer be replayed.
+        del self.refresh_tokens[refresh_token]
+        self.revoked_refresh_tokens.add(refresh_token)
+        access_token = self.issue_token_for(identity.user_id, identity.email)
+        rotated = f"ref-{uuid4().hex}"
+        self.refresh_tokens[rotated] = identity
+        return AuthSession(
+            user_id=identity.user_id,
+            email=identity.email,
+            access_token=access_token,
+            refresh_token=rotated,
             token_type="bearer",
             expires_in=3600,
         )
@@ -69,6 +107,12 @@ class FakeAuthGateway:
         if identity is None:
             raise AuthenticationError(message="Session is invalid or expired", code="INVALID_TOKEN")
         return identity
+
+    def list_accounts(self) -> list[VerifiedIdentity]:
+        return [
+            VerifiedIdentity(user_id=uid, email=email)
+            for email, (_password, uid) in self.credentials.items()
+        ]
 
 
 @pytest.fixture()

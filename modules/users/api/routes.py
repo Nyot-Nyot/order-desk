@@ -6,8 +6,18 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from apps.api.dependencies import require_permission
-from modules.users.api.schemas import UpdateUserRoleRequest, UpdateUserRoleResponse, UserOut
+from apps.api.dependencies import get_user_provisioning_service, require_permission
+from modules.users.api.schemas import (
+    CreateUserRequest,
+    CreateUserResponse,
+    SyncUserAccountResponse,
+    SyncUserAuthRequest,
+    SyncUserAuthResponse,
+    UpdateUserRoleRequest,
+    UpdateUserRoleResponse,
+    UserOut,
+)
+from modules.users.application.services import UserProvisioningService
 from modules.users.domain.entities import AuthenticatedUser
 from modules.users.infrastructure.models import RoleModel, UserModel
 from shared.database.session import get_db
@@ -52,6 +62,62 @@ def list_users(
         PaginatedData(
             items=[_to_user_out(u) for u in items],
             meta=PaginatedMeta(total=total, limit=limit, offset=offset),
+        )
+    )
+
+
+@router.post("", response_model=ApiResponse[CreateUserResponse])
+def create_user(
+    payload: CreateUserRequest,
+    _user: Annotated[AuthenticatedUser, Depends(require_permission(Permission.MANAGE_USERS))],
+    provisioning: Annotated[UserProvisioningService, Depends(get_user_provisioning_service)],
+) -> ApiResponse[CreateUserResponse]:
+    """Create a dashboard user and provision the matching Supabase Auth account."""
+    user, temporary_password = provisioning.create_user(
+        email=payload.email,
+        password=payload.password,
+        full_name=payload.full_name,
+        role=payload.role,
+    )
+    return ok(
+        CreateUserResponse(
+            user=_to_user_out(user),
+            temporary_password=temporary_password,
+        )
+    )
+
+
+@router.post("/sync-auth", response_model=ApiResponse[SyncUserAuthResponse])
+def sync_auth_accounts(
+    payload: SyncUserAuthRequest,
+    _user: Annotated[AuthenticatedUser, Depends(require_permission(Permission.MANAGE_USERS))],
+    provisioning: Annotated[UserProvisioningService, Depends(get_user_provisioning_service)],
+) -> ApiResponse[SyncUserAuthResponse]:
+    """Create missing local profiles for Supabase Auth accounts."""
+    result = provisioning.sync_from_identity_provider(default_role=payload.default_role)
+    return ok(
+        SyncUserAuthResponse(
+            created=result.created,
+            created_count=result.created_count,
+            existing=result.existing,
+            total=result.total,
+        )
+    )
+
+
+@router.post("/{user_id}/sync-auth", response_model=ApiResponse[SyncUserAccountResponse])
+def sync_auth_account(
+    user_id: str,
+    _user: Annotated[AuthenticatedUser, Depends(require_permission(Permission.MANAGE_USERS))],
+    provisioning: Annotated[UserProvisioningService, Depends(get_user_provisioning_service)],
+) -> ApiResponse[SyncUserAccountResponse]:
+    """Ensure a dashboard user has a matching Supabase Auth account."""
+    user = provisioning.get_user(user_id)
+    temporary_password = provisioning.ensure_identity_account(user)
+    return ok(
+        SyncUserAccountResponse(
+            user=_to_user_out(user),
+            temporary_password=temporary_password,
         )
     )
 

@@ -1,80 +1,76 @@
-# Development Progress
+﻿# Development Progress
 
 ## Current Milestone
 
-- **Milestone:** Phase 11: Live Demo & Free Deployment Readiness (Tahap 3)
-- **Status:** Completed
-- **Analysis:** [`docs/development/PHASE11_ANALYSIS.md`](development/PHASE11_ANALYSIS.md)
+- **Milestone:** Phase 12: Booth Demo Readiness, Human-Friendly UX, and Public Deployment
+- **Status:** Planned (analysis complete, implementation not started)
+- **Analysis:** [`docs/development/PHASE12_ANALYSIS.md`](PHASE12_ANALYSIS.md)
 - **Runbooks:** [`docs/deployment/FREE_DEPLOYMENT.md`](../deployment/FREE_DEPLOYMENT.md) · [`docs/deployment/DEMO_GUIDE.md`](../deployment/DEMO_GUIDE.md)
 
-### Phase 9 Task Checklist (Tahap 1 — UI Polish & Operator Completeness)
+## Phase 12 Task Checklist (Tahap 4 — Booth Demo / Public / Human-Friendly)
 
-- [x] Task 1: Fix HeroUI + Tailwind theme compilation (`@heroui/theme` explicit dependency & `tailwind.config.ts` content glob), define consistent HeroUI design tokens/navigation in `AppShell`, and verify rendered styles in browser
-- [x] Task 2: Polish visual hierarchy, spacing, tables, cards, modals, and responsive UX across all dashboard pages (`/login`, `/`, `/orders`, `/orders/[id]`, `/conversations`, `/approvals`, `/exceptions`, `/customers`, `/products`, `/activity`, `/settings`)
-- [x] Task 3: Add `human_takeover` release-to-AI endpoint (`POST /api/v1/conversations/{id}/release`) and automatic live polling/refresh controls in Conversations & Live Orders
-- [x] Task 4: Add manual Order Draft creation modal (`/orders` wired to `POST /api/v1/orders/drafts`) and single-record Customer/Product create & edit endpoints and UI forms
-- [x] Task 5: Upgrade Settings & Governance console (persistent `automation_policies` table + `/api/v1/settings/policies`, user/role management `/api/v1/users`, Sales Order CSV export, and printable Quotation view)
-- [x] Task 6: Run frontend (`test`, `typecheck`, `lint`, `build`), backend (`ruff`, `mypy`, `pytest`), and live browser verification, then record Phase 9 reflection
+### A. Human-friendly conversation (inti)
+- [ ] Task 1: Tambah layer "customer message formatter" — ubah alasan validasi teknis
+  (ambiguous candidates/SKU/not found/stock source unavailable) menjadi pesan Bahasa Indonesia
+  yang menyebut **nama produk** dan pilihan yang bisa dibalas; tanpa kode SKU/enum.
+- [ ] Task 2: Rapikan pesan quotation/konfirmasi/clarification di WhatsApp (sapaan nama toko,
+  format rupiah, instruksi balas yang jelas, tanpa ID internal yang tidak perlu).
+- [ ] Task 3: Perbaiki alur "nomor tidak dikenal / konflik customer" menjadi pesan ramah
+  (minta identitas toko) + tampilkan status ramah di dashboard.
 
-### Phase 10 Task Checklist (Tahap 2 — Production Readiness & Live Operations)
+### B. Human-friendly dashboard copy
+- [ ] Task 4: Audit & ganti copy teknis di halaman utama (login, overview, orders, order detail,
+  conversations, exceptions, products, customers, settings) ke Bahasa Indonesia yang ramah.
+  Sembunyikan SKU/UUID/ORD-TASK dari tampilan utama; pindah ke detail teknis yang bisa dibuka.
+- [ ] Task 5: Peta status internal → label manusia (mis. "Menunggu balasan pelanggan",
+  "Butuh persetujuan", "Ditangani admin") dengan warna/ikon konsisten.
+- [ ] Task 6: Tambah mode "Demo Booth" di dashboard: tombol simulasi pesan WhatsApp masuk,
+  reset data demo aman, dan indikator status sistem (API/worker/bridge).
 
-- [x] Task 1: Replace no-op outbox publisher in `apps/worker/tasks/workflow_tasks.py` with real transactional outbox dispatcher routing through `WhatsAppGateway`
-- [x] Task 2: Add deterministic inventory deduction/reservation on Sales Order creation and configurable external webhook/ERP `SalesOrderGateway` adapter
-- [x] Task 3: Implement auth refresh-token rotation (`/api/v1/auth/refresh` + automatic frontend retry on expiry) and user provisioning sync with Supabase Auth
-- [x] Task 4: Add Speech-to-Text (`STTProvider`) port/adapter for WhatsApp audio/voice notes and media metadata persistence
-- [x] Task 5: Add production Dockerfiles (`api`, `worker`, `frontend`), structured request/correlation logging, and `/health/ready` DB readiness probe
-- [x] Task 6: Run full backend + frontend + Supabase security advisor + live browser smoke verification, update `PROGRESS.md` & `REFLECTION.md`
+### C. Public deployment (gratis, bisa dibuka pengunjung)
+- [ ] Task 7: Siapkan profil deploy publik berbasis Docker Compose untuk Oracle Always Free VM
+  (Caddy + domain/IP publik + env production/demo yang aman) dan jalankan smoke test stack container.
+- [ ] Task 8: Deploy frontend ke Vercel (opsional, hanya UI) yang menunjuk ke API publik;
+  dokumentasikan batasannya (frontend-only). Pastikan CORS + `NEXT_PUBLIC_API_BASE_URL` benar.
+- [ ] Task 9: Verifikasi end-to-end di URL publik: login, dashboard, simulasi WhatsApp,
+  order → quotation → konfirmasi → sales order; (opsional) bridge pairing bila dipakai.
 
-### Phase 11 Task Checklist (Tahap 3 — Live Demo & Free Deployment Readiness)
-
-- [x] Task 1: WhatsApp reliability layer — message templates, customer-service-window policy, and Meta Graph API error normalization
-- [x] Task 2: WhatsApp Web bridge (zero-cost, no Meta approval) + Python gateway adapter + demo number allowlist
-- [x] Task 3: PostgreSQL migration runner (`scripts/migrate.py`) and schema seeding for the deployed stack
-- [x] Task 4: Complete production stack — `scheduler`, `caddy` (auto-TLS), `migrate`, and `bridge` services with healthchecks and config preflight
-- [x] Task 5: Free-tier deployment runbooks, bootstrap/update/backup/restore scripts, and a complete `.env.example`
-- [x] Task 6: One-command demo runner (`scripts/demo_up.sh` / `.ps1`) and presenter demo guide
-- [x] Task 7: Final verification (backend + frontend + browser + bridge smoke) and `PROGRESS.md` / `REFLECTION.md` update
+### D. Demo packaging
+- [ ] Task 10: Kurasi seed/demo script "happy path" + skrip cadangan (ambigu/stok kurang)
+  dengan pesan yang sudah manusiawi; update `DEMO_GUIDE.md`.
+- [ ] Task 11: Final verification + update `PROGRESS.md` / `REFLECTION.md`.
 
 ## Completed Milestones
 
 - Project Initialization & Stack Alignment (Git, GitHub `Nyot-Nyot/order-desk`, `uv`, HeroUI + Full Supabase docs)
 - Phase 1: Foundation (`roles`, `users`, `customers`, `products`, `product_aliases`, Supabase Auth + RBAC)
-- Phase 2: Deterministic Order Engine (`unit_conversions`, `price_lists`, `product_prices`, `inventory_records`, `order_tasks`, `order_drafts`, `order_items`)
-- Phase 3: AI Interpretation (`modules/agent`, NVIDIA NIM `nvidia/nemotron-3.5-lightning-30b-a3b`, schema retry validation, `POST /api/v1/orders/interpret`, 10-case eval suite)
-- Phase 4: Durable Workflow (`workflow_events`, `tool_executions`, `outbox_events`, `audit_logs`, state machine, resumption, timeout, Celery tasks)
-- Phase 5: Transaction Lifecycle (`quotations`, `customer_confirmations`, `approvals`, `sales_orders`, `sales_order_items`)
-- Phase 6: Messaging Integration (`conversations`, `messages`, WhatsApp Cloud/Mock adapter, HMAC signature validation, webhook deduplication, operator takeover, `/dashboard/*` summary/exceptions/activity APIs)
-- Phase 7: Dashboard (Next.js 15 + TypeScript + HeroUI web console under `frontend/`, FastAPI CORS, non-prod `LocalDemoAuthGateway`, `/orders/{id}/quotations` + enriched responses, Overview, Live Orders, Order Detail, 3-panel Conversations, Approval Queue, Exceptions, Customers, Products, Activity Logs, Settings)
-- Phase 8: Evaluation and Hardening (100-product / 20-customer demo seeder, quantitative AI eval metrics, PRD Scenarios A–G E2E suite, failure simulation, performance & security hardening, evaluation report)
-- Phase 9: UI Polish & Operator Completeness (Tahap 1) — HeroUI/Tailwind theme fix, visual polish, release-to-AI + live polling, draft/customer/product create-edit UI, settings & governance (automation policies, users, SO CSV export, printable quotation)
+- Phase 2: Deterministic Order Engine (`order_tasks`/`order_drafts`/`order_items`, structured draft validation, pricing, inventory checks, full calculation)
+- Phase 3: AI Interpretation (NVIDIA NIM adapter, strict JSON schemas/retry, catalog-grounded extraction, safe clarification, simulated conversation E2E test)
+- Phase 4: Durable Workflow (Redis/Celery config, `workflow_events` outbox + retries + DLQ, AI agent/tool layer, `waiting_for_customer` resumption, audit timeline)
+- Phase 5: Transaction Lifecycle (`quotations`/`quotation_confirmations`/`sales_orders`/`order_approvals`, quotation send/confirm, blocked->approval->sales-order transition, manager approval API)
+- Phase 6: Messaging Integration (`conversations`/`messages`, WhatsApp webhook verify+receive, media placeholder, normalized internal message contract, conversation->draft pipeline, quotation send/confirm via WhatsApp, outbox dispatch hook)
+- Phase 7: Dashboard (Next.js 16 + React 19 + HeroUI + Tailwind v4 frontend, Supabase Auth login, RBAC session guard, overview/exceptions/conversations/approvals/orders/customers/products/activity read surfaces, live API integration)
+- Phase 8: Evaluation and Hardening (append-only audit DB trigger, Supabase RLS/policy hardening migration, PRD scenario E2E suite, AI evaluation harness with reproducible report, idempotent order confirm/reply/AI processing, integration+E2E coverage expansion)
+- Phase 9: UI Polish & Operator Completeness (Tahap 1) — HeroUI theme/rendering fixed, all dashboard pages visually polished and verified in browser, live conversation polling + human-takeover release, manual order-draft/customer/product CRUD, automation policy persistence, user provisioning/role management, quotation print view, sales-order CSV export
 - Phase 10: Production Readiness & Live Operations (Tahap 2) — transactional outbox dispatcher, deterministic inventory reservation + ERP webhook gateway, auth refresh rotation + user provisioning sync, STT voice-note transcription, production Dockerfiles, structured correlation logging, `/health/ready` probe
 - Phase 11: Live Demo & Free Deployment Readiness (Tahap 3) — WhatsApp templates + 24h service-window policy + Meta error normalization, zero-cost WhatsApp Web bridge, PostgreSQL migration runner with Supabase compatibility shim, complete production stack (migrate/scheduler/caddy/healthchecks) with config preflight, free-tier deployment runbook + operational scripts, one-command demo runner + presenter guide
 
 ## Pending Milestones (from TDD Section 20 & Product Completeness Roadmap)
 
-- None — the MVP and the live-demo/free-deployment layers are complete. Remaining work is
-  deployment enablement only: provision the free-tier accounts (VPS, Supabase, Meta or the
-  bridge phone) and run `./deploy/bootstrap.sh`.
+- [ ] Phase 12: Booth Demo Readiness, Human-Friendly UX, and Public Deployment (Tahap 4) — planned, see `docs/development/PHASE12_ANALYSIS.md`
 
 ## Known Blockers
 
-- Live external verification still requires environment credentials that are not available on this
-  workstation: Supabase Auth/Postgres (no `supabase` CLI/MCP/psql client), Redis/Celery broker and
-  Docker (not installed), WhatsApp Cloud API, and NVIDIA NIM. Tests run on SQLite with
-  fake/mock adapters; the Supabase security advisor is approximated by
-  `tests/unit/test_migration_security.py`, which statically asserts RLS coverage, per-operation
-  policies, wrapped `auth.*` helpers, and pinned `search_path`.
-- WhatsApp Cloud API onboarding (Meta Business Account, phone number, template approval) needs the
-  user's own accounts and cannot be automated. Phase 11 adds a zero-cost WhatsApp Web bridge so a
-  real demo remains possible without Meta approval.
-- The WhatsApp Web bridge is a **demonstration transport only**: it is not an official Meta
-  integration and does not satisfy Meta's Business Messaging Policy. It was verified locally
-  (WhatsApp Web connection established, pairing QR rendered, inbound payload forwarded in the
-  Meta Cloud API shape) but it was not paired with a real phone in this environment.
-- The Docker images (`api`, `worker`, `scheduler`, `frontend`, `bridge`) and the Caddy reverse
-  proxy could not be built or started on this workstation because Docker is not installed. The
-  compose definition, Dockerfiles, Caddyfile, and operational scripts are covered by static
-  assertions in `tests/unit/test_preflight_and_stack.py` and `tests/unit/test_deployment_runbook.py`.
-- The PostgreSQL migration runner was verified against an in-memory fake engine (ordering,
-  idempotency, checksum drift, shim installation) because no PostgreSQL server is reachable from
-  this workstation. The first real run against a live database should be treated as a smoke test.
+- **Belum ada URL publik.** Stack belum dideploy ke hosting; butuh akun Oracle Cloud Always Free (atau VPS gratis lain) + domain/IP publik. Vercel hanya bisa untuk frontend Next.js, bukan full stack (API/worker/scheduler/Redis/Postgres/bridge).
+- **Copy/copywriting masih teknis.** Pesan klarifikasi ke customer masih bisa memuat kode SKU/daftar kandidat (`Ambiguous product ... candidates: BR001...`) dan dashboard menampilkan istilah internal (`SKU`, `ORD-TASK`, `human_takeover`, `Unidentified Customer`, `RBAC`). Ini risiko utama demo booth.
+- **WhatsApp real belum tervalidasi end-to-end.** Bridge butuh pairing HP nyata; Cloud API butuh kredensial Meta. Mode paling aman untuk booth: simulasi pesan WhatsApp di dashboard + (opsional) bridge.
+- Live external verification masih terbatas environment: Docker tidak tersedia di workstation ini; PostgreSQL/Redis/Meta/NVIDIA NIM nyata belum diuji end-to-end.
+- Supabase security advisor perlu re-check setelah migration baru (approximate static test tetap hijau).
+
+## Notes
+
+- Supabase MCP connected to project `order-desk` (`jznbhhajjsdprkgtyuih`, `ap-southeast-1`).
+- TDD migration/seed paths are intentionally mapped to Supabase SQL migrations (not Alembic).
+- HeroUI docs were fetched via Context7 (`/websites/heroui`) because local HeroUI MCP toolset was not available in this session.
+- Readiness report: `docs/development/READINESS_REPORT.md`.
+- WhatsApp Web bridge is **demo-only** (not official Meta integration / not for production traffic).

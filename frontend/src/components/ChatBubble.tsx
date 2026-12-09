@@ -11,6 +11,19 @@ function extractMessageText(message: ConversationMessage): string {
   if (typeof raw === "string" && raw.trim().length > 0) {
     return raw;
   }
+  const transcription = message.content?.transcription as { text?: unknown } | undefined;
+  const transcript = typeof transcription?.text === "string" ? transcription.text.trim() : "";
+  if (transcript) {
+    return `Voice note: ${transcript}`;
+  }
+  const media = message.content?.media as { transcription_status?: unknown } | undefined;
+  const status = typeof media?.transcription_status === "string" ? media.transcription_status : "";
+  if (status === "failed") {
+    return "Voice note (transcription failed)";
+  }
+  if (status === "unavailable") {
+    return "Voice note (transcription unavailable)";
+  }
   return `[${message.message_type}] ${JSON.stringify(message.content)}`;
 }
 

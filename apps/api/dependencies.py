@@ -13,6 +13,8 @@ from modules.auth.application.ports import AuthGateway
 from modules.auth.application.services import AuthService
 from modules.auth.infrastructure.local_demo_auth import LocalDemoAuthGateway
 from modules.auth.infrastructure.supabase_auth import SupabaseAuthGateway
+from modules.integrations.stt.adapters import MockSTTProvider, OpenAICompatibleSTTProvider
+from modules.integrations.stt.ports import STTProvider
 from modules.integrations.whatsapp.adapter import MockWhatsAppGateway, WhatsAppCloudAdapter
 from modules.integrations.whatsapp.contracts import WhatsAppGateway
 from modules.orders.application.ports import SalesOrderGateway
@@ -71,6 +73,13 @@ def get_whatsapp_gateway(settings: Annotated[Settings, Depends(get_settings)]) -
     if settings.whatsapp_mode.strip().lower() == "cloud":
         return WhatsAppCloudAdapter(settings)
     return MockWhatsAppGateway(app_secret=settings.whatsapp_app_secret)
+
+
+def get_stt_provider(settings: Annotated[Settings, Depends(get_settings)]) -> STTProvider:
+    """Provide configured Speech-to-Text provider (HTTP adapter or deterministic mock)."""
+    if settings.stt_provider.strip().lower() in ("http", "openai", "nvidia_nim"):
+        return OpenAICompatibleSTTProvider(settings)
+    return MockSTTProvider()
 
 
 def get_auth_service(

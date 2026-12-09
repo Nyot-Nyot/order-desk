@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
 
+from modules.integrations.stt.ports import MediaPayload
+
 
 @dataclass(frozen=True, slots=True)
 class InternalMessageContract:
@@ -58,4 +60,14 @@ class WhatsAppGateway(Protocol):
 
     def send_text(self, recipient: str, text: str) -> OutboundSendResult:
         """Send an outgoing text message to a WhatsApp recipient."""
+        ...
+
+    def download_media(
+        self,
+        media_id: str,
+        *,
+        mime_type: str = "application/octet-stream",
+        filename: str | None = None,
+    ) -> MediaPayload:
+        """Download an inbound media attachment for downstream processing."""
         ...

@@ -67,6 +67,14 @@ class Settings(BaseSettings):
     ai_timeout_seconds: float = 30.0
     ai_max_schema_retries: int = 2
 
+    # Speech-to-Text (WhatsApp voice notes)
+    stt_provider: str = "mock"  # "mock" | "http"
+    stt_api_key: str = ""
+    stt_base_url: str = "https://integrate.api.nvidia.com/v1"
+    stt_model: str = "nvidia/whisper-large-v3"
+    stt_language: str = "id"
+    stt_timeout_seconds: float = 30.0
+
     @property
     def cors_origins_list(self) -> list[str]:
         """Parse comma-separated CORS origins."""

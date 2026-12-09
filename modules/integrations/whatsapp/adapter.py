@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import httpx
 
+from modules.integrations.stt.ports import MediaPayload
 from modules.integrations.whatsapp.contracts import (
     DeliveryStatusEvent,
     InternalMessageContract,
@@ -208,6 +209,84 @@ class WhatsAppCloudAdapter:
         ext_id = str(msgs[0].get("id")) if msgs and isinstance(msgs[0], dict) else None
         return OutboundSendResult(external_message_id=ext_id, status="sent")
 
+    def download_media(
+        self,
+        media_id: str,
+        *,
+        mime_type: str = "application/octet-stream",
+        filename: str | None = None,
+    ) -> MediaPayload:
+        """Download an inbound media attachment through the Meta Cloud API."""
+        if not self._access_token:
+            raise ExternalServiceError(
+                code="WHATSAPP_NOT_CONFIGURED",
+                message="WhatsApp access token is not configured",
+                status_code=503,
+            )
+        version = self._api_version
+        try:
+            meta_resp = httpx.get(
+                f"https://graph.facebook.com/{version}/{media_id}",
+                headers={"Authorization": f"Bearer {self._access_token}"},
+                timeout=self._timeout,
+            )
+        except httpx.HTTPError as exc:
+            raise ExternalServiceError(
+                code="WHATSAPP_MEDIA_UNAVAILABLE",
+                message=f"Unable to reach WhatsApp media API: {exc}",
+                status_code=502,
+            ) from exc
+
+        if meta_resp.status_code >= 400:
+            raise ExternalServiceError(
+                code="WHATSAPP_MEDIA_UNAVAILABLE",
+                message=f"WhatsApp media API returned HTTP {meta_resp.status_code}",
+                status_code=502,
+            )
+
+        try:
+            media_url = str(meta_resp.json().get("url") or "")
+        except ValueError as exc:
+            raise ExternalServiceError(
+                code="WHATSAPP_MEDIA_UNAVAILABLE",
+                message="WhatsApp media API returned a malformed response",
+                status_code=502,
+            ) from exc
+        if not media_url:
+            raise ExternalServiceError(
+                code="WHATSAPP_MEDIA_UNAVAILABLE",
+                message="WhatsApp media API did not return a download URL",
+                status_code=502,
+            )
+
+        try:
+            media_resp = httpx.get(
+                media_url,
+                headers={"Authorization": f"Bearer {self._access_token}"},
+                timeout=self._timeout,
+            )
+        except httpx.HTTPError as exc:
+            raise ExternalServiceError(
+                code="WHATSAPP_MEDIA_UNAVAILABLE",
+                message=f"Unable to download WhatsApp media: {exc}",
+                status_code=502,
+            ) from exc
+
+        if media_resp.status_code >= 400:
+            raise ExternalServiceError(
+                code="WHATSAPP_MEDIA_UNAVAILABLE",
+                message=f"WhatsApp media download returned HTTP {media_resp.status_code}",
+                status_code=502,
+            )
+
+        resolved_mime = str(media_resp.headers.get("Content-Type") or mime_type)
+        extension = resolved_mime.split("/")[-1].split(";")[0] or "bin"
+        return MediaPayload(
+            data=media_resp.content,
+            mime_type=resolved_mime,
+            filename=filename or f"{media_id}.{extension}",
+        )
+
 
 class MockWhatsAppGateway:
     """Simulation WhatsApp adapter for automated tests and offline development."""
@@ -229,3 +308,17 @@ class MockWhatsAppGateway:
         ext_id = f"wamid.out.{uuid4().hex[:12]}"
         self.store.sent_messages.append({"id": ext_id, "recipient": recipient, "text": text})
         return OutboundSendResult(external_message_id=ext_id, status="sent")
+
+    def download_media(
+        self,
+        media_id: str,
+        *,
+        mime_type: str = "application/octet-stream",
+        filename: str | None = None,
+    ) -> MediaPayload:
+        """Return a deterministic offline media payload for simulations."""
+        return MediaPayload(
+            data=b"",
+            mime_type=mime_type,
+            filename=filename or f"{media_id}.bin",
+        )

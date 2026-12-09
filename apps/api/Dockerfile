@@ -26,6 +26,7 @@ COPY apps ./apps
 COPY modules ./modules
 COPY shared ./shared
 COPY scripts ./scripts
+COPY supabase ./supabase
 RUN uv sync --frozen --no-dev
 
 RUN useradd --create-home --uid 10001 orderdesk && chown -R orderdesk:orderdesk /app

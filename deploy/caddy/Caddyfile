@@ -1,0 +1,54 @@
+# OrderDesk reverse proxy (Caddy) — automatic HTTPS via Let's Encrypt.
+#
+# Caddy obtains and renews a TLS certificate for PUBLIC_HOSTNAME automatically
+# as soon as DNS points at this host and ports 80/443 are reachable.
+#
+# Required environment variables:
+#   PUBLIC_HOSTNAME  - the public domain, e.g. orderdesk.example.com
+#
+# Optional:
+#   PUBLIC_EMAIL     - contact address used in the ACME account
+#   API_UPSTREAM     - internal API address (default api:8000)
+#   FRONTEND_UPSTREAM- internal frontend address (default frontend:3000)
+
+{
+	email {$PUBLIC_EMAIL}
+	# Uncomment to force the internal HTTP challenge when ports are blocked:
+	# tls internal
+}
+
+# HTTP is redirected to HTTPS automatically by Caddy.
+{$PUBLIC_HOSTNAME} {
+	encode zstd gzip
+
+	# --- API ---------------------------------------------------------------
+	@api path /api/* /health /health/ready
+	handle @api {
+		reverse_proxy {$API_UPSTREAM:api:8000} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	# --- WhatsApp webhook (explicit path for clarity) ----------------------
+	@webhook path /api/v1/webhooks/whatsapp
+	handle @webhook {
+		reverse_proxy {$API_UPSTREAM:api:8000} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	# --- Frontend ----------------------------------------------------------
+	handle {
+		reverse_proxy {$FRONTEND_UPSTREAM:frontend:3000} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

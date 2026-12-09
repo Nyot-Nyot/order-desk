@@ -35,7 +35,7 @@ from modules.quotations.application.services import QuotationService
 from modules.quotations.domain.enums import ConfirmationDecision
 from modules.users.infrastructure.models import UserModel
 from modules.users.infrastructure.repositories import UserRepository
-from shared.database.base import Base
+from shared.database.schema import create_all_tables
 from shared.database.session import create_db_engine, create_session_factory
 from shared.exceptions.errors import ConflictError
 from shared.security.rbac import Role
@@ -516,7 +516,7 @@ def seed_demo_data(db: Session) -> DemoSeedSummary:
 def main() -> None:
     """CLI entrypoint to seed demo data into configured DATABASE_URL."""
     engine = create_db_engine()
-    Base.metadata.create_all(engine)
+    create_all_tables(engine)
     factory = create_session_factory(engine)
     with factory() as db:
         summary = seed_demo_data(db)

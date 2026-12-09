@@ -79,17 +79,26 @@ class UserProvisioningService:
         )
 
         self._users.ensure_default_roles()
-        user = UserModel(
-            id=user_id,
-            email=normalized,
-            full_name=full_name.strip(),
-            role_id=role.value,
-            is_active=True,
-        )
-        self._users.add(user)
+        # Some identity gateways (e.g. the local demo provider) are backed by the
+        # same ``public.users`` table and therefore materialise the profile
+        # themselves. Reuse that row instead of inserting a duplicate.
+        profile = self._users.get_by_id(user_id) or self._users.get_by_email(normalized)
+        if profile is None:
+            profile = UserModel(
+                id=user_id,
+                email=normalized,
+                full_name=full_name.strip(),
+                role_id=role.value,
+                is_active=True,
+            )
+            self._users.add(profile)
+        else:
+            profile.full_name = full_name.strip()
+            profile.role_id = role.value
+            profile.is_active = True
         self._db.commit()
-        self._db.refresh(user)
-        return user, (None if password else temporary_password)
+        self._db.refresh(profile)
+        return profile, (None if password else temporary_password)
 
     def ensure_identity_account(
         self,

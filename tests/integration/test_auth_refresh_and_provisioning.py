@@ -5,7 +5,10 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from modules.auth.infrastructure.local_demo_auth import LocalDemoAuthGateway
+from modules.users.application.services import UserProvisioningService
 from modules.users.infrastructure.models import UserModel
+from shared.config import get_settings
 from shared.security.rbac import Role
 from tests.conftest import FakeAuthGateway, seed_user
 
@@ -188,3 +191,31 @@ def test_sync_single_user_account_creates_identity_account(
     assert data["user"]["email"] == "local.only@orderdesk.test"
     assert data["temporary_password"]
     assert "local.only@orderdesk.test" in fake_auth.credentials
+
+
+def test_create_user_works_with_a_gateway_backed_by_the_users_table(
+    db_session: Session,
+) -> None:
+    """Gateways that materialise the profile themselves must not create duplicates.
+
+    The local demo provider stores its accounts in ``public.users``; provisioning
+    must reuse that row instead of inserting a second one with the same email.
+    """
+    settings = get_settings()
+    gateway = LocalDemoAuthGateway(settings, db_session)
+    service = UserProvisioningService(db_session, gateway=gateway)
+
+    profile, temporary_password = service.create_user(
+        email="New.Staff@orderdesk.test",
+        password=None,
+        full_name="New Staff",
+        role=Role.MANAGER,
+    )
+    assert profile.email == "new.staff@orderdesk.test"
+    assert profile.role_id == "manager"
+    assert profile.full_name == "New Staff"
+    assert temporary_password
+
+    profiles = db_session.query(UserModel).filter_by(email="new.staff@orderdesk.test").all()
+    assert len(profiles) == 1
+    assert profiles[0].id == profile.id

@@ -10,6 +10,9 @@ Seeds:
 - Representative sample conversations, order tasks, quotations, approvals, and a sales order
 """
 
+from __future__ import annotations
+
+import argparse
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -515,8 +518,20 @@ def seed_demo_data(db: Session) -> DemoSeedSummary:
 
 def main() -> None:
     """CLI entrypoint to seed demo data into configured DATABASE_URL."""
+    parser = argparse.ArgumentParser(description="Seed the OrderDesk demo dataset.")
+    parser.add_argument(
+        "--skip-schema-create",
+        action="store_true",
+        help=(
+            "Do not create tables from the ORM metadata. Use this in deployed "
+            "environments where `scripts.migrate.py` owns the schema."
+        ),
+    )
+    args = parser.parse_args()
+
     engine = create_db_engine()
-    create_all_tables(engine)
+    if not args.skip_schema_create:
+        create_all_tables(engine)
     factory = create_session_factory(engine)
     with factory() as db:
         summary = seed_demo_data(db)

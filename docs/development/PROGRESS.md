@@ -28,7 +28,7 @@
 
 - [x] Task 1: WhatsApp reliability layer — message templates, customer-service-window policy, and Meta Graph API error normalization
 - [x] Task 2: WhatsApp Web bridge (zero-cost, no Meta approval) + Python gateway adapter + demo number allowlist
-- [ ] Task 3: PostgreSQL migration runner (`scripts/migrate.py`) and schema seeding for the deployed stack
+- [x] Task 3: PostgreSQL migration runner (`scripts/migrate.py`) and schema seeding for the deployed stack
 - [ ] Task 4: Complete production stack — `scheduler`, `caddy` (auto-TLS), `migrate`, and `bridge` services with healthchecks and config preflight
 - [ ] Task 5: Free-tier deployment runbooks, bootstrap/update/backup/restore scripts, and a complete `.env.example`
 - [ ] Task 6: One-command demo runner (`scripts/demo_up.sh` / `.ps1`) and presenter demo guide

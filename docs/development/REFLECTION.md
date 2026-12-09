@@ -282,3 +282,44 @@ Status: Completed
 
 ### Follow-up
 - Provision the deployment environment (Supabase Auth/Postgres credentials, Redis, WhatsApp Cloud API token, NVIDIA NIM key), then run `docker compose up -d --build api worker frontend` and re-run the live external verification that could not be performed here.
+
+---
+
+## Milestone: Phase 11 — Live Demo & Free Deployment Readiness (Tahap 3)
+
+Status: Completed
+
+### Implemented
+- Task 1: WhatsApp reliability layer — `send_template` added to the `WhatsAppGateway` port, the Cloud API adapter, and the mock; `MessagingPolicy` decides between free-form replies and approved templates using the 24-hour customer service window (last inbound timestamp per conversation); Meta Graph API errors are normalised into stable application codes (`modules/integrations/whatsapp/errors.py`); `WHATSAPP_DEMO_ALLOWED_NUMBERS` allowlist ignores unknown senders.
+- Task 2: WhatsApp Web bridge (`apps/whatsapp-bridge/`, Node + Baileys) with a pairing QR page (`/pairing`, `/qr.png`), inbound payloads translated into the **Meta Cloud API shape** so the existing webhook parser and order pipeline are reused unchanged, HMAC-signed forwarding, and a Python `WhatsAppWebBridgeGateway` adapter selected through a shared `build_whatsapp_gateway` factory.
+- Task 3: PostgreSQL migration runner (`scripts/migrate.py`) applying `supabase/migrations/*.sql` in order, tracked in `public.schema_migrations` with SHA-256 checksums, plus a **Supabase compatibility shim** (`auth.users`, `auth.uid()`, `auth.jwt()`, `anon`/`authenticated`/`service_role`) so plain PostgreSQL can run the Supabase-flavoured migrations unchanged; `scripts/seed_demo.py --skip-schema-create` for deployed environments.
+- Task 4: complete production stack — `migrate` service (runs before api/worker/scheduler), Celery Beat `scheduler` image, Caddy reverse proxy with automatic TLS (`deploy/caddy/Caddyfile`), healthchecks for every long-running service, and a static configuration preflight (`shared/preflight.py`, `scripts/preflight.py`) that refuses to start a production deployment using demo auth, SQLite, debug mode, or an empty CORS list.
+- Task 5: free-tier deployment runbook (`docs/deployment/FREE_DEPLOYMENT.md`) and operational scripts (`deploy/bootstrap.sh`, `update.sh`, `backup.sh`, `restore.sh`, `healthcheck.sh`) with a complete `deploy/env.production.example` and an expanded `.env.example`.
+- Task 6: one-command demo runner (`scripts/demo.py` with `scripts/demo_up.sh` / `scripts/demo_up.ps1` wrappers) that seeds the dataset, starts the API and the dashboard, waits for readiness, and prints the URLs and credentials; presenter script (`docs/deployment/DEMO_GUIDE.md`) plus verification helpers (`scripts/send_demo_message.py`, `scripts/show_conversation.py`).
+- Task 7: final verification — backend `ruff`/`mypy`/`pytest` (**172 passed**), frontend `test`/`typecheck`/`lint`/`build`, bridge unit + live HTTP API tests (9 passed), live browser verification of all 11 dashboard pages (0 console errors), and a live end-to-end order → quotation → confirmation → sales order run against the running demo stack.
+
+### Technical Decisions
+- **One pipeline, two transports.** The bridge forwards Meta-shaped payloads, so no order, pricing, or workflow code changed to support it; `WhatsAppGateway` remains the only messaging port and the transport is selected in a single factory used by both the API and the Celery worker.
+- **Templates only outside the service window.** Inside the window the agent keeps sending free-form messages (best UX); once it expired it switches to the approved template, and falls back to free-form if the template send fails, always recording the failure instead of silently dropping the message.
+- **The bridge is explicitly demo-only.** It is documented as not being an official Meta integration and not satisfying Meta's Business Messaging Policy; the production path stays the Cloud API. The runbook and the demo guide both repeat this scope note.
+- **Compose is the single deployment path.** `migrate` completes before the application services start (`service_completed_successfully`), so a fresh VPS never serves traffic against a missing schema. `caddy` and `bridge` are opt-in profiles to keep the default stack small.
+- **`APP_ENV=demo` is a third environment.** `production` hard-blocks demo auth; `demo` allows it with a loud warning, which keeps the free public demonstration deployable without Supabase credentials.
+- **Static preflight instead of runtime probes.** The configuration checks never touch the network, so they can run in a container healthcheck, a CI pipeline, or `scripts/preflight.py` without side effects.
+
+### Discoveries
+- A short per-request HTTP timeout breaks the Next.js dev server: the first request triggers a page compilation that takes ~35 s, and aborting it restarts the compilation forever. The demo runner now uses a 60-second request timeout for the dashboard.
+- `next dev` binds to `localhost` and can resolve to `::1` only, so readiness checks must target `127.0.0.1` explicitly.
+- Baileys reaches the WhatsApp Web servers from a plain workstation and produces a usable pairing QR code without any Meta account — the zero-cost demo path is real, not theoretical.
+- The Supabase migrations reference `auth.users`, `auth.uid()`, `auth.jwt()`, and the `authenticated` role. A shim that recreates those objects makes the *same* migration files run on plain PostgreSQL.
+- `docker compose` healthchecks for Celery Beat must inspect `/proc/1/cmdline` because a beat container exposes no HTTP port.
+
+### Problems and Limitations
+- Docker, PostgreSQL, Redis, and the Meta Cloud API are unavailable on this workstation, so the container images, the Caddy TLS handshake, and the migration runner against a live database were not executed end-to-end. The compose definition, Dockerfiles, Caddyfile, and operational scripts are covered by static assertions, and the migration runner by an in-memory fake engine (ordering, idempotency, checksum drift, shim installation).
+- The bridge was verified up to the pairing QR and the forwarded payload shape; it was not paired with a real phone in this environment, so the final WhatsApp delivery through WhatsApp Web remains untested end-to-end.
+- The bridge depends on an unofficial WhatsApp Web client and can break when WhatsApp changes its protocol; the Cloud API path is the supported production route.
+- `NEXT_PUBLIC_API_BASE_URL` is inlined at build time, so changing the public hostname requires a frontend rebuild (`docker compose build frontend`).
+
+### Follow-up
+- Provision the free-tier accounts (Oracle Always Free VM, optional Supabase, optional Meta Business) and run `./deploy/bootstrap.sh` to validate the compose stack and the migration runner against a real PostgreSQL instance.
+- Pair a real phone with the bridge and run the full demo script from `docs/deployment/DEMO_GUIDE.md` once, to confirm the WhatsApp Web delivery path end-to-end.
+- Replace the WhatsApp Web bridge with the Meta Cloud API before inviting real customers; keep `WHATSAPP_TEMPLATE_*` configured so replies after the 24-hour window still go out.

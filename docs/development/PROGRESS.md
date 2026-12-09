@@ -3,8 +3,9 @@
 ## Current Milestone
 
 - **Milestone:** Phase 11: Live Demo & Free Deployment Readiness (Tahap 3)
-- **Status:** In progress
+- **Status:** Completed
 - **Analysis:** [`docs/development/PHASE11_ANALYSIS.md`](development/PHASE11_ANALYSIS.md)
+- **Runbooks:** [`docs/deployment/FREE_DEPLOYMENT.md`](../deployment/FREE_DEPLOYMENT.md) · [`docs/deployment/DEMO_GUIDE.md`](../deployment/DEMO_GUIDE.md)
 
 ### Phase 9 Task Checklist (Tahap 1 — UI Polish & Operator Completeness)
 
@@ -32,7 +33,7 @@
 - [x] Task 4: Complete production stack — `scheduler`, `caddy` (auto-TLS), `migrate`, and `bridge` services with healthchecks and config preflight
 - [x] Task 5: Free-tier deployment runbooks, bootstrap/update/backup/restore scripts, and a complete `.env.example`
 - [x] Task 6: One-command demo runner (`scripts/demo_up.sh` / `.ps1`) and presenter demo guide
-- [ ] Task 7: Final verification (backend + frontend + browser + bridge smoke) and `PROGRESS.md` / `REFLECTION.md` update
+- [x] Task 7: Final verification (backend + frontend + browser + bridge smoke) and `PROGRESS.md` / `REFLECTION.md` update
 
 ## Completed Milestones
 
@@ -47,11 +48,13 @@
 - Phase 8: Evaluation and Hardening (100-product / 20-customer demo seeder, quantitative AI eval metrics, PRD Scenarios A–G E2E suite, failure simulation, performance & security hardening, evaluation report)
 - Phase 9: UI Polish & Operator Completeness (Tahap 1) — HeroUI/Tailwind theme fix, visual polish, release-to-AI + live polling, draft/customer/product create-edit UI, settings & governance (automation policies, users, SO CSV export, printable quotation)
 - Phase 10: Production Readiness & Live Operations (Tahap 2) — transactional outbox dispatcher, deterministic inventory reservation + ERP webhook gateway, auth refresh rotation + user provisioning sync, STT voice-note transcription, production Dockerfiles, structured correlation logging, `/health/ready` probe
+- Phase 11: Live Demo & Free Deployment Readiness (Tahap 3) — WhatsApp templates + 24h service-window policy + Meta error normalization, zero-cost WhatsApp Web bridge, PostgreSQL migration runner with Supabase compatibility shim, complete production stack (migrate/scheduler/caddy/healthchecks) with config preflight, free-tier deployment runbook + operational scripts, one-command demo runner + presenter guide
 
 ## Pending Milestones (from TDD Section 20 & Product Completeness Roadmap)
 
-- [ ] Phase 11: Live Demo & Free Deployment Readiness (Tahap 3) — in progress
-- After Phase 11: deployment enablement only (provision free-tier accounts and run the stack).
+- None — the MVP and the live-demo/free-deployment layers are complete. Remaining work is
+  deployment enablement only: provision the free-tier accounts (VPS, Supabase, Meta or the
+  bridge phone) and run `./deploy/bootstrap.sh`.
 
 ## Known Blockers
 
@@ -64,3 +67,14 @@
 - WhatsApp Cloud API onboarding (Meta Business Account, phone number, template approval) needs the
   user's own accounts and cannot be automated. Phase 11 adds a zero-cost WhatsApp Web bridge so a
   real demo remains possible without Meta approval.
+- The WhatsApp Web bridge is a **demonstration transport only**: it is not an official Meta
+  integration and does not satisfy Meta's Business Messaging Policy. It was verified locally
+  (WhatsApp Web connection established, pairing QR rendered, inbound payload forwarded in the
+  Meta Cloud API shape) but it was not paired with a real phone in this environment.
+- The Docker images (`api`, `worker`, `scheduler`, `frontend`, `bridge`) and the Caddy reverse
+  proxy could not be built or started on this workstation because Docker is not installed. The
+  compose definition, Dockerfiles, Caddyfile, and operational scripts are covered by static
+  assertions in `tests/unit/test_preflight_and_stack.py` and `tests/unit/test_deployment_runbook.py`.
+- The PostgreSQL migration runner was verified against an in-memory fake engine (ordering,
+  idempotency, checksum drift, shim installation) because no PostgreSQL server is reachable from
+  this workstation. The first real run against a live database should be treated as a smoke test.

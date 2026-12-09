@@ -207,7 +207,10 @@ function SettingsContent() {
   const canManageUsers = hasPermission(user?.role, "manage_users");
 
   const loadUsers = useCallback(async () => {
-    if (!token || !canManagePolicies) return;
+    if (!token || !canManagePolicies) {
+      setUsersLoading(false);
+      return;
+    }
     setUsersLoading(true);
     setUsersError(null);
     try {
@@ -219,6 +222,10 @@ function SettingsContent() {
       setUsersLoading(false);
     }
   }, [token, canManagePolicies]);
+
+  useEffect(() => {
+    void loadUsers();
+  }, [loadUsers]);
 
   const openEditUser = (u: UserOut) => {
     setEditingUser(u);

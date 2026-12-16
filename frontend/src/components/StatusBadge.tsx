@@ -13,42 +13,41 @@ import {
 } from "lucide-react";
 import { formatHumanStatus } from "@/lib/format";
 
-type ChipColor = "default" | "primary" | "secondary" | "success" | "warning" | "danger";
-
-const STATUS_COLOR_MAP: Record<string, ChipColor> = {
-  completed: "success",
-  valid: "success",
-  confirmed: "success",
-  approved: "success",
-  active: "success",
-  delivered: "success",
-  read: "success",
-  quotation_ready: "primary",
-  sent: "primary",
-  open: "primary",
-  agent: "secondary",
-  user: "primary",
-  customer: "success",
-  waiting_customer: "warning",
-  waiting_for_customer: "warning",
-  waiting_for_approval: "warning",
-  pending: "warning",
-  requires_clarification: "warning",
-  partially_available: "warning",
-  human_takeover: "warning",
-  human_required: "danger",
-  blocked: "danger",
-  failed: "danger",
-  invalid: "danger",
-  rejected: "danger",
-  requires_human_review: "danger",
-  source_unavailable: "danger",
-  uncertain: "warning",
-  cancelled: "default",
-  expired: "default",
-  superseded: "default",
-  closed: "default",
-  draft: "default",
+// Libadwaita-style subtle badges: colored text on very light background
+const STATUS_CONFIG: Record<string, { color: string; bgColor: string }> = {
+  completed: { color: "#388E3C", bgColor: "#E8F5E9" },
+  valid: { color: "#388E3C", bgColor: "#E8F5E9" },
+  confirmed: { color: "#388E3C", bgColor: "#E8F5E9" },
+  approved: { color: "#388E3C", bgColor: "#E8F5E9" },
+  active: { color: "#388E3C", bgColor: "#E8F5E9" },
+  delivered: { color: "#388E3C", bgColor: "#E8F5E9" },
+  read: { color: "#388E3C", bgColor: "#E8F5E9" },
+  quotation_ready: { color: "#2E7D32", bgColor: "#E8F5E9" },
+  sent: { color: "#2E7D32", bgColor: "#E8F5E9" },
+  open: { color: "#2E7D32", bgColor: "#E8F5E9" },
+  agent: { color: "#4A4A4A", bgColor: "#F5F5F5" },
+  user: { color: "#2E7D32", bgColor: "#E8F5E9" },
+  customer: { color: "#388E3C", bgColor: "#E8F5E9" },
+  waiting_customer: { color: "#F57C00", bgColor: "#FFF3E0" },
+  waiting_for_customer: { color: "#F57C00", bgColor: "#FFF3E0" },
+  waiting_for_approval: { color: "#F57C00", bgColor: "#FFF3E0" },
+  pending: { color: "#F57C00", bgColor: "#FFF3E0" },
+  requires_clarification: { color: "#F57C00", bgColor: "#FFF3E0" },
+  partially_available: { color: "#F57C00", bgColor: "#FFF3E0" },
+  human_takeover: { color: "#F57C00", bgColor: "#FFF3E0" },
+  human_required: { color: "#D32F2F", bgColor: "#FFEBEE" },
+  blocked: { color: "#D32F2F", bgColor: "#FFEBEE" },
+  failed: { color: "#D32F2F", bgColor: "#FFEBEE" },
+  invalid: { color: "#D32F2F", bgColor: "#FFEBEE" },
+  rejected: { color: "#D32F2F", bgColor: "#FFEBEE" },
+  requires_human_review: { color: "#D32F2F", bgColor: "#FFEBEE" },
+  source_unavailable: { color: "#D32F2F", bgColor: "#FFEBEE" },
+  uncertain: { color: "#F57C00", bgColor: "#FFF3E0" },
+  cancelled: { color: "#7A7A7A", bgColor: "#F5F5F5" },
+  expired: { color: "#7A7A7A", bgColor: "#F5F5F5" },
+  superseded: { color: "#7A7A7A", bgColor: "#F5F5F5" },
+  closed: { color: "#7A7A7A", bgColor: "#F5F5F5" },
+  draft: { color: "#7A7A7A", bgColor: "#F5F5F5" },
 };
 
 function statusIcon(normalized: string): React.ReactNode {
@@ -99,14 +98,18 @@ export function StatusBadge({
   size?: "sm" | "md";
 }) {
   const normalized = status.toLowerCase();
-  const color = STATUS_COLOR_MAP[normalized] ?? "default";
+  const config = STATUS_CONFIG[normalized] ?? {
+    color: "#7A7A7A",
+    bgColor: "#F5F5F5",
+  };
   return (
     <Chip
       size={size}
-      color={color}
+      color="default"
       variant="flat"
       startContent={statusIcon(normalized)}
       className="font-medium"
+      style={{ color: config.color, backgroundColor: config.bgColor }}
     >
       {label ?? formatHumanStatus(status)}
     </Chip>

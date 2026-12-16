@@ -26,6 +26,7 @@ import {
   ShoppingCart,
   Users,
 } from "lucide-react";
+import cn from "clsx";
 import { useAuth } from "@/lib/auth";
 
 interface NavItem {
@@ -101,14 +102,17 @@ export function AppShell({
             href={item.href}
             fullWidth
             size="sm"
-            radius="lg"
-            variant={isActive ? "flat" : "light"}
+            radius="md"
+            variant="flat"
             color={isActive ? "primary" : "default"}
             onPress={() => setMobileOpen(false)}
             startContent={<Icon className="h-4 w-4 shrink-0" />}
-            className={`justify-start font-medium h-9 px-3 ${
-              isActive ? "font-semibold" : "text-default-600"
-            }`}
+            className={cn(
+              "justify-start font-medium h-9 px-3",
+              isActive
+                ? "border-l-2 border-primary bg-primary/5 text-foreground font-semibold"
+                : "text-default-600 hover:text-foreground hover:bg-default-50"
+            )}
           >
             {item.label}
           </Button>
@@ -121,7 +125,7 @@ export function AppShell({
     <div className="flex h-full flex-col justify-between bg-content1 px-3 py-5">
       <div className="space-y-6">
         <Link href="/" className="flex items-center gap-3 px-2" onClick={() => setMobileOpen(false)}>
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-sm">
+          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground">
             OD
           </div>
           <div>
@@ -137,35 +141,35 @@ export function AppShell({
         </nav>
       </div>
 
-      <div className="space-y-3 pt-4">
-        <Divider />
-        <div className="flex items-center gap-2.5 rounded-xl bg-content2 px-2.5 py-2">
-          <Avatar
-            name={user.full_name.replace(/\s*\([^)]*\)/g, "").trim()}
-            size="sm"
-            color="primary"
-            className="shrink-0 font-semibold"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold text-foreground">{user.full_name}</p>
-            <p className="truncate text-[11px] text-default-500">{user.email}</p>
+        <div className="space-y-3 pt-4">
+          <Divider />
+          <div className="flex items-center gap-2.5 rounded-md bg-default-50 px-2.5 py-2">
+            <Avatar
+              name={user.full_name.replace(/\s*\([^)]*\)/g, "").trim()}
+              size="sm"
+              color="primary"
+              className="shrink-0 font-semibold"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold text-foreground">{user.full_name}</p>
+              <p className="truncate text-[11px] text-default-500">{user.email}</p>
+            </div>
+            <Chip size="sm" variant="light" color="primary" className="text-[11px]">
+              {user.role}
+            </Chip>
           </div>
-          <Chip size="sm" variant="flat" color="primary" className="capitalize text-[11px]">
-            {user.role}
-          </Chip>
+          <Button
+            size="sm"
+            variant="flat"
+            color="default"
+            radius="md"
+            className="w-full justify-start font-medium text-default-600 hover:text-danger hover:bg-danger-5"
+            startContent={<LogOut className="h-4 w-4" />}
+            onPress={handleLogout}
+          >
+            Keluar
+          </Button>
         </div>
-        <Button
-          size="sm"
-          variant="flat"
-          color="danger"
-          radius="lg"
-          className="w-full justify-start font-medium"
-          startContent={<LogOut className="h-4 w-4" />}
-          onPress={handleLogout}
-        >
-          Keluar
-        </Button>
-      </div>
     </div>
   );
 

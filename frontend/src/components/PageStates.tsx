@@ -6,8 +6,8 @@ import { AlertCircle, Inbox, RefreshCw } from "lucide-react";
 
 export function LoadingState({ message = "Memuat data…" }: { message?: string }) {
   return (
-    <Card shadow="sm" className="border border-divider bg-content1">
-      <CardBody className="flex flex-col items-center justify-center gap-3 py-14">
+    <Card className="border border-divider bg-content1 rounded-md">
+      <CardBody className="flex flex-col items-center justify-center gap-3 py-14 px-4">
         <Spinner size="md" color="primary" />
         <p className="text-sm text-default-500">{message}</p>
       </CardBody>
@@ -27,9 +27,9 @@ export function EmptyState({
   icon?: React.ReactNode;
 }) {
   return (
-    <Card shadow="none" className="border border-dashed border-divider bg-content1/80">
-      <CardBody className="flex flex-col items-center justify-center gap-2.5 py-12 text-center">
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-default-100 text-default-500">
+    <Card className="border border-dashed border-divider bg-content1/50 rounded-md">
+      <CardBody className="flex flex-col items-center justify-center gap-2.5 py-12 px-4 text-center">
+        <div className="flex h-11 w-11 items-center justify-center rounded-md bg-default-100 text-default-500">
           {icon ?? <Inbox className="h-5 w-5" />}
         </div>
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
@@ -48,20 +48,20 @@ export function ErrorState({
   onRetry?: () => void;
 }) {
   return (
-    <Card shadow="sm" className="border border-danger-200 bg-danger-50/70">
+    <Card className="border border-divider bg-content1 rounded-md">
       <CardBody className="flex flex-row items-center justify-between gap-4 p-4">
         <div className="flex items-start gap-3">
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-default-500" />
           <div>
-            <p className="text-sm font-semibold text-danger-800">Tidak dapat memuat tampilan</p>
-            <p className="text-xs text-danger-700">{message}</p>
+            <p className="text-sm font-semibold text-foreground">Tidak dapat memuat tampilan</p>
+            <p className="text-xs text-default-500">{message}</p>
           </div>
         </div>
         {onRetry && (
           <Button
             size="sm"
             variant="flat"
-            color="danger"
+            color="primary"
             startContent={<RefreshCw className="h-3.5 w-3.5" />}
             onPress={onRetry}
           >

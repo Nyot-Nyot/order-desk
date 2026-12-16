@@ -36,6 +36,14 @@ class Settings(BaseSettings):
     # Inventory
     inventory_max_age_minutes: int = 1440
 
+    # AI Provider
+    ai_provider: str = "mock"
+    ai_api_key: str = ""
+    ai_base_url: str = "https://integrate.api.nvidia.com/v1"
+    ai_model: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
+    ai_timeout_seconds: float = 30.0
+    ai_max_schema_retries: int = 2
+
 
 @lru_cache
 def get_settings() -> Settings:

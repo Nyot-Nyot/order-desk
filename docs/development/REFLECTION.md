@@ -27,3 +27,31 @@ Status: Completed
 
 ### Follow-up
 - Phase 2 (Deterministic Order Engine) will add `unit_conversions`, `price_lists`, `product_prices`, `inventory_records`, `order_tasks` (or draft container), `order_drafts`, and `order_items` via a new `supabase/migrations/` SQL migration, building deterministic pricing, unit conversion, stock freshness validation, and order calculation.
+
+---
+
+## Milestone: Phase 2 — Deterministic Order Engine
+
+Status: Completed
+
+### Implemented
+- Supabase SQL migration (`supabase/migrations/20261208014600_phase2_deterministic_order_engine.sql`) applied via MCP: `unit_conversions`, `price_lists`, `product_prices`, `inventory_records`, `order_tasks`, `order_drafts`, `order_items` with RLS policies and foreign-key indexes.
+- `modules/products`: deterministic `difflib`/token fuzzy fallback (`FUZZY_MATCH_THRESHOLD=0.72`) with ambiguity margin flagging and `UnitConversionModel` (`convert_quantity` preferring product-specific rules over global rules).
+- `modules/pricing`: customer-specific priority over general price lists, active status and UTC effective-date window validation, and `Decimal` `ROUND_HALF_UP` line calculation.
+- `modules/inventory`: sellable stock (`available - reserved`), unit conversion alignment, and freshness threshold validation (`source_unavailable` when missing or stale).
+- `modules/orders`: `OrderDraftService` validating structured drafts end-to-end without AI, aggregating item/customer statuses to explicit `WorkflowState` and `ValidationStatus`, plus `/api/v1/orders`, `/api/v1/orders/drafts`, `/api/v1/orders/{id}`, `/api/v1/orders/{id}/draft`, and `/api/v1/orders/{id}/cancel`.
+
+### Technical Decisions
+- Separated `order_tasks`, `order_drafts`, and `order_items` from future `sales_orders` per TDD Section 5.5, and used `sqlalchemy.JSON` so ORM models work on both PostgreSQL (`jsonb`) and SQLite test DBs.
+- Split RLS write policies into explicit `INSERT`/`UPDATE`/`DELETE` instead of `FOR ALL` alongside `FOR SELECT` to avoid `multiple_permissive_policies` warnings in Supabase Advisors.
+
+### Discoveries
+- Supabase Security Advisor returned 0 lints on all 12 tables across Phase 1 and Phase 2.
+- `OrderDraftService` cleanly handles ambiguity (`requires_clarification`), insufficient stock (`partially_available`), stale/missing stock (`source_unavailable`), and customer conflict (`requires_human_review`) deterministically.
+
+### Problems and Limitations
+- Promotion rules beyond line-item `discount_percent` and tax rates (`tax_amount`) are defaulted to `0.00` until promo/tax configuration is added.
+- Pricing/inventory admin CSV import endpoints are not exposed yet (service methods exist for seeding/tests).
+
+### Follow-up
+- Phase 3 (AI Interpretation) will wrap `AIProvider` adapter, intent classification, structured Pydantic order extraction, and clarification generation around `CustomerService`, `ProductService`, and `OrderDraftService`.

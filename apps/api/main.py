@@ -1,19 +1,38 @@
-"""FastAPI application factory and exception handlers."""
+"""FastAPI application factory, middleware, and exception handlers."""
 
-from fastapi import FastAPI, Request, status
+import time
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from apps.api.routes import api_v1_router
 from shared.config import Settings, get_settings
-from shared.exceptions.errors import AppError
+from shared.database.session import get_db
+from shared.exceptions.errors import AppError, ExternalServiceError
+from shared.logging import (
+    bind_request_id,
+    configure_logging,
+    get_logger,
+    new_request_id,
+    reset_request_id,
+)
 from shared.schemas.api import ApiResponse, fail, ok
+
+logger = get_logger("orderdesk.api")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the FastAPI application."""
     cfg = settings or get_settings()
+    configure_logging(
+        level="DEBUG" if cfg.app_debug else "INFO",
+        json_output=not cfg.app_debug,
+    )
     app = FastAPI(
         title=cfg.app_name,
         version="0.1.0",
@@ -28,6 +47,40 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_methods=["*"],
             allow_headers=["*"],
         )
+
+    @app.middleware("http")
+    async def request_context_middleware(request: Request, call_next):  # type: ignore[no-untyped-def]
+        """Attach a correlation id to every request and log the outcome."""
+        request_id = request.headers.get("X-Request-ID") or new_request_id()
+        token = bind_request_id(request_id)
+        started = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            logger.exception(
+                "request_failed",
+                extra={
+                    "method": request.method,
+                    "path": request.url.path,
+                    "request_id": request_id,
+                },
+            )
+            raise
+        finally:
+            reset_request_id(token)
+        duration_ms = round((time.perf_counter() - started) * 1000, 2)
+        logger.info(
+            "request_completed",
+            extra={
+                "method": request.method,
+                "path": request.url.path,
+                "status_code": response.status_code,
+                "duration_ms": duration_ms,
+                "request_id": request_id,
+            },
+        )
+        response.headers["X-Request-ID"] = request_id
+        return response
 
     @app.exception_handler(AppError)
     async def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:
@@ -51,6 +104,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/health", response_model=ApiResponse[dict[str, str]], tags=["health"])
     def healthcheck() -> ApiResponse[dict[str, str]]:
         return ok({"status": "ok", "service": cfg.app_name})
+
+    @app.get("/health/ready", response_model=ApiResponse[dict[str, object]], tags=["health"])
+    def readiness(db: Annotated[Session, Depends(get_db)]) -> ApiResponse[dict[str, object]]:
+        """Verify that the service can reach its database before accepting traffic."""
+        try:
+            db.execute(text("SELECT 1"))
+        except Exception as exc:  # pragma: no cover - defensive, depends on live DB
+            logger.error("readiness_database_unavailable", extra={"error": str(exc)})
+            raise ExternalServiceError(
+                code="DATABASE_UNAVAILABLE",
+                message="Database is not reachable",
+                status_code=503,
+            ) from exc
+        return ok(
+            {
+                "status": "ready",
+                "service": cfg.app_name,
+                "database": "ok",
+            }
+        )
 
     app.include_router(api_v1_router, prefix=cfg.api_v1_prefix)
 

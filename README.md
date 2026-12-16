@@ -34,6 +34,28 @@ Source-of-truth documents live under `docs/`:
    docker compose up -d
    ```
 
+## Production Containers
+
+Production images are defined for each runtime:
+
+| Service | Dockerfile | Command |
+|---|---|---|
+| API | `apps/api/Dockerfile` | `uvicorn apps.api.main:app --host 0.0.0.0 --port 8000` |
+| Worker | `apps/worker/Dockerfile` | `celery -A shared.queue.celery_app:celery_app worker` |
+| Dashboard | `frontend/Dockerfile` | `node server.js` (Next.js standalone output) |
+
+```powershell
+docker compose up -d --build api worker frontend
+```
+
+Operational endpoints:
+
+- `GET /health` — liveness probe.
+- `GET /health/ready` — readiness probe (verifies database connectivity).
+
+Every API response carries an `X-Request-ID` header; API and worker logs are emitted as
+structured JSON documents containing the same correlation id.
+
 ## Development Tracking
 
 - [Development Progress](docs/development/PROGRESS.md)

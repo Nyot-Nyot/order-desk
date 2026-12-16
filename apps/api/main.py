@@ -14,7 +14,12 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from apps.api.routes import api_v1_router
 from shared.config import Settings, get_settings
-from shared.database.session import get_db
+from shared.database.session import (
+    create_db_engine,
+    create_session_factory,
+    get_db,
+    get_session_factory,
+)
 from shared.exceptions.errors import AppError, ExternalServiceError
 from shared.logging import (
     bind_request_id,
@@ -92,6 +97,21 @@ def run_preflight(cfg: Settings) -> None:
     )
 
 
+def _bootstrap_demo_database(cfg: Settings) -> None:
+    """Create schema and seed demo records when auto_seed_demo is enabled."""
+    from modules.users.infrastructure.repositories import UserRepository
+    from scripts.seed_demo import seed_demo_data
+    from shared.database.schema import create_all_tables
+
+    engine = create_db_engine(cfg.database_url)
+    if cfg.database_url.startswith("sqlite"):
+        create_all_tables(engine)
+    factory = create_session_factory(engine)
+    with factory() as db:
+        if UserRepository(db).get_by_email("owner@orderdesk.demo") is None:
+            seed_demo_data(db)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the FastAPI application."""
     cfg = settings or get_settings()
@@ -100,6 +120,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         json_output=not cfg.app_debug,
     )
     run_preflight(cfg)
+    get_session_factory(cfg)
+    if cfg.auto_seed_demo and cfg.app_env != "production":
+        _bootstrap_demo_database(cfg)
     app = FastAPI(
         title=cfg.app_name,
         version="0.1.0",

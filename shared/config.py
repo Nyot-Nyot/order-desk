@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     app_name: str = "OrderDesk"
     app_env: str = "development"
     app_debug: bool = False
+    auto_seed_demo: bool = False
     api_v1_prefix: str = "/api/v1"
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 

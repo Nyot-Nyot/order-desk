@@ -154,3 +154,32 @@ def test_demo_endpoints_blocked_in_production(
         assert reset_res.status_code == 403
     finally:
         client.app.dependency_overrides.pop(get_settings, None)  # type: ignore[attr-defined]
+
+
+def test_auto_seed_demo_bootstraps_empty_sqlite(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """create_app with auto_seed_demo=True seeds an empty SQLite DB for serverless cold starts."""
+    from apps.api.main import create_app
+    from shared.database import session as db_session_module
+
+    db_file = tmp_path / "coldstart_demo.db"
+    cold_settings = Settings(
+        app_env="demo",
+        auth_mode="local_demo",
+        auto_seed_demo=True,
+        database_url=f"sqlite:///{db_file.as_posix()}",
+    )
+    prev_engine = db_session_module._engine
+    prev_factory = db_session_module._session_factory
+    db_session_module._engine = None
+    db_session_module._session_factory = None
+    try:
+        cold_app = create_app(cold_settings)
+        with TestClient(cold_app) as cold_client:
+            ready = cold_client.get("/health/ready")
+            assert ready.status_code == 200
+            assert ready.json()["data"]["database"] == "ok"
+    finally:
+        if db_session_module._engine is not None:
+            db_session_module._engine.dispose()
+        db_session_module._engine = prev_engine
+        db_session_module._session_factory = prev_factory

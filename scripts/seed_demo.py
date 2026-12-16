@@ -16,7 +16,7 @@ import argparse
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from uuid import uuid4
+from uuid import NAMESPACE_DNS, uuid5
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -291,7 +291,7 @@ def seed_demo_data(db: Session) -> DemoSeedSummary:
         if UserRepository(db).get_by_email(email) is None:
             db.add(
                 UserModel(
-                    id=uuid4(),
+                    id=uuid5(NAMESPACE_DNS, f"orderdesk-demo:{email}"),
                     email=email,
                     full_name=full_name,
                     role_id=role_id,

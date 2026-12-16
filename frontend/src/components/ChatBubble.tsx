@@ -63,12 +63,12 @@ export function ChatBubble({ message }: { message: ConversationMessage }) {
       </div>
 
       <div
-        className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap shadow-xs ${
+        className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap shadow-sm ${
           isInbound
-            ? "rounded-tl-sm border border-slate-200 bg-white text-slate-900"
+            ? "rounded-tl-sm border border-divider bg-content1 text-foreground"
             : isOperator
-              ? "rounded-tr-sm bg-[#0F4C81] text-white"
-              : "rounded-tr-sm border border-indigo-200 bg-indigo-50 text-slate-900"
+              ? "rounded-tr-sm bg-primary text-primary-foreground"
+              : "rounded-tr-sm border border-primary-200 bg-primary-50 text-foreground"
         }`}
       >
         {text}

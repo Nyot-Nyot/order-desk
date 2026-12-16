@@ -57,6 +57,19 @@ def _to_quotation_response(model: QuotationModel) -> QuotationResponse:
     )
 
 
+@router.get("/orders/{order_id}/quotations", response_model=ApiResponse[list[QuotationResponse]])
+def list_order_quotations(
+    order_id: str,
+    _current_user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.VIEW_ORDERS))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+) -> ApiResponse[list[QuotationResponse]]:
+    """List all quotation versions generated for an order task."""
+    items = QuotationService(db).list_quotations_for_order(order_id)
+    return ok([_to_quotation_response(qt) for qt in items])
+
+
 @router.get("/quotations/{quotation_id}", response_model=ApiResponse[QuotationResponse])
 def get_quotation(
     quotation_id: str,

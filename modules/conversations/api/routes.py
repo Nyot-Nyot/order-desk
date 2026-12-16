@@ -4,6 +4,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from apps.api.dependencies import get_whatsapp_gateway, require_permission
@@ -14,13 +15,88 @@ from modules.conversations.api.schemas import (
     SendOperatorMessageRequest,
 )
 from modules.conversations.application.services import ConversationService
+from modules.conversations.infrastructure.models import ConversationModel
+from modules.customers.infrastructure.models import CustomerModel
 from modules.integrations.whatsapp.contracts import WhatsAppGateway
+from modules.orders.infrastructure.models import OrderTaskModel
 from modules.users.domain.entities import AuthenticatedUser
 from shared.database.session import get_db
 from shared.schemas.api import ApiResponse, PaginatedData, PaginatedMeta, ok
 from shared.security.rbac import Permission
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
+
+
+def _enrich_conversations(
+    db: Session, convs: list[ConversationModel]
+) -> tuple[dict[UUID, CustomerModel], dict[UUID, OrderTaskModel]]:
+    customer_ids = {c.customer_id for c in convs if c.customer_id is not None}
+    conv_ids = [c.id for c in convs]
+
+    customers_by_id: dict[UUID, CustomerModel] = {}
+    if customer_ids:
+        for cust in db.scalars(select(CustomerModel).where(CustomerModel.id.in_(customer_ids))):
+            customers_by_id[cust.id] = cust
+
+    latest_task_by_conv: dict[UUID, OrderTaskModel] = {}
+    if conv_ids:
+        tasks = list(
+            db.scalars(
+                select(OrderTaskModel)
+                .where(OrderTaskModel.conversation_id.in_(conv_ids))
+                .order_by(OrderTaskModel.updated_at.desc())
+            ).all()
+        )
+        for task in tasks:
+            if task.conversation_id is not None and task.conversation_id not in latest_task_by_conv:
+                latest_task_by_conv[task.conversation_id] = task
+
+    return customers_by_id, latest_task_by_conv
+
+
+def _to_summary(
+    conv: ConversationModel,
+    *,
+    customers_by_id: dict[UUID, CustomerModel],
+    latest_task_by_conv: dict[UUID, OrderTaskModel],
+) -> ConversationSummaryOut:
+    cust = customers_by_id.get(conv.customer_id) if conv.customer_id else None
+    task = latest_task_by_conv.get(conv.id)
+    preview: str | None = None
+    if conv.messages:
+        last_msg = conv.messages[-1]
+        raw_text = last_msg.content.get("text")
+        if isinstance(raw_text, str):
+            preview = raw_text[:140]
+    return ConversationSummaryOut(
+        id=conv.id,
+        customer_id=conv.customer_id,
+        customer_name=cust.name if cust else None,
+        customer_code=cust.customer_code if cust else None,
+        channel=conv.channel,
+        external_thread_id=conv.external_thread_id,
+        status=conv.status,
+        unread_count=conv.unread_count,
+        last_message_at=conv.last_message_at,
+        last_message_preview=preview,
+        active_order_task_id=task.id if task else None,
+        active_order_task_number=task.task_number if task else None,
+        created_at=conv.created_at,
+        updated_at=conv.updated_at,
+    )
+
+
+def _to_detail(db: Session, conv: ConversationModel) -> ConversationDetailOut:
+    customers_by_id, latest_task_by_conv = _enrich_conversations(db, [conv])
+    summary = _to_summary(
+        conv,
+        customers_by_id=customers_by_id,
+        latest_task_by_conv=latest_task_by_conv,
+    )
+    return ConversationDetailOut(
+        **summary.model_dump(),
+        messages=[MessageOut.model_validate(m) for m in conv.messages],
+    )
 
 
 @router.get("", response_model=ApiResponse[PaginatedData[ConversationSummaryOut]])
@@ -37,9 +113,17 @@ def list_conversations(
         limit=limit,
         offset=offset,
     )
+    customers_by_id, latest_task_by_conv = _enrich_conversations(db, items)
     return ok(
         PaginatedData(
-            items=[ConversationSummaryOut.model_validate(item) for item in items],
+            items=[
+                _to_summary(
+                    item,
+                    customers_by_id=customers_by_id,
+                    latest_task_by_conv=latest_task_by_conv,
+                )
+                for item in items
+            ],
             meta=PaginatedMeta(total=total, limit=limit, offset=offset),
         )
     )
@@ -53,7 +137,7 @@ def get_conversation(
 ) -> ApiResponse[ConversationDetailOut]:
     """Fetch conversation thread and chronological message history."""
     conv = ConversationService(db).get_conversation(conversation_id)
-    return ok(ConversationDetailOut.model_validate(conv))
+    return ok(_to_detail(db, conv))
 
 
 @router.post("/{conversation_id}/takeover", response_model=ApiResponse[ConversationDetailOut])
@@ -64,7 +148,7 @@ def takeover_conversation(
 ) -> ApiResponse[ConversationDetailOut]:
     """Switch conversation into human_takeover mode so AI stops auto-replying."""
     conv = ConversationService(db).takeover(conversation_id, operator=user)
-    return ok(ConversationDetailOut.model_validate(conv))
+    return ok(_to_detail(db, conv))
 
 
 @router.post("/{conversation_id}/messages", response_model=ApiResponse[MessageOut])

@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from apps.api.routes import api_v1_router
@@ -18,6 +19,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version="0.1.0",
         debug=cfg.app_debug,
     )
+
+    if cfg.cors_origins_list:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=cfg.cors_origins_list,
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
 
     @app.exception_handler(AppError)
     async def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:

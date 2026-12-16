@@ -47,6 +47,17 @@ class QuotationRepository:
         )
         return self._db.scalar(stmt)
 
+    def list_for_order(self, order_task_id: UUID) -> list[QuotationModel]:
+        """List all quotation versions for an order task ordered newest first."""
+        stmt = (
+            select(QuotationModel)
+            .options(selectinload(QuotationModel.confirmations))
+            .execution_options(populate_existing=True)
+            .where(QuotationModel.order_task_id == order_task_id)
+            .order_by(QuotationModel.version.desc())
+        )
+        return list(self._db.scalars(stmt).all())
+
     def get_max_version(self, order_task_id: UUID) -> int:
         """Return the highest existing quotation version for an order task (or 0)."""
         stmt = select(func.coalesce(func.max(QuotationModel.version), 0)).where(

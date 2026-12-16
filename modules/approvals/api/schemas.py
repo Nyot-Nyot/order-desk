@@ -17,6 +17,9 @@ class ApprovalResponse(BaseModel):
 
     id: UUID
     order_task_id: UUID
+    task_number: str | None = None
+    customer_name: str | None = None
+    workflow_state: str | None = None
     quotation_id: UUID | None
     approval_type: str
     reason: str

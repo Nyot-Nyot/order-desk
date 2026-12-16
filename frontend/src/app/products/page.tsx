@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Button,
   Card,
   CardBody,
+  CardHeader,
   Chip,
   Divider,
   Input,
@@ -45,19 +47,16 @@ export default function ProductsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Catalog matching tester
   const [testQuery, setTestQuery] = useState("");
   const [testResult, setTestResult] = useState<ProductSearchResult | null>(null);
   const [testing, setTesting] = useState(false);
 
-  // Product detail modal
   const [selected, setSelected] = useState<ProductRecord | null>(null);
   const [conversions, setConversions] = useState<UnitConversionRecord[]>([]);
   const [newAlias, setNewAlias] = useState("");
   const [aliasNotice, setAliasNotice] = useState<string | null>(null);
   const [savingAlias, setSavingAlias] = useState(false);
 
-  // CSV Import modal
   const [importOpen, setImportOpen] = useState(false);
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
@@ -133,7 +132,7 @@ export default function ProductsPage() {
       setProductModalOpen(false);
       await loadProducts();
     } catch (err) {
-      setProductError(err instanceof ApiClientError ? err.message : "Failed to save product");
+      setProductError(err instanceof ApiClientError ? err.message : "Gagal menyimpan produk");
     } finally {
       setSavingProduct(false);
     }
@@ -160,7 +159,7 @@ export default function ProductsPage() {
       });
       setProducts(res.items);
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "Failed to load product catalog");
+      setError(err instanceof ApiClientError ? err.message : "Gagal memuat katalog produk");
     } finally {
       setLoading(false);
     }
@@ -206,8 +205,8 @@ export default function ProductsPage() {
       const res = await api.addProductAlias(token, selected.id, newAlias.trim());
       setAliasNotice(
         res.is_ambiguous
-          ? `Alias added, flagged as ambiguous with SKUs: ${res.ambiguous_with_skus.join(", ")}`
-          : "Alias added cleanly to product.",
+          ? `Alias ditambahi, ditandai ambigu dengan SKU: ${res.ambiguous_with_skus.join(", ")}`
+          : "Alias ditambahi ke produk.",
       );
       setNewAlias("");
       const updated = await api.listProducts(token, { search: selected.sku, limit: 10 });
@@ -215,7 +214,7 @@ export default function ProductsPage() {
       if (refreshed) setSelected(refreshed);
       await loadProducts();
     } catch (err) {
-      setAliasNotice(err instanceof ApiClientError ? err.message : "Failed to add alias");
+      setAliasError(err instanceof ApiClientError ? err.message : "Gagal menambah alias");
     } finally {
       setSavingAlias(false);
     }
@@ -230,7 +229,7 @@ export default function ProductsPage() {
       setImportResult(res);
       await loadProducts();
     } catch (err) {
-      setImportError(err instanceof ApiClientError ? err.message : "CSV import failed");
+      setImportError(err instanceof ApiClientError ? err.message : "Gagal mengimpor CSV");
     } finally {
       setImporting(false);
     }
@@ -272,7 +271,7 @@ export default function ProductsPage() {
           <Button
             size="sm"
             variant="bordered"
-            startContent={<RefreshCw className="h-3.5 w-3.5" />}
+            startContent={<RefreshCw className="h-4 w-4" />}
             onPress={loadProducts}
             isLoading={loading}
           >
@@ -299,19 +298,19 @@ export default function ProductsPage() {
             <Input
               value={testQuery}
               onValueChange={setTestQuery}
-              placeholder="Test customer term (e.g. minyak kuning)…"
+              placeholder="Uji kata kunci (contoh: minyak kuning)…"
               variant="bordered"
               size="sm"
               className="w-64"
             />
             <Button type="submit" size="sm" variant="flat" color="primary" isLoading={testing}>
-              Test Match
+              Uji Coba
             </Button>
           </form>
         </div>
 
         {testResult && (
-          <Card className="border border-divider bg-content1 rounded-xl">
+          <Card className="border border-divider bg-content1 rounded-md">
             <CardBody className="space-y-2 p-4">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold text-slate-900">
@@ -328,7 +327,7 @@ export default function ProductsPage() {
                 )}
               </div>
               {testResult.candidates.length === 0 ? (
-                <p className="text-xs text-slate-500">No catalog match found.</p>
+                <p className="text-xs text-slate-500">Tidak ada catalog yang cocok.</p>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {testResult.candidates.map((c) => (
@@ -343,20 +342,20 @@ export default function ProductsPage() {
         )}
 
         {loading && products.length === 0 ? (
-          <LoadingState message="Loading products…" />
+          <LoadingState message="Memuat katalog produk…" />
         ) : error ? (
           <ErrorState message={error} onRetry={loadProducts} />
         ) : products.length === 0 ? (
           <EmptyState
-            title="No products in catalog"
-            description="Import products via CSV or refine your search filter."
+            title="Tidak ada produk di katalog"
+            description="Impor produk via CSV atau sesuaikan kueri pencarian."
           />
         ) : (
           <Table
-            aria-label="Product catalog table"
+            aria-label="Tabel katalog produk"
             isStriped
             classNames={{
-              wrapper: "border border-divider bg-content1 rounded-xl",
+              wrapper: "border border-divider bg-content1 rounded-md",
               th: "bg-default-50 text-default-500 text-xs font-semibold",
             }}
           >
@@ -393,8 +392,7 @@ export default function ProductsPage() {
                           <Chip key={a.id} size="sm" variant="flat">
                             {a.alias}
                           </Chip>
-                        ))
-                      )}
+                        ))}
                       {prod.aliases.length > 3 && (
                         <Chip size="sm" variant="bordered">
                           +{prod.aliases.length - 3} lainnya
@@ -408,7 +406,7 @@ export default function ProductsPage() {
                   <TableCell>
                     <div className="flex items-center gap-1">
                       <Button size="sm" variant="light" color="primary" onPress={() => openDetail(prod)}>
-                        Aliases &amp; Units
+                        Alias &amp; Satuan
                       </Button>
                       {canManage && (
                         <Button size="sm" variant="light" color="primary" onPress={() => openEditProduct(prod)}>
@@ -433,20 +431,20 @@ export default function ProductsPage() {
                 <div>
                   <p className="text-base font-semibold text-slate-900">{selected.name}</p>
                   <p className="font-mono text-xs text-slate-500">
-                    SKU: {selected.sku} &middot; Base: {selected.base_unit} &middot; Selling:{" "}
+                    SKU: {selected.sku} &middot; Dasar: {selected.base_unit} &middot; Jual:{" "}
                     {selected.selling_unit}
                   </p>
                 </div>
                 <StatusBadge status={selected.status} />
               </ModalHeader>
-              <ModalBody className="space-y-4">
+              <ModalBody className="space-y-4 p-4">
                 <div className="space-y-2">
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Configured Aliases ({selected.aliases.length})
+                    Alias Terkonfigurasi ({selected.aliases.length})
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {selected.aliases.length === 0 ? (
-                      <p className="text-xs text-slate-500">No aliases registered yet.</p>
+                      <p className="text-xs text-slate-500">Belum ada alias terdaftar.</p>
                     ) : (
                       selected.aliases.map((a) => (
                         <Chip key={a.id} size="sm" variant="flat" color="primary">
@@ -460,7 +458,7 @@ export default function ProductsPage() {
                       <Input
                         value={newAlias}
                         onValueChange={setNewAlias}
-                        placeholder="Add informal alias (e.g. minyak kuning)…"
+                        placeholder="Tambah alias informal (contoh: minyak kuning)…"
                         size="sm"
                         variant="bordered"
                       />
@@ -470,14 +468,14 @@ export default function ProductsPage() {
                         color="primary"
                         isLoading={savingAlias}
                         isDisabled={!newAlias.trim()}
-                        startContent={<Plus className="h-3.5 w-3.5" />}
+                        startContent={<Plus className="h-3 w-3" />}
                       >
-                        Add
+                        Tambah
                       </Button>
                     </form>
                   )}
                   {aliasNotice && (
-                    <p className="text-xs text-slate-700 bg-slate-100 rounded-md px-3 py-2">
+                    <p className="text-xs text-slate-800 bg-default-100 rounded-md px-3 py-2">
                       {aliasNotice}
                     </p>
                   )}
@@ -487,24 +485,24 @@ export default function ProductsPage() {
 
                 <div className="space-y-2">
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Unit Conversion Rules ({conversions.length})
+                    Aturan Konversi Satuan ({conversions.length})
                   </p>
                   {conversions.length === 0 ? (
                     <p className="text-xs text-slate-500">
-                      No explicit unit conversion rules for this SKU.
+                      Tidak ada aturan konversi satuan untuk SKU ini.
                     </p>
                   ) : (
                     <div className="space-y-1.5">
                       {conversions.map((rule) => (
                         <div
                           key={rule.id}
-                          className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs"
+                          className="flex items-center justify-between rounded-lg border border-divider px-3 py-2 text-xs"
                         >
                           <span className="font-mono text-slate-800">
                             1 {rule.from_unit} = {formatQuantity(rule.factor)} {rule.to_unit}
                           </span>
                           <Chip size="sm" variant="flat">
-                            {rule.product_id ? "Product-specific" : "Global"}
+                            {rule.product_id ? "Spesifik Produk" : "Global"}
                           </Chip>
                         </div>
                       ))}
@@ -514,7 +512,7 @@ export default function ProductsPage() {
               </ModalBody>
               <ModalFooter>
                 <Button variant="light" onPress={() => setSelected(null)}>
-                  Close
+                  Tutup
                 </Button>
               </ModalFooter>
             </>
@@ -538,15 +536,15 @@ export default function ProductsPage() {
               type="file"
               accept=".csv,text/csv"
               onChange={(e) => setCsvFile(e.target.files?.[0] ?? null)}
-              className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-medium"
+              className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-default-100 file:px-3 file:py-1.5 file:text-xs file:font-medium"
             />
             {importError && (
-              <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+              <div className="rounded-lg border border-divider bg-content1 p-2.5 text-xs text-default-500">
                 {importError}
               </div>
             )}
             {importResult && (
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-1">
+              <div className="rounded-lg border border-divider bg-default-50 p-3 text-xs space-y-1">
                 <p>Dibuat: {importResult.created}</p>
                 <p>Ditolak: {importResult.rejected}</p>
               </div>
@@ -554,7 +552,7 @@ export default function ProductsPage() {
           </ModalBody>
           <ModalFooter>
             <Button variant="light" onPress={() => setImportOpen(false)}>
-              Close
+              Tutup
             </Button>
             <Button
               color="primary"
@@ -568,135 +566,135 @@ export default function ProductsPage() {
         </ModalContent>
       </Modal>
 
-          {productError && (
-            <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-              {productError}
-            </div>
-          )}
+      {productError && (
+        <div className="mb-3 rounded-lg border border-divider bg-content1 p-3 text-xs text-default-500">
+          {productError}
+        </div>
+      )}
 
-          <Modal isOpen={productModalOpen} onClose={() => setProductModalOpen(false)} size="md">
-            <ModalContent>
-              <ModalHeader className="flex items-center justify-between">
-                <div>
-                  <p className="text-base font-semibold text-slate-900">
-                    {productMode === "create" ? "Buat Produk" : "Edit Produk"}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {productMode === "create"
-                      ? "Tambah SKU baru ke katalog secara manual."
-                      : "Perbarui detail produk katalog."}
-                  </p>
+      <Modal isOpen={productModalOpen} onClose={() => setProductModalOpen(false)} size="lg">
+        <ModalContent>
+          <ModalHeader className="flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                {productMode === "create" ? "Buat Produk" : "Edit Produk"}
+              </p>
+              <p className="text-xs text-slate-500">
+                {productMode === "create"
+                  ? "Tambah SKU baru ke katalog secara manual."
+                  : "Perbarui detail katalog produk."}
+              </p>
+            </div>
+          </ModalHeader>
+          <ModalBody className="space-y-4 p-4">
+            <form onSubmit={handleSaveProduct} className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                    SKU
+                  </label>
+                  <Input
+                    value={pcSku}
+                    onValueChange={setPcSku}
+                    placeholder="Contoh: SKU-001"
+                    size="sm"
+                    variant="bordered"
+                    disabled={productMode === "edit"}
+                  />
                 </div>
-              </ModalHeader>
-              <ModalBody className="space-y-4 p-5">
-                <form onSubmit={handleSaveProduct} className="space-y-4">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="col-span-2 sm:col-span-1">
-                      <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                        SKU
-                      </label>
-                      <Input
-                        value={pcSku}
-                        onValueChange={setPcSku}
-                        placeholder="Contoh: SKU-001"
-                        size="sm"
-                        variant="bordered"
-                        disabled={productMode === "edit"}
-                      />
-                    </div>
-                    <div className="col-span-2 sm:col-span-1">
-                      <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                        Status
-                      </label>
-                      <Input
-                        value={pcStatus}
-                        onValueChange={setPcStatus}
-                        placeholder="active"
-                        size="sm"
-                        variant="bordered"
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                      Nama Produk
-                    </label>
-                    <Input
-                      value={pcName}
-                      onValueChange={setPcName}
-                      placeholder="Contoh: Minyak Goreng 1 Liter"
-                      size="sm"
-                      variant="bordered"
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="col-span-2 sm:col-span-1">
-                      <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                        Satuan Dasar
-                      </label>
-                      <Input
-                        value={pcBaseUnit}
-                        onValueChange={setPcBaseUnit}
-                        placeholder="pcs"
-                        size="sm"
-                        variant="bordered"
-                      />
-                    </div>
-                    <div className="col-span-2 sm:col-span-1">
-                      <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                        Satuan Jual
-                      </label>
-                      <Input
-                        value={pcSellingUnit}
-                        onValueChange={setPcSellingUnit}
-                        placeholder="box"
-                        size="sm"
-                        variant="bordered"
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                      Merek
-                    </label>
-                    <Input
-                      value={pcBrand}
-                      onValueChange={setPcBrand}
-                      placeholder="Contoh: Bimoli"
-                      size="sm"
-                      variant="bordered"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                      Deskripsi
-                    </label>
-                    <Input
-                      value={pcDescription}
-                      onValueChange={setPcDescription}
-                      placeholder="Deskripsi produk (opsional)"
-                      size="sm"
-                      variant="bordered"
-                    />
-                  </div>
-                </form>
-              </ModalBody>
-              <ModalFooter className="pt-4">
-                <Button variant="light" onPress={() => setProductModalOpen(false)}>
-                  Batal
-                </Button>
-                <Button
-                  type="submit"
-                  color="primary"
-                  isLoading={savingProduct}
-                  isDisabled={savingProduct}
-                  onPress={handleSaveProductSubmit}
-                >
-                  {productMode === "create" ? "Buat Produk" : "Simpan Perubahan"}
-                </Button>
-              </ModalFooter>
-            </ModalContent>
-          </Modal>
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                    Status
+                  </label>
+                  <Input
+                    value={pcStatus}
+                    onValueChange={setPcStatus}
+                    placeholder="active"
+                    size="sm"
+                    variant="bordered"
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                  Nama Produk
+                </label>
+                <Input
+                  value={pcName}
+                  onValueChange={setPcName}
+                  placeholder="Contoh: Minyak Goreng 1 Liter"
+                  size="sm"
+                  variant="bordered"
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                    Satuan Dasar
+                  </label>
+                  <Input
+                    value={pcBaseUnit}
+                    onValueChange={setPcBaseUnit}
+                    placeholder="pcs"
+                    size="sm"
+                    variant="bordered"
+                  />
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                    Satuan Jual
+                  </label>
+                  <Input
+                    value={pcSellingUnit}
+                    onValueChange={setPcSellingUnit}
+                    placeholder="box"
+                    size="sm"
+                    variant="bordered"
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                  Merek
+                </label>
+                <Input
+                  value={pcBrand}
+                  onValueChange={setPcBrand}
+                  placeholder="Contoh: Bimoli"
+                  size="sm"
+                  variant="bordered"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                  Deskripsi
+                </label>
+                <Input
+                  value={pcDescription}
+                  onValueChange={setPcDescription}
+                  placeholder="Deskripsi produk (opsional)"
+                  size="sm"
+                  variant="bordered"
+                />
+              </div>
+            </form>
+          </ModalBody>
+          <ModalFooter className="pt-4">
+            <Button variant="light" onPress={() => setProductModalOpen(false)}>
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              color="primary"
+              isLoading={savingProduct}
+              isDisabled={savingProduct}
+              onPress={handleSaveProductSubmit}
+            >
+              {productMode === "create" ? "Buat Produk" : "Simpan Perubahan"}
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </AppShell>
   );
 }

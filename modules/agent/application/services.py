@@ -15,6 +15,7 @@ from modules.agent.domain.schemas import (
 )
 from modules.customers.application.services import CustomerService
 from modules.customers.domain.rules import CustomerLookupStatus
+from modules.messaging.domain.customer_formatter import format_customer_clarification_issues
 from modules.orders.application.services import OrderDraftService, OrderItemInput
 from modules.orders.domain.rules import ValidationStatus
 from modules.orders.infrastructure.models import OrderTaskModel
@@ -181,16 +182,16 @@ class OrderInterpretationService:
 
         clarification: ClarificationMessageOutput | None = None
         reply_text: str | None = None
-        issues = self._collect_task_issues(task)
-        if issues and task.validation_status in (
+        if task.validation_status in (
             ValidationStatus.REQUIRES_CLARIFICATION.value,
             ValidationStatus.PARTIALLY_AVAILABLE.value,
         ):
+            customer_issues = format_customer_clarification_issues(task, db=self._db)
             clar_context = AgentContext(
                 customer_name=customer_name,
                 customer_code=customer_code,
                 current_workflow_state=task.workflow_state,
-                validation_issues=issues,
+                validation_issues=customer_issues,
                 draft_items_summary=[
                     {
                         "name": it.requested_name,
@@ -200,12 +201,10 @@ class OrderInterpretationService:
                     for it in (task.draft.items if task.draft else [])
                 ],
             )
-            clarification = self._ai.generate_clarification(issues, clar_context)
+            clarification = self._ai.generate_clarification(customer_issues, clar_context)
             reply_text = clarification.message
         elif task.validation_status == ValidationStatus.VALID.value:
-            reply_text = (
-                f"Pesanan draft {task.task_number} telah divalidasi dan siap untuk quotation."
-            )
+            reply_text = "Pesanan Anda sudah kami catat dan rincian penawarannya siap dikirimkan."
 
         return OrderInterpretationResult(
             intent=extracted.intent,

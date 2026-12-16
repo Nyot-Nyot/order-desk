@@ -188,9 +188,12 @@ class DeterministicMockAIProvider:
         context: AgentContext,
     ) -> ClarificationMessageOutput:
         """Format concrete validation issues into a polite Indonesian clarification prompt."""
-        greeting = f"Halo {context.customer_name}," if context.customer_name else "Halo,"
+        greeting = f"Halo {context.customer_name}," if context.customer_name else "Halo Bapak/Ibu,"
         bullets = "\n".join(f"- {issue}" for issue in issues)
-        msg = f"{greeting} mohon konfirmasi beberapa detail pesanan Anda:\n{bullets}\nTerima kasih."
+        msg = (
+            f"{greeting} mohon bantuannya untuk memastikan detail pesanan berikut:\n"
+            f"{bullets}\nTerima kasih!"
+        )
         return ClarificationMessageOutput(message=msg, questions=list(issues))
 
     def generate_response(
@@ -198,9 +201,18 @@ class DeterministicMockAIProvider:
         prompt_goal: str,
         context: AgentContext,
     ) -> str:
-        """Return a concise Indonesian acknowledgment."""
-        greeting = f"Halo {context.customer_name}," if context.customer_name else "Halo,"
-        return f"{greeting} terima kasih telah menghubungi OrderDesk. ({prompt_goal})"
+        """Return a warm Indonesian customer acknowledgment without leaking prompt goals."""
+        greeting = f"Halo {context.customer_name}," if context.customer_name else "Halo Bapak/Ibu,"
+        lowered = prompt_goal.lower()
+        if "inquiry" in lowered:
+            return (
+                f"{greeting} terima kasih telah menghubungi kami. "
+                "Ada produk atau pesanan apa yang bisa kami bantu hari ini?"
+            )
+        return (
+            f"{greeting} terima kasih telah menghubungi kami. "
+            "Silakan ketik daftar produk beserta jumlah dan satuannya jika ingin memesan."
+        )
 
     def _extract_items(self, text: str) -> list[ExtractedOrderItem]:
         items: list[ExtractedOrderItem] = []

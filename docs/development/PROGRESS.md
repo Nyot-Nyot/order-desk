@@ -3,19 +3,19 @@
 ## Current Milestone
 
 - **Milestone:** Phase 12: Booth Demo Readiness, Human-Friendly UX, and Public Deployment
-- **Status:** Planned (analysis complete, implementation not started)
+- **Status:** In Progress
 - **Analysis:** [`docs/development/PHASE12_ANALYSIS.md`](PHASE12_ANALYSIS.md)
 - **Runbooks:** [`docs/deployment/FREE_DEPLOYMENT.md`](../deployment/FREE_DEPLOYMENT.md) · [`docs/deployment/DEMO_GUIDE.md`](../deployment/DEMO_GUIDE.md)
 
 ## Phase 12 Task Checklist (Tahap 4 — Booth Demo / Public / Human-Friendly)
 
 ### A. Human-friendly conversation (inti)
-- [ ] Task 1: Tambah layer "customer message formatter" — ubah alasan validasi teknis
+- [x] Task 1: Tambah layer "customer message formatter" — ubah alasan validasi teknis
   (ambiguous candidates/SKU/not found/stock source unavailable) menjadi pesan Bahasa Indonesia
   yang menyebut **nama produk** dan pilihan yang bisa dibalas; tanpa kode SKU/enum.
-- [ ] Task 2: Rapikan pesan quotation/konfirmasi/clarification di WhatsApp (sapaan nama toko,
+- [x] Task 2: Rapikan pesan quotation/konfirmasi/clarification di WhatsApp (sapaan nama toko,
   format rupiah, instruksi balas yang jelas, tanpa ID internal yang tidak perlu).
-- [ ] Task 3: Perbaiki alur "nomor tidak dikenal / konflik customer" menjadi pesan ramah
+- [x] Task 3: Perbaiki alur "nomor tidak dikenal / konflik customer" menjadi pesan ramah
   (minta identitas toko) + tampilkan status ramah di dashboard.
 
 ### B. Human-friendly dashboard copy

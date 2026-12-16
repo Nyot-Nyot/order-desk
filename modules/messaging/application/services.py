@@ -19,6 +19,12 @@ from modules.integrations.whatsapp.contracts import (
     WhatsAppGateway,
 )
 from modules.integrations.whatsapp.policy import MessagingPolicy
+from modules.messaging.domain.customer_formatter import (
+    format_approval_pending_message,
+    format_quotation_whatsapp_message,
+    format_sales_order_confirmed_message,
+    format_unknown_customer_message,
+)
 from modules.orders.application.ports import SalesOrderGateway
 from modules.orders.application.sales_orders import SalesOrderService
 from modules.orders.application.services import OrderDraftService
@@ -253,6 +259,14 @@ class MessageIntakeService:
 
         if task.validation_status == ValidationStatus.VALID.value:
             self._issue_and_send_quotation(conv=conv, task=task, sender=normalized_sender)
+        elif task.validation_status == ValidationStatus.REQUIRES_HUMAN_REVIEW.value:
+            conv.status = "waiting_customer"
+            self._send_agent_reply(
+                conv=conv,
+                recipient=normalized_sender,
+                text=format_unknown_customer_message(reason=task.attention_reason),
+                order_task_id=task.id,
+            )
         elif interp.reply_text:
             conv.status = "waiting_customer"
             self._send_agent_reply(
@@ -381,25 +395,31 @@ class MessageIntakeService:
                         max_auto_total=self._auto_approve_max_total,
                     )
                     conv.status = "open"
+                    customer_name = (
+                        self._customers.get_customer(str(task.customer_id)).name
+                        if task.customer_id
+                        else None
+                    )
                     self._send_agent_reply(
                         conv=conv,
                         recipient=sender,
-                        text=(
-                            f"Pesanan Anda berhasil dikonfirmasi.\n"
-                            f"Nomor Order: {so.order_number}\n"
-                            "Pesanan sedang diproses oleh tim kami."
+                        text=format_sales_order_confirmed_message(
+                            customer_name=customer_name,
+                            order_number=so.order_number,
                         ),
                         order_task_id=task.id,
                     )
                 except ConflictError as exc:
                     if exc.code == "APPROVAL_REQUIRED":
+                        customer_name = (
+                            self._customers.get_customer(str(task.customer_id)).name
+                            if task.customer_id
+                            else None
+                        )
                         self._send_agent_reply(
                             conv=conv,
                             recipient=sender,
-                            text=(
-                                "Terima kasih atas konfirmasinya. Pesanan Anda sedang "
-                                "menunggu persetujuan internal tim kami."
-                            ),
+                            text=format_approval_pending_message(customer_name=customer_name),
                             order_task_id=task.id,
                         )
                     else:
@@ -470,17 +490,10 @@ class MessageIntakeService:
         sent_qt = self._quotations.send_quotation(str(qt.id))
         conv.status = "waiting_customer"
 
-        lines = [
-            f"{idx}. {item['product_name']}, {item['quantity']} {item['unit']} "
-            f"(Subtotal: {sent_qt.currency} {item['subtotal_amount']})"
-            for idx, item in enumerate(sent_qt.items_snapshot, start=1)
-        ]
-        summary_msg = (
-            f"Berikut ringkasan pesanan Anda ({sent_qt.quotation_number}):\n\n"
-            + "\n".join(lines)
-            + f"\n\nTotal: {sent_qt.currency} {sent_qt.total_amount}\n"
-            "Apakah pesanan ini sudah benar? Balas 'Setuju' untuk konfirmasi."
+        customer_name = (
+            self._customers.get_customer(str(task.customer_id)).name if task.customer_id else None
         )
+        summary_msg = format_quotation_whatsapp_message(sent_qt, customer_name=customer_name)
         self._send_agent_reply(
             conv=conv,
             recipient=sender,

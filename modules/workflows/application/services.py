@@ -17,6 +17,7 @@ from modules.agent.domain.schemas import (
 from modules.audit.application.services import AuditService
 from modules.audit.domain.enums import ActorType
 from modules.customers.application.services import CustomerService
+from modules.messaging.domain.customer_formatter import format_customer_clarification_issues
 from modules.orders.application.services import OrderDraftService, OrderItemInput
 from modules.orders.domain.rules import ValidationStatus, WorkflowState
 from modules.orders.infrastructure.models import OrderTaskModel
@@ -354,12 +355,7 @@ class WorkflowService:
         clarification: ClarificationMessageOutput | None = None
         reply_text: str | None = None
         if final_state == WorkflowState.WAITING_FOR_CUSTOMER:
-            upd_issues = (
-                (updated_task.draft.validation_summary or {}).get("issues")
-                if updated_task.draft
-                else []
-            )
-            issue_list = [str(x) for x in upd_issues] if isinstance(upd_issues, list) else []
+            issue_list = format_customer_clarification_issues(updated_task, db=self._db)
             clarification = self._ai.generate_clarification(issue_list, ctx)
             reply_text = clarification.message
             self._repo.enqueue_outbox(
@@ -370,7 +366,9 @@ class WorkflowService:
                 )
             )
         elif final_state == WorkflowState.QUOTATION_READY:
-            reply_text = f"Pesanan {updated_task.task_number} telah tervalidasi dan siap quotation."
+            reply_text = (
+                "Terima kasih, pesanan Anda sudah lengkap dan rincian penawaran sedang disiapkan."
+            )
             self._repo.enqueue_outbox(
                 OutboxEventModel(
                     order_task_id=updated_task.id,

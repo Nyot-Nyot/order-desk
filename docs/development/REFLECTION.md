@@ -394,5 +394,40 @@ Status: In Progress (Tasks 1–6 completed; Task 7 verified except the physical-
 
 ### Follow-up
 - Presenter: run `.\scripts\whatsapp_live.ps1 -AutoConfigure`, scan the QR, run the 4-step real-phone check in `DEMO_GUIDE.md` §0.5, then mark Phase 13 Task 7 complete and flip this milestone to Completed.
-- Push local `main` (Phase 12–13 commits) to `origin/main` when requested by the user.
-- Phase 14 (dashboard `unslop` UI/UX polish) is planned after Phase 13.
+- Push local `main` (Phase 12–14 commits) to `origin/main` when requested by the user.
+
+---
+
+## Milestone: Phase 14 — Dashboard UI/UX Polish (`unslop`)
+
+Status: Completed
+
+### Implemented
+- All 12 dashboard locations went through the 9-pass `unslop` methodology (Spacing → Color → Icons → Copy → Type → Layout → Details → Visuals → Motion), each pass finishing everywhere before the next starts:
+  - Pages: `/` (Overview), `/login`, `/activity`, `/approvals`, `/conversations`, `/customers`, `/exceptions`, `/orders`, `/orders/[id]`, `/products`, `/quotations/[id]/print`, `/settings`
+  - Components: `AppShell`, `PageStates`, `StatusBadge`, `ConfirmDialog`, `DemoBoothModal`, `WhatsAppLivePanel`
+- Copy fully Indonesian (no English leakage): login "Masuk ke Dashboard", navigation "Ringkasan/Pesanan Masuk/Percakapan WA/Persetujuan/Perlu Perhatian/Pelanggan/Produk/Riwayat Aktivitas/Pengaturan", table headers, modal labels, button text, empty states, error messages
+- Chrome neutralised: single accent color, no gradients/glows/neon borders, quiet borders (6–10% opacity), neutral surfaces
+- Icons: single lucide set, uniform 16/18px with 1.5 stroke, no per-icon colors
+- Copy: sentence case, no exclamation marks, no "AI-powered" hype, headlines name the context
+- Type: font-semibold (500) max, tabular-nums for figures, no 700–900 headings, no gradient text
+- Layout: sidebar 240–280px, fluid content, single primary action per page, app proportions preserved
+- Details: nested radius (controls 8–10, cards 12–16, panels 14–20), quiet counts/meta, no pills/glows
+- Visuals: no decorative filler (blobs, orbs, holographic brains), moments from product itself (quotation as receipt, order items as line items)
+- Motion: no looping animations, no `transition-all`, no `hover:scale` on cards, quick hover/press feedback
+
+### Technical Decisions
+- **Direction derived from product, not trend:** Character `calm, exact, a little warm`; world = B2B distributor cashier desk (receipt paper, stamp, ledger); signature = live status dot next to active WhatsApp number.
+- **`formatHumanStatus` in `frontend/src/lib/format.ts`** maps internal enums (e.g. `waiting_for_customer` → "Menunggu Pelanggan") so internal enums never leak to the surface.
+- **Vercel Hobby + Neon Postgres** deployment retained; all 12 pages verified live on `https://orderdesk-web.vercel.app` with 0 console errors and 0 failed requests.
+
+### Discoveries
+- PowerShell 5.1 mangles inline JSON passed to `curl.exe` (quotes stripped → bridge 400 `SyntaxError`); smoke tests must use `--data-binary @file`.
+- Reading UTF-8 markdown with PowerShell `Get-Content`/`Set-Content` without `-Encoding utf8` corrupts em-dashes/arrows — use the edit tool for docs.
+- `react/no-unescaped-entities` ESLint rule requires `&quot;` instead of raw `"` in JSX text — fixed in quotation print page.
+
+### Problems and Limitations
+- None for Phase 14. Phase 13 still awaits physical-phone QR scan for real-phone WhatsApp verification.
+
+### Follow-up
+- Push local `main` (Phase 12–14 commits) to `origin/main` when requested by the user.

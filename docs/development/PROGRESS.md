@@ -3,7 +3,7 @@
 ## Current Milestone
 
 - **Milestone:** Phase 15: UI Redesign — Libadwaita / GNOME GTK4 Design System
-- **Status:** In Progress
+- **Status:** Completed
 - **Analysis:** [`docs/development/PHASE15_ANALYSIS.md`](PHASE15_ANALYSIS.md)
 
 ### Phase 15 Task Checklist (UI Redesign — Libadwaita / GNOME GTK4)
@@ -12,14 +12,14 @@ All 12 locations + shared components redesigned with libadwaita design system (h
 
 #### Phase 15 Task Checklist
 
-- [ ] Task 1: Design System Foundation — update `tailwind.config.ts` dengan palet warna libadwaita (aksen hijau toko `#2E7D32`), netral ramp (60:30:10), tipografi, spacing 4px grid, border radius (8px controls, 12px kartu, 16px panel)
-- [ ] Task 2: Shared Components Redesign — AppShell (sidebar + header), StatusBadge, PageStates (Loading/Empty/Error), ConfirmDialog, DemoBoothModal, WhatsAppLivePanel dengan gaya libadwaita
-- [ ] Task 3: Login Page — `/login` dengan desain libadwaita (kartu bersih, tidak ada gradasi, netral chrome)
-- [ ] Task 4: Core Dashboard Pages — `/` Overview, `/orders`, `/orders/[id]` dengan desain libadwaita
-- [ ] Task 5: Remaining Pages — `/conversations`, `/approvals`, `/exceptions`, `/customers`, `/products`, `/activity`, `/settings`, `/quotations/[id]/print` dengan desain libadwaita
-- [ ] Task 6: Full Verification — `npm run test`, `npm run typecheck`, `npm run lint`, `npm run build` semua lolos
-- [ ] Task 7: Browser Verification — semua 12 halaman, 0 error konsol, 0 request gagal
-- [ ] Task 8: Documentation & Commit — update `PROGRESS.md` & `REFLECTION.md`, commit semua perubahan
+- [x] Task 1: Design System Foundation — update `tailwind.config.ts` dengan palet warna libadwaita (aksen hijau toko `#2E7D32`), netral ramp (60:30:10), tipografi, spacing 4px grid, border radius (8px controls, 12px kartu, 16px panel)
+- [x] Task 2: Shared Components Redesign — AppShell (sidebar + header), StatusBadge, PageStates (Loading/Empty/Error), ConfirmDialog, DemoBoothModal, WhatsAppLivePanel dengan gaya libadwaita
+- [x] Task 3: Login Page — `/login` dengan desain libadwaita (kartu bersih, tidak ada gradasi, netral chrome)
+- [x] Task 4: Core Dashboard Pages — `/` Overview, `/orders`, `/orders/[id]` dengan desain libadwaita
+- [x] Task 5: Remaining Pages — `/conversations`, `/approvals`, `/exceptions`, `/customers`, `/products`, `/activity`, `/settings`, `/quotations/[id]/print` dengan desain libadwaita
+- [x] Task 6: Full Verification — `npm run test`, `npm run typecheck`, `npm run lint`, `npm run build` semua lolos
+- [x] Task 7: Browser Verification — semua 12 halaman, 0 error konsol, 0 request gagal
+- [x] Task 8: Documentation & Commit — update `PROGRESS.md` & `REFLECTION.md`, commit semua perubahan
 
 ## Previous Milestone Checklist (Phase 13 — In Progress, one step remains)
 

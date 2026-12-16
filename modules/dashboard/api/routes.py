@@ -15,6 +15,8 @@ from modules.dashboard.api.schemas import (
     SimulateDemoMessageOut,
     SimulateDemoMessageRequest,
     SystemStatusOut,
+    WhatsAppLiveOut,
+    WhatsAppLiveUpdateRequest,
 )
 from modules.dashboard.application.services import DashboardService
 from modules.orders.application.ports import SalesOrderGateway
@@ -22,7 +24,7 @@ from modules.users.domain.entities import AuthenticatedUser
 from shared.config import Settings, get_settings
 from shared.database.session import get_db
 from shared.schemas.api import ApiResponse, PaginatedData, PaginatedMeta, ok
-from shared.security.rbac import Permission
+from shared.security.rbac import Permission, has_permission
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -114,3 +116,48 @@ def reset_demo_dataset(
     """Reset transactional demo workflows and re-seed sample conversations/orders cleanly."""
     res = DashboardService(db).reset_demo_transactions(settings=settings, actor_id=user.id)
     return ok(DemoResetOut.model_validate(res))
+
+
+@router.get("/whatsapp-live", response_model=ApiResponse[WhatsAppLiveOut])
+def get_whatsapp_live_status(
+    user: Annotated[AuthenticatedUser, Depends(require_permission(Permission.VIEW_DASHBOARD))],
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> ApiResponse[WhatsAppLiveOut]:
+    """Return live WhatsApp bridge status, QR pairing image (managers+), and visitor link."""
+    include_qr = has_permission(user.role, Permission.MANAGE_AUTOMATION_POLICIES)
+    res = DashboardService(db).get_whatsapp_live_status(settings, include_qr=include_qr)
+    return ok(WhatsAppLiveOut.model_validate(res))
+
+
+@router.put("/whatsapp-live", response_model=ApiResponse[WhatsAppLiveOut])
+def update_whatsapp_live_config(
+    body: WhatsAppLiveUpdateRequest,
+    user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.MANAGE_AUTOMATION_POLICIES))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> ApiResponse[WhatsAppLiveOut]:
+    """Update runtime demo WhatsApp transport/bridge URL without redeploying backend."""
+    res = DashboardService(db).update_whatsapp_live_config(
+        settings=settings,
+        actor_id=user.id,
+        whatsapp_mode=body.whatsapp_mode,
+        bridge_url=body.bridge_url,
+        bridge_secret=body.bridge_secret,
+    )
+    return ok(WhatsAppLiveOut.model_validate(res))
+
+
+@router.post("/whatsapp-live/relink", response_model=ApiResponse[WhatsAppLiveOut])
+def relink_whatsapp_bridge(
+    user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.MANAGE_AUTOMATION_POLICIES))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> ApiResponse[WhatsAppLiveOut]:
+    """Clear current WhatsApp Web session and trigger a fresh pairing QR code."""
+    res = DashboardService(db).relink_whatsapp_bridge(settings=settings, actor_id=user.id)
+    return ok(WhatsAppLiveOut.model_validate(res))

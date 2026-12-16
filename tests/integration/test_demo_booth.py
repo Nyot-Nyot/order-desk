@@ -198,3 +198,83 @@ def test_normalize_database_url_uses_psycopg_v3() -> None:
         == "postgresql+psycopg://user:pass@host/db"
     )
     assert _normalize_database_url("sqlite:///./orderdesk.db") == "sqlite:///./orderdesk.db"
+
+
+def test_whatsapp_live_status_update_and_qr_rbac(
+    client: TestClient,
+    db_session: Session,
+    fake_auth: FakeAuthGateway,
+    monkeypatch,  # type: ignore[no-untyped-def]
+) -> None:
+    """Owner/manager can configure demo WhatsApp bridge and view QR; staff sees status only."""
+    import httpx
+
+    _, owner_token = seed_user(
+        db_session,
+        fake_auth,
+        email="wa-owner@orderdesk.test",
+        role=Role.OWNER,
+    )
+    _, staff_token = seed_user(
+        db_session,
+        fake_auth,
+        email="wa-staff@orderdesk.test",
+        role=Role.STAFF,
+    )
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    staff_headers = {"Authorization": f"Bearer {staff_token}"}
+
+    def _fake_get(url: str, *, headers: dict | None = None, timeout: float):
+        assert headers == {"X-Bridge-Secret": "my-demo-secret"}
+        if url.endswith("/health"):
+            return httpx.Response(
+                200,
+                json={
+                    "status": "awaiting_pairing",
+                    "connected": False,
+                    "phone": None,
+                    "has_qr": True,
+                },
+                request=httpx.Request("GET", url),
+            )
+        return httpx.Response(
+            200,
+            json={"qr": "raw-qr-token", "data_url": "data:image/png;base64,QR"},
+            request=httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(httpx, "get", _fake_get)
+
+    # Staff cannot update runtime bridge configuration
+    forbidden = client.put(
+        "/api/v1/dashboard/whatsapp-live",
+        headers=staff_headers,
+        json={
+            "whatsapp_mode": "web_bridge",
+            "bridge_url": "https://demo-bridge.trycloudflare.com",
+            "bridge_secret": "my-demo-secret",
+        },
+    )
+    assert forbidden.status_code == 403
+
+    updated = client.put(
+        "/api/v1/dashboard/whatsapp-live",
+        headers=owner_headers,
+        json={
+            "whatsapp_mode": "web_bridge",
+            "bridge_url": "https://demo-bridge.trycloudflare.com",
+            "bridge_secret": "my-demo-secret",
+        },
+    )
+    assert updated.status_code == 200
+    data = updated.json()["data"]
+    assert data["whatsapp_mode"] == "web_bridge"
+    assert data["bridge_reachable"] is True
+    assert data["has_bridge_secret"] is True
+    assert data["qr_data_url"] == "data:image/png;base64,QR"
+
+    # Staff can read live status, but QR pairing data stays restricted to managers/owners
+    staff_get = client.get("/api/v1/dashboard/whatsapp-live", headers=staff_headers)
+    assert staff_get.status_code == 200
+    assert staff_get.json()["data"]["qr_data_url"] is None
+    assert staff_get.json()["data"]["whatsapp_mode"] == "web_bridge"

@@ -17,6 +17,7 @@ from modules.integrations.stt.adapters import MockSTTProvider, OpenAICompatibleS
 from modules.integrations.stt.ports import STTProvider
 from modules.integrations.whatsapp.contracts import WhatsAppGateway
 from modules.integrations.whatsapp.factory import build_whatsapp_gateway
+from modules.integrations.whatsapp.runtime import resolve_whatsapp_settings
 from modules.orders.application.ports import SalesOrderGateway
 from modules.orders.infrastructure.gateway import (
     InternalDatabaseSalesOrderGateway,
@@ -68,9 +69,12 @@ def get_sales_order_gateway(
     return InternalDatabaseSalesOrderGateway()
 
 
-def get_whatsapp_gateway(settings: Annotated[Settings, Depends(get_settings)]) -> WhatsAppGateway:
+def get_whatsapp_gateway(
+    settings: Annotated[Settings, Depends(get_settings)],
+    db: Annotated[Session, Depends(get_db)],
+) -> WhatsAppGateway:
     """Provide configured WhatsApp gateway (Cloud API, Web bridge, or offline mock)."""
-    return build_whatsapp_gateway(settings)
+    return build_whatsapp_gateway(resolve_whatsapp_settings(settings, db))
 
 
 def get_stt_provider(settings: Annotated[Settings, Depends(get_settings)]) -> STTProvider:

@@ -83,3 +83,29 @@ class DemoResetOut(BaseModel):
     products: int
     customers: int
     order_tasks: int
+
+
+class WhatsAppLiveOut(BaseModel):
+    """Live WhatsApp connection state, QR pairing status, and visitor link."""
+
+    app_env: str
+    whatsapp_mode: str
+    runtime_override_allowed: bool
+    bridge_url: str | None
+    has_bridge_secret: bool
+    bridge_reachable: bool
+    bridge_status: str
+    connected: bool
+    connected_phone: str | None
+    wa_me_url: str | None
+    qr_data_url: str | None
+    last_error: str | None
+    webhook_path: str
+
+
+class WhatsAppLiveUpdateRequest(BaseModel):
+    """Payload to update runtime WhatsApp mode and bridge URL for live demo."""
+
+    whatsapp_mode: str = Field(pattern="^(mock|web_bridge|cloud)$")
+    bridge_url: str | None = Field(default=None, max_length=300)
+    bridge_secret: str | None = Field(default=None, max_length=200)

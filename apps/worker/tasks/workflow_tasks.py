@@ -7,6 +7,7 @@ from apps.api.dependencies import get_ai_provider
 from modules.integrations.whatsapp.contracts import OutboundSendResult
 from modules.integrations.whatsapp.factory import build_whatsapp_gateway
 from modules.integrations.whatsapp.policy import MessagingPolicy
+from modules.integrations.whatsapp.runtime import resolve_whatsapp_settings
 from modules.orders.infrastructure.models import OrderTaskModel
 from modules.workflows.application.services import WorkflowService
 from modules.workflows.infrastructure.models import OutboxEventModel
@@ -18,9 +19,10 @@ from shared.queue.celery_app import celery_app
 logger = get_logger("orderdesk.worker")
 
 
-def _provide_whatsapp_gateway(settings) -> object:
+def _provide_whatsapp_gateway(settings, db=None) -> object:
     """Build the configured WhatsAppGateway adapter for Celery background jobs."""
-    return build_whatsapp_gateway(settings)
+    effective = resolve_whatsapp_settings(settings, db) if db is not None else settings
+    return build_whatsapp_gateway(effective)
 
 
 def _publish_outbox_event(db, whatsapp, event: OutboxEventModel) -> None:
@@ -182,7 +184,7 @@ def publish_pending_outbox_task() -> dict[str, int]:
     token = bind_request_id(f"celery:outbox:{uuid4().hex[:8]}")
     try:
         with factory() as db:
-            whatsapp = _provide_whatsapp_gateway(settings)
+            whatsapp = _provide_whatsapp_gateway(settings, db=db)
             published, failed = WorkflowService(db).publish_pending_outbox(
                 lambda ev: _publish_outbox_event(db, whatsapp, ev)
             )

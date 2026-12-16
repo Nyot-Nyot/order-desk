@@ -31,7 +31,7 @@ class WhatsAppWebBridgeGateway:
 
     def __init__(self, settings: Settings, timeout_seconds: float | None = None) -> None:
         self._base_url = settings.whatsapp_bridge_url.rstrip("/")
-        self._app_secret = settings.whatsapp_app_secret or settings.whatsapp_bridge_secret
+        self._app_secret = settings.whatsapp_bridge_secret or settings.whatsapp_app_secret
         self._timeout = (
             timeout_seconds
             if timeout_seconds is not None

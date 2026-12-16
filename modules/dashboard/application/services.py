@@ -4,7 +4,6 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-import httpx
 from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.orm import Session
 
@@ -18,6 +17,11 @@ from modules.conversations.infrastructure.repositories import ConversationReposi
 from modules.customers.domain.rules import normalize_whatsapp_number
 from modules.customers.infrastructure.models import CustomerModel
 from modules.integrations.whatsapp.adapter import MockWhatsAppGateway
+from modules.integrations.whatsapp.bridge import WhatsAppWebBridgeGateway
+from modules.integrations.whatsapp.runtime import (
+    resolve_whatsapp_settings,
+    update_whatsapp_runtime_config,
+)
 from modules.messaging.application.services import MessageIntakeService
 from modules.orders.application.ports import SalesOrderGateway
 from modules.orders.domain.rules import WorkflowState
@@ -36,7 +40,7 @@ from modules.workflows.infrastructure.models import (
 )
 from scripts.seed_demo import seed_demo_data
 from shared.config import Settings
-from shared.exceptions.errors import AuthorizationError, ValidationAppError
+from shared.exceptions.errors import AuthorizationError, ExternalServiceError, ValidationAppError
 
 ATTENTION_STATES = (
     WorkflowState.HUMAN_REQUIRED.value,
@@ -200,29 +204,148 @@ class DashboardService:
         except Exception:  # pragma: no cover - defensive runtime check
             db_status = "error"
 
-        wa_mode = settings.whatsapp_mode.strip().lower()
+        effective = resolve_whatsapp_settings(settings, self._db)
+        wa_mode = effective.whatsapp_mode.strip().lower()
         bridge_status = "simulated"
         if wa_mode == "cloud":
             bridge_status = "configured"
         elif wa_mode == "web_bridge":
-            bridge_status = "offline"
-            bridge_url = settings.whatsapp_bridge_url.rstrip("/")
-            if bridge_url:
-                try:
-                    resp = httpx.get(f"{bridge_url}/health", timeout=1.5)
-                    if resp.status_code < 400:
-                        bridge_status = "online"
-                except httpx.HTTPError:
-                    bridge_status = "offline"
+            health = WhatsAppWebBridgeGateway(effective).get_health()
+            if health["connected"]:
+                bridge_status = "online"
+            elif health["reachable"]:
+                bridge_status = str(health["status"] or "starting")
+            else:
+                bridge_status = "offline"
+
+        return {
+            "app_env": effective.app_env,
+            "database": db_status,
+            "ai_provider": effective.ai_provider,
+            "whatsapp_mode": effective.whatsapp_mode,
+            "whatsapp_bridge": bridge_status,
+            "demo_booth_enabled": effective.app_env.strip().lower() != "production",
+        }
+
+    def get_whatsapp_live_status(
+        self,
+        settings: Settings,
+        *,
+        include_qr: bool = False,
+    ) -> dict[str, object]:
+        """Return detailed WhatsApp transport status, QR pairing data, and visitor wa.me link."""
+        effective = resolve_whatsapp_settings(settings, self._db)
+        wa_mode = effective.whatsapp_mode.strip().lower()
+        is_demo = settings.app_env.strip().lower() != "production"
+        has_secret = bool(effective.whatsapp_bridge_secret or effective.whatsapp_app_secret)
+        exposed_url = (
+            effective.whatsapp_bridge_url.rstrip("/")
+            if is_demo and effective.whatsapp_bridge_url.strip()
+            else None
+        )
+
+        bridge_reachable = False
+        bridge_status = "simulated"
+        connected = False
+        connected_phone: str | None = None
+        wa_me_url: str | None = None
+        qr_data_url: str | None = None
+        last_error: str | None = None
+
+        if wa_mode == "cloud":
+            bridge_status = "cloud_configured" if effective.whatsapp_access_token else "offline"
+        elif wa_mode == "web_bridge":
+            if not effective.whatsapp_bridge_url.strip():
+                bridge_status = "offline"
+                last_error = "URL bridge belum diisi."
+            else:
+                gateway = WhatsAppWebBridgeGateway(effective)
+                health = gateway.get_health()
+                bridge_reachable = bool(health["reachable"])
+                connected = bool(health["connected"])
+                fallback_status = "online" if bridge_reachable else "offline"
+                bridge_status = str(health["status"] or fallback_status)
+                last_error = (
+                    str(health["last_error"]) if health.get("last_error") else None
+                )
+                raw_phone = str(health.get("phone") or "").strip()
+                digits = "".join(ch for ch in raw_phone if ch.isdigit())
+                if digits:
+                    connected_phone = f"+{digits}"
+                    wa_me_url = f"https://wa.me/{digits}"
+                if include_qr and bridge_reachable and not connected and health.get("has_qr"):
+                    try:
+                        qr_data = gateway.get_qr()
+                        raw_qr_url = qr_data.get("data_url")
+                        qr_data_url = str(raw_qr_url) if raw_qr_url else None
+                    except ExternalServiceError as exc:
+                        last_error = exc.message
 
         return {
             "app_env": settings.app_env,
-            "database": db_status,
-            "ai_provider": settings.ai_provider,
-            "whatsapp_mode": settings.whatsapp_mode,
-            "whatsapp_bridge": bridge_status,
-            "demo_booth_enabled": settings.app_env.strip().lower() != "production",
+            "whatsapp_mode": effective.whatsapp_mode,
+            "runtime_override_allowed": is_demo,
+            "bridge_url": exposed_url,
+            "has_bridge_secret": has_secret,
+            "bridge_reachable": bridge_reachable,
+            "bridge_status": bridge_status,
+            "connected": connected,
+            "connected_phone": connected_phone,
+            "wa_me_url": wa_me_url,
+            "qr_data_url": qr_data_url,
+            "last_error": last_error,
+            "webhook_path": f"{settings.api_v1_prefix}/webhooks/whatsapp",
         }
+
+    def update_whatsapp_live_config(
+        self,
+        *,
+        settings: Settings,
+        actor_id: UUID,
+        whatsapp_mode: str,
+        bridge_url: str | None,
+        bridge_secret: str | None,
+    ) -> dict[str, object]:
+        """Update non-production runtime WhatsApp transport settings and inspect live bridge."""
+        update_whatsapp_runtime_config(
+            self._db,
+            settings=settings,
+            actor_id=actor_id,
+            whatsapp_mode=whatsapp_mode,
+            bridge_url=bridge_url,
+            bridge_secret=bridge_secret,
+        )
+        return self.get_whatsapp_live_status(settings, include_qr=True)
+
+    def relink_whatsapp_bridge(
+        self,
+        *,
+        settings: Settings,
+        actor_id: UUID,
+    ) -> dict[str, object]:
+        """Clear linked phone session on the configured demo bridge to show a fresh QR code."""
+        if settings.app_env.strip().lower() == "production":
+            raise AuthorizationError(
+                code="DEMO_DISABLED_IN_PRODUCTION",
+                message="Relink bridge WhatsApp dinonaktifkan pada environment production",
+            )
+        effective = resolve_whatsapp_settings(settings, self._db)
+        if effective.whatsapp_mode.strip().lower() != "web_bridge":
+            raise ValidationAppError(
+                code="WHATSAPP_BRIDGE_NOT_ACTIVE",
+                message="Aktifkan mode web_bridge terlebih dahulu sebelum relink QR.",
+            )
+        WhatsAppWebBridgeGateway(effective).relink()
+        AuditService(self._db).record(
+            actor_type=ActorType.USER,
+            actor_id=str(actor_id),
+            action="dashboard.whatsapp_bridge_relinked",
+            entity_type="integration",
+            entity_id="whatsapp_live",
+            details={"bridge_url": effective.whatsapp_bridge_url},
+        )
+        self._db.commit()
+        return self.get_whatsapp_live_status(settings, include_qr=True)
 
     def simulate_whatsapp_message(
         self,

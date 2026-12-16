@@ -1,0 +1,137 @@
+"""Runtime WhatsApp configuration helper for non-production live booth demos."""
+
+from __future__ import annotations
+
+from urllib.parse import urlparse
+from uuid import UUID
+
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from modules.audit.application.services import AuditService
+from modules.audit.domain.enums import ActorType
+from modules.settings.infrastructure.repositories import AutomationPolicyRepository
+from shared.config import Settings
+from shared.exceptions.errors import AuthorizationError, ValidationAppError
+
+WHATSAPP_RUNTIME_POLICY_KEY = "whatsapp_runtime_config"
+_VALID_MODES = {"mock", "web_bridge", "cloud"}
+
+
+def _validate_bridge_url(raw_url: str) -> str:
+    cleaned = raw_url.strip().rstrip("/")
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise ValidationAppError(
+            code="INVALID_BRIDGE_URL",
+            message="URL bridge WhatsApp harus diawali http:// atau https:// dengan host valid.",
+        )
+    return cleaned
+
+
+def resolve_whatsapp_settings(settings: Settings, db: Session) -> Settings:
+    """Apply active runtime WhatsApp overrides from DB in non-production environments."""
+    if settings.app_env.strip().lower() == "production":
+        return settings
+    try:
+        policy = AutomationPolicyRepository(db).get_by_key(WHATSAPP_RUNTIME_POLICY_KEY)
+    except SQLAlchemyError:
+        return settings
+    if policy is None or not policy.is_active or not isinstance(policy.policy_value, dict):
+        return settings
+
+    raw = policy.policy_value
+    updates: dict[str, object] = {}
+    mode = str(raw.get("whatsapp_mode") or "").strip().lower()
+    if mode in _VALID_MODES:
+        updates["whatsapp_mode"] = mode
+
+    bridge_url = str(raw.get("bridge_url") or "").strip().rstrip("/")
+    if bridge_url:
+        updates["whatsapp_bridge_url"] = bridge_url
+
+    bridge_secret = raw.get("bridge_secret")
+    if isinstance(bridge_secret, str) and bridge_secret.strip():
+        updates["whatsapp_bridge_secret"] = bridge_secret.strip()
+
+    if not updates:
+        return settings
+    return settings.model_copy(update=updates)
+
+
+def update_whatsapp_runtime_config(
+    db: Session,
+    *,
+    settings: Settings,
+    actor_id: UUID,
+    whatsapp_mode: str,
+    bridge_url: str | None = None,
+    bridge_secret: str | None = None,
+) -> Settings:
+    """Persist runtime WhatsApp transport settings for live booth demos."""
+    if settings.app_env.strip().lower() == "production":
+        raise AuthorizationError(
+            code="DEMO_DISABLED_IN_PRODUCTION",
+            message="Pengaturan WhatsApp demo dinonaktifkan pada environment production",
+        )
+
+    normalized_mode = whatsapp_mode.strip().lower()
+    if normalized_mode not in _VALID_MODES:
+        raise ValidationAppError(
+            code="INVALID_WHATSAPP_MODE",
+            message="Mode WhatsApp harus salah satu dari: mock, web_bridge, cloud",
+        )
+
+    repo = AutomationPolicyRepository(db)
+    existing = repo.get_by_key(WHATSAPP_RUNTIME_POLICY_KEY)
+    existing_val = (
+        existing.policy_value
+        if existing is not None and isinstance(existing.policy_value, dict)
+        else {}
+    )
+
+    fallback_url = str(
+        existing_val.get("bridge_url") or settings.whatsapp_bridge_url or ""
+    ).strip().rstrip("/")
+    resolved_url = (
+        _validate_bridge_url(bridge_url)
+        if bridge_url is not None and bridge_url.strip()
+        else fallback_url
+    )
+    if normalized_mode == "web_bridge":
+        if not resolved_url:
+            raise ValidationAppError(
+                code="BRIDGE_URL_REQUIRED",
+                message="Masukkan URL publik bridge (misal URL Cloudflare Tunnel https://...trycloudflare.com).",
+            )
+        resolved_url = _validate_bridge_url(resolved_url)
+
+    if bridge_secret is None:
+        resolved_secret = str(existing_val.get("bridge_secret") or "")
+    else:
+        resolved_secret = bridge_secret.strip()
+
+    repo.upsert(
+        policy_key=WHATSAPP_RUNTIME_POLICY_KEY,
+        policy_value={
+            "whatsapp_mode": normalized_mode,
+            "bridge_url": resolved_url,
+            "bridge_secret": resolved_secret,
+        },
+        description="Runtime WhatsApp bridge settings for non-production live booth demos",
+        is_active=True,
+    )
+    AuditService(db).record(
+        actor_type=ActorType.USER,
+        actor_id=str(actor_id),
+        action="dashboard.whatsapp_runtime_updated",
+        entity_type="integration",
+        entity_id="whatsapp_live",
+        details={
+            "whatsapp_mode": normalized_mode,
+            "bridge_url": resolved_url,
+            "has_bridge_secret": bool(resolved_secret),
+        },
+    )
+    db.commit()
+    return resolve_whatsapp_settings(settings, db)

@@ -58,14 +58,12 @@
 
 ## Known Blockers
 
-- **Belum ada URL publik (menunggu autentikasi & push untuk deploy Tasks 7–9).** Konfigurasi deploy gratis tanpa kartu kredit (`render.yaml`, `frontend/vercel.json`, `apps/api/Dockerfile`, `FREE_DEPLOYMENT.md` §2.3) sudah siap, namun eksekusi live deploy masih tertahan karena:
-  1. `RENDER_API_KEY` / login Render belum tersedia di workstation.
-  2. `npx vercel` belum login (dan plugin `vercel-plugin` belum ditambahkan).
-  3. 9 commit Phase 12 masih di local `main` (belum di-push ke `origin/main` karena aturan Git tidak push tanpa izin).
-  4. `DATABASE_URL` di `.env` masih placeholder `<db-password>`, dan query SQL `supabase_mcp` ke `jznbhhajjsdprkgtyuih` mengalami connection timeout.
+- **Redeploy backend dengan Neon Postgres & verifikasi E2E publik (Tasks 7–9) sedang diselesaikan:**
+  - Frontend sudah live di `https://orderdesk-web.vercel.app` dan backend awal live di `https://orderdesk-api-tau.vercel.app` (Vercel Hobby Free).
+  - Database **Neon Postgres Free (`orderdesk-db`)** sudah ter-provision dan seluruh 6 migrasi `supabase/migrations/*.sql` berhasil diterapkan; saat ini men-deploy ulang `orderdesk-api` agar terkoneksi penuh ke Neon Postgres sebelum verifikasi E2E final.
 - **WhatsApp real belum tervalidasi end-to-end.** Bridge butuh pairing HP nyata; Cloud API butuh kredensial Meta. Mode paling aman untuk booth: simulasi pesan WhatsApp (Demo Booth modal) di dashboard + (opsional) bridge.
-- Live external verification masih terbatas environment: Docker tidak tersedia di workstation ini; PostgreSQL/Redis/Meta/NVIDIA NIM nyata belum diuji end-to-end.
-- Supabase security advisor perlu re-check setelah migration baru diterapkan ke database remote.
+- Live external verification masih terbatas environment: Docker tidak tersedia di workstation ini; Redis/Meta/NVIDIA NIM nyata belum diuji end-to-end.
+- Commit Phase 12 masih berada di local `main` (belum di-push ke `origin/main` sebelum diminta eksplisit oleh user).
 
 ## Notes
 

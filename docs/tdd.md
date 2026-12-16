@@ -249,15 +249,17 @@ Pemilihan teknologi akhir harus mempertimbangkan kemampuan implementasi, kebutuh
 
 | Component | Proposed Technology | Responsibility |
 |---|---|---|
-| Frontend | Next.js + TypeScript | Dashboard |
+| Frontend | Next.js + TypeScript + HeroUI | Dashboard UI |
 | Backend | Python + FastAPI | API and application services |
-| Database | PostgreSQL | Persistent application data |
-| ORM | SQLAlchemy | Database access |
+| Database | Supabase (PostgreSQL) | Persistent application data |
+| Data Access | SQLAlchemy / Supabase Client | Database and Supabase access |
+| Migrations | Supabase SQL Migrations (`supabase/migrations/`) | Database schema versioning |
 | Validation | Pydantic | Schema validation |
 | Background Queue | Redis + Celery | Asynchronous jobs |
+| Auth | Supabase Auth + Backend RBAC | Authentication & authorization |
 | AI Integration | Provider abstraction | LLM access |
 | Speech-to-Text | Provider abstraction | Voice transcription |
-| File Storage | S3-compatible storage | Media and attachments |
+| File Storage | Supabase Storage | Media and attachments |
 | API Documentation | OpenAPI | API contract |
 | Containerization | Docker | Development and deployment |
 | Testing | Pytest + frontend test tooling | Automated testing |
@@ -278,26 +280,25 @@ Jika nantinya terdapat kebutuhan komputasi khusus, komponen tersebut dapat dipis
 
 ## 3.3. Frontend
 
-Next.js dan TypeScript direkomendasikan untuk dashboard.
+Next.js, TypeScript, dan HeroUI (`@heroui/react` + Tailwind CSS) digunakan untuk dashboard.
 
 Alasan:
-- Mendukung aplikasi dashboard berbasis web.
-- Memiliki ekosistem komponen yang luas.
+- Mendukung aplikasi dashboard berbasis web yang modular.
+- HeroUI menyediakan komponen UI modern yang konsisten, aksesibel, dan cepat dikembangkan.
 - TypeScript membantu menjaga konsistensi kontrak data frontend dan backend.
 - Mudah dikembangkan secara modular.
 
 Frontend tidak boleh menjalankan business transaction logic. Seluruh validasi penting tetap berada di backend.
 
-## 3.4. Database
+## 3.4. Database, Auth, dan Storage (Supabase)
 
-PostgreSQL menjadi database utama.
+Supabase digunakan sebagai platform utama untuk PostgreSQL database, Authentication, dan File Storage.
 
 Alasan:
-- Mendukung relational data model.
-- Memiliki transaction support.
-- Mendukung constraint dan foreign key.
-- Cocok untuk data order, customer, product, dan workflow.
-- Mendukung JSONB untuk payload event yang fleksibel.
+- Menyediakan managed PostgreSQL dengan relational data model, constraint, foreign key, dan JSONB.
+- Menyediakan Supabase Auth untuk manajemen user, session, dan JWT yang diverifikasi oleh backend FastAPI untuk RBAC.
+- Menyediakan Supabase Storage untuk media dan attachment (misalnya voice note dan gambar/dokumen pesanan).
+- Skema database dikelola melalui Supabase SQL migrations (`supabase/migrations/`) dan dapat diverifikasi melalui Supabase MCP.
 
 ## 3.5. Background Processing
 
@@ -320,13 +321,13 @@ State penting tetap disimpan di PostgreSQL.
 | Decision | Status |
 |---|---|
 | Modular monolith | Recommended |
-| PostgreSQL | Recommended |
+| Supabase (PostgreSQL, Auth, Storage) | Selected |
+| Supabase SQL Migrations (`supabase/migrations/`) | Selected |
 | FastAPI | Recommended |
-| Next.js | Recommended |
+| Next.js + TypeScript + HeroUI | Selected |
 | Redis + Celery | Recommended |
 | AI provider | Undecided |
 | Speech-to-text provider | Undecided |
-| File storage provider | Undecided |
 | Deployment provider | Undecided |
 
 ---
@@ -1998,7 +1999,8 @@ orderdesk/
 │   ├── exceptions/
 │   └── schemas/
 │
-├── migrations/
+├── supabase/
+│   └── migrations/
 │
 ├── tests/
 │   ├── unit/
@@ -2130,16 +2132,16 @@ Keputusan berikut perlu dikunci sebelum atau selama implementasi awal.
 |---|---|---|
 | Architecture | Modular monolith | Proposed |
 | Backend | Python + FastAPI | Proposed |
-| Frontend | Next.js + TypeScript | Proposed |
-| Database | PostgreSQL | Proposed |
-| ORM | SQLAlchemy | Proposed |
+| Frontend | Next.js + TypeScript + HeroUI | Selected |
+| Database | Supabase (PostgreSQL) | Selected |
+| Data Access & Migrations | SQLAlchemy / Supabase SQL (`supabase/migrations/`) | Selected |
 | Queue | Redis + Celery | Proposed |
-| Workflow state | PostgreSQL | Proposed |
+| Workflow state | Supabase PostgreSQL | Selected |
 | Workflow execution | Custom state machine initially | Proposed |
 | AI provider | Select after evaluation | Open |
 | STT provider | Select after evaluation | Open |
-| Storage | S3-compatible | Open |
-| Authentication | Secure session-based or token-based | Open |
+| Storage | Supabase Storage | Selected |
+| Authentication | Supabase Auth + Backend RBAC | Selected |
 | WhatsApp integration | Official Business Platform | Required for real integration |
 | ERP integration | Deferred | Out of MVP |
 

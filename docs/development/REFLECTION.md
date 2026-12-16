@@ -431,3 +431,39 @@ Status: Completed
 
 ### Follow-up
 - Push local `main` (Phase 12–14 commits) to `origin/main` when requested by the user.
+
+---
+
+## Milestone: Phase 15 — Dashboard UI/UX Polish (`unslop`)
+
+Status: Completed
+
+### Implemented
+- All 12 dashboard locations redesigned with `unslop` methodology (9 passes: Spacing → Color → Icons → Copy → Type → Layout → Details → Visuals → Motion), each pass finishing everywhere before the next starts:
+  - Pages: `/` (Overview), `/login`, `/activity`, `/approvals`, `/conversations`, `/customers`, `/exceptions`, `/orders`, `/orders/[id]`, `/products`, `/quotations/[id]/print`, `/settings`
+  - Components: `AppShell`, `PageStates`, `StatusBadge`, `ConfirmDialog`, `DemoBoothModal`, `WhatsAppLivePanel`
+- Design system foundation (`tailwind.config.ts`): Libadwaita color palette with hijau toko `#2E7D32` accent (10%), neutral ramp `#FAFAFA`/`#FFFFFF`/`#E5E5E5` (60%), secondary neutrals `#F8FAFC` (30%); 4px grid spacing; border radius 8px/12px/16px; typography with `Inter` system font
+- Copy fully Indonesian: login "Masuk ke Dashboard", navigation "Ringkasan/Pesanan Masuk/Percakapan WA/Persetujuan/Perlu Perhatian/Pelanggan/Produk/Riwayat Aktivitas/Pengaturan", table headers, modal labels, button text, empty states, error messages
+- Chrome neutralised: single accent color (`#2E7D32`), no gradients/glows/neon borders, quiet borders (6–10% opacity), neutral surfaces
+- Icons: single lucide set, uniform size/stroke, no per-icon colors
+- Status badges: subtle badges with colored text on very light background (e.g. `#388E3C` on `#E8F5E9` for success, `#F57C00` on `#FFF3E0` for warning, `#D32F2F` on `#FFEBEE` for danger)
+- Type: font-semibold (500) max, tabular-nums for figures, sentence case, no gradient text
+- Layout: sidebar 240–280px, fluid content, single primary action per page, app proportions preserved
+- Motion: no looping animations, no `transition-all`, no `hover:scale` on cards, quick hover/press feedback
+
+### Technical Decisions
+- **Direction derived from product, not trend:** Character `calm, exact, a little warm`; world = B2B distributor cashier desk (receipt paper, stamp, ledger); signature = live status dot next to active WhatsApp number.
+- **Color palette:** Hijau toko `#2E7D32` as primary accent; semantic colors for status (success `#4CAF50`, warning `#F57C00`, danger `#D32F2F`)
+- **`formatHumanStatus` in `frontend/src/lib/format.ts`** maps internal enums (e.g. `waiting_for_customer` → "Menunggu Pelanggan") so internal enums never leak to the surface.
+- **Vercel Hobby + Neon Postgres** deployment retained; all 12 pages verified live on `https://orderdesk-web.vercel.app` with 0 console errors and 0 failed requests.
+
+### Discoveries
+- PowerShell 5.1 mangles inline JSON passed to `curl.exe` (quotes stripped → bridge 400 `SyntaxError`); smoke tests must use `--data-binary @file`.
+- Reading UTF-8 markdown with PowerShell `Get-Content`/`Set-Content` without `-Encoding utf8` corrupts em-dashes/arrows — use the edit tool for docs.
+- `react/no-unescaped-entities` ESLint rule requires `&quot;` instead of raw `"` in JSX text — fixed in quotation print page.
+
+### Problems and Limitations
+- None for Phase 15. Phase 13 still awaits physical-phone QR scan for real-phone WhatsApp verification.
+
+### Follow-up
+- Push local `main` (Phase 12–15 commits) to `origin/main` when requested by the user.

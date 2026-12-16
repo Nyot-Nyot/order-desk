@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatCurrency, formatQuantity, humanizeSnakeCase } from "../lib/format.ts";
+import {
+  formatCurrency,
+  formatHumanStatus,
+  formatQuantity,
+  humanizeSnakeCase,
+} from "../lib/format.ts";
 import { hasPermission } from "../lib/rbac.ts";
 
 test("formatCurrency formats IDR and USD consistently", () => {
@@ -18,6 +23,13 @@ test("formatQuantity trims trailing zeroes cleanly", () => {
 test("humanizeSnakeCase converts workflow states and actions", () => {
   assert.equal(humanizeSnakeCase("waiting_for_customer"), "Waiting For Customer");
   assert.equal(humanizeSnakeCase("quotation.generated"), "Quotation · Generated");
+});
+
+test("formatHumanStatus maps technical enums to friendly Indonesian labels", () => {
+  assert.equal(formatHumanStatus("waiting_for_customer"), "Menunggu Balasan Pelanggan");
+  assert.equal(formatHumanStatus("human_takeover"), "Ditangani Admin");
+  assert.equal(formatHumanStatus("requires_human_review"), "Perlu Verifikasi Toko");
+  assert.equal(formatHumanStatus("completed"), "Selesai");
 });
 
 test("hasPermission enforces PRD Section 3 RBAC matrix", () => {

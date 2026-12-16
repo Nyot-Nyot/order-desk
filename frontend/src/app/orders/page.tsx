@@ -33,13 +33,13 @@ import { hasPermission } from "@/lib/rbac";
 import type { CreateOrderDraftRequest, OrderTask } from "@/types/api";
 
 const FILTER_TABS = [
-  { key: "all", label: "All Orders", state: "" },
-  { key: "quotation_ready", label: "Quotation Ready", state: "quotation_ready" },
-  { key: "waiting_for_customer", label: "Awaiting Customer", state: "waiting_for_customer" },
-  { key: "waiting_for_approval", label: "Awaiting Approval", state: "waiting_for_approval" },
-  { key: "human_required", label: "Attention Required", state: "human_required" },
-  { key: "completed", label: "Completed", state: "completed" },
-  { key: "cancelled", label: "Cancelled", state: "cancelled" },
+  { key: "all", label: "Semua", state: "" },
+  { key: "quotation_ready", label: "Siap Penawaran", state: "quotation_ready" },
+  { key: "waiting_for_customer", label: "Menunggu Pelanggan", state: "waiting_for_customer" },
+  { key: "waiting_for_approval", label: "Butuh Persetujuan", state: "waiting_for_approval" },
+  { key: "human_required", label: "Perlu Admin", state: "human_required" },
+  { key: "completed", label: "Selesai", state: "completed" },
+  { key: "cancelled", label: "Dibatalkan", state: "cancelled" },
 ];
 
 function OrdersListContent() {
@@ -151,8 +151,8 @@ function OrdersListContent() {
 
   return (
     <AppShell
-      title="Live Orders"
-      subtitle={`${total} order tasks tracked across workflow states`}
+      title="Pesanan Masuk"
+      subtitle={`${total} pesanan dipantau secara otomatis & real-time`}
       actions={
         <div className="flex items-center gap-3">
           <Switch
@@ -161,7 +161,7 @@ function OrdersListContent() {
             onValueChange={setLiveRefresh}
             color="primary"
           >
-            <span className="text-xs font-medium text-default-600">Live 5s</span>
+            <span className="text-xs font-medium text-default-600">Otomatis 5 dtk</span>
           </Switch>
           {canCreateDraft && (
             <Button
@@ -171,7 +171,7 @@ function OrdersListContent() {
               startContent={<Plus className="h-3.5 w-3.5" />}
               onPress={() => setCreateOpen(true)}
             >
-              Create Draft
+              Buat Pesanan
             </Button>
           )}
           <Button
@@ -181,7 +181,7 @@ function OrdersListContent() {
             onPress={loadOrders}
             isLoading={loading}
           >
-            Refresh
+            Muat Ulang
           </Button>
         </div>
       }
@@ -204,7 +204,7 @@ function OrdersListContent() {
           <Input
             value={search}
             onValueChange={setSearch}
-            placeholder="Search order ID or customer…"
+            placeholder="Cari nama toko atau referensi pesanan…"
             variant="bordered"
             size="sm"
             className="w-full lg:w-72"
@@ -233,51 +233,44 @@ function OrdersListContent() {
             }}
           >
             <TableHeader>
-              <TableColumn>ORDER ID</TableColumn>
-              <TableColumn>CUSTOMER</TableColumn>
-              <TableColumn>ITEMS</TableColumn>
+              <TableColumn>PELANGGAN</TableColumn>
+              <TableColumn>REFERENSI</TableColumn>
+              <TableColumn>ITEM</TableColumn>
               <TableColumn>TOTAL</TableColumn>
-              <TableColumn>CREATED AT</TableColumn>
+              <TableColumn>WAKTU</TableColumn>
               <TableColumn>STATUS</TableColumn>
-              <TableColumn align="end">ACTION</TableColumn>
+              <TableColumn align="end">AKSI</TableColumn>
             </TableHeader>
             <TableBody>
               {orders.map((order) => (
                 <TableRow key={order.id} className="hover:bg-slate-50/70">
                   <TableCell>
-                    <div className="flex items-center gap-2">
+                    <div>
                       <Link
                         href={`/orders/${order.id}`}
-                        className="font-mono text-xs font-semibold text-[#0F4C81] hover:underline"
+                        className="text-sm font-semibold text-slate-900 hover:text-[#0F4C81] hover:underline"
                       >
-                        {order.task_number}
+                        {order.customer_name ?? "Pelanggan Baru (Belum Terdaftar)"}
                       </Link>
                       {order.requires_attention && (
                         <Chip
                           size="sm"
                           color="danger"
                           variant="dot"
-                          className="border-none text-[11px]"
+                          className="ml-2 border-none text-[11px]"
                         >
-                          Attention
+                          Perlu Tindakan
                         </Chip>
                       )}
                     </div>
                   </TableCell>
                   <TableCell>
-                    <div>
-                      <p className="text-sm font-medium text-slate-900">
-                        {order.customer_name ?? "Unidentified Customer"}
-                      </p>
-                      {order.customer_code && (
-                        <p className="font-mono text-[11px] text-slate-500">
-                          {order.customer_code}
-                        </p>
-                      )}
-                    </div>
+                    <span className="font-mono text-xs text-slate-500">
+                      {order.task_number}
+                    </span>
                   </TableCell>
                   <TableCell className="text-sm text-slate-700">
-                    {order.draft?.items.length ?? 0} items
+                    {order.draft?.items.length ?? 0} item
                   </TableCell>
                   <TableCell className="font-mono text-sm font-medium text-slate-900">
                     {formatCurrency(order.draft?.total_amount, order.draft?.currency)}

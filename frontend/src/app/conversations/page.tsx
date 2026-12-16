@@ -179,8 +179,8 @@ function ConversationsContent() {
 
   return (
     <AppShell
-      title="Conversations"
-      subtitle="Three-panel WhatsApp thread monitor, manual operator messaging, and live order context"
+      title="Percakapan WhatsApp"
+      subtitle="Pantau chat pelanggan secara langsung, ambil alih bila perlu, dan lihat ringkasan pesanannya"
       actions={
         <div className="flex items-center gap-3">
           <Switch
@@ -189,7 +189,7 @@ function ConversationsContent() {
             onValueChange={setLiveRefresh}
             color="primary"
           >
-            <span className="text-xs font-medium text-default-600">Live 5s</span>
+            <span className="text-xs font-medium text-default-600">Otomatis 5 dtk</span>
           </Switch>
           <Button
             size="sm"
@@ -201,7 +201,7 @@ function ConversationsContent() {
             }}
             isLoading={loadingList || loadingDetail}
           >
-            Refresh
+            Muat Ulang
           </Button>
         </div>
       }
@@ -213,13 +213,13 @@ function ConversationsContent() {
         <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-3">
           <CardHeader className="flex flex-col items-stretch gap-2 border-b border-divider p-3.5">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-900">Threads</h2>
+              <h2 className="text-sm font-semibold text-slate-900">Daftar Chat</h2>
               <Chip size="sm" variant="flat">
                 {conversations.length}
               </Chip>
             </div>
             <Select
-              aria-label="Filter conversation status"
+              aria-label="Filter status percakapan"
               selectedKeys={[statusFilter]}
               onSelectionChange={(keys) => {
                 const first = Array.from(keys)[0];
@@ -228,10 +228,10 @@ function ConversationsContent() {
               size="sm"
               variant="bordered"
             >
-              <SelectItem key="all">All Threads</SelectItem>
-              <SelectItem key="open">AI Active (Open)</SelectItem>
-              <SelectItem key="human_takeover">Human Takeover</SelectItem>
-              <SelectItem key="closed">Closed</SelectItem>
+              <SelectItem key="all">Semua Percakapan</SelectItem>
+              <SelectItem key="open">Ditangani AI</SelectItem>
+              <SelectItem key="human_takeover">Ditangani Admin</SelectItem>
+              <SelectItem key="closed">Selesai</SelectItem>
             </Select>
           </CardHeader>
           <CardBody className="max-h-[65vh] space-y-1.5 overflow-y-auto p-2.5">
@@ -292,8 +292,8 @@ function ConversationsContent() {
           {!activeConv ? (
             <CardBody className="p-6">
               <EmptyState
-                title="Select a conversation"
-                description="Choose a WhatsApp thread from the left panel to inspect messages and reply."
+                title="Pilih percakapan"
+                description="Pilih salah satu chat WhatsApp di sebelah kiri untuk membaca isi pesan dan membalas."
               />
             </CardBody>
           ) : (
@@ -302,12 +302,12 @@ function ConversationsContent() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h2 className="truncate text-sm font-semibold text-slate-900">
-                      {activeConv.customer_name || activeConv.external_thread_id}
+                      {activeConv.customer_name || "Pelanggan Baru"}
                     </h2>
                     <StatusBadge status={activeConv.status} />
                   </div>
                   <p className="font-mono text-[11px] text-slate-500">
-                    {activeConv.channel.toUpperCase()} &middot; {activeConv.external_thread_id}
+                    WhatsApp &middot; {activeConv.external_thread_id}
                   </p>
                 </div>
                 {activeConv.status !== "human_takeover" ? (
@@ -318,7 +318,7 @@ function ConversationsContent() {
                     startContent={<Hand className="h-3.5 w-3.5" />}
                     onPress={() => setTakeoverOpen(true)}
                   >
-                    Take Over
+                    Ambil Alih Admin
                   </Button>
                 ) : (
                   <Button
@@ -328,7 +328,7 @@ function ConversationsContent() {
                     startContent={<Bot className="h-3.5 w-3.5" />}
                     onPress={() => setReleaseOpen(true)}
                   >
-                    Return to AI
+                    Kembalikan ke AI
                   </Button>
                 )}
               </CardHeader>
@@ -342,8 +342,8 @@ function ConversationsContent() {
               <CardBody className="flex h-[52vh] flex-col gap-3 overflow-y-auto bg-slate-50/50 p-4">
                 {activeConv.messages.length === 0 ? (
                   <EmptyState
-                    title="No messages yet"
-                    description="Messages exchanged in this thread will appear chronologically."
+                    title="Belum ada pesan"
+                    description="Pesan masuk dan balasan WhatsApp akan tampil berurutan di sini."
                   />
                 ) : (
                   activeConv.messages.map((msg) => <ChatBubble key={msg.id} message={msg} />)
@@ -354,8 +354,8 @@ function ConversationsContent() {
 
               <form onSubmit={handleSendReply} className="space-y-2 p-3.5 bg-white">
                 <Textarea
-                  aria-label="Manual operator reply"
-                  placeholder="Write a manual operator reply via WhatsApp…"
+                  aria-label="Balasan manual admin"
+                  placeholder="Tulis balasan WhatsApp langsung ke pelanggan…"
                   value={replyText}
                   onValueChange={setReplyText}
                   minRows={2}
@@ -365,7 +365,7 @@ function ConversationsContent() {
                 />
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] text-slate-500">
-                    Sent messages are tagged as <strong className="text-slate-700">Human Operator</strong>
+                    Pesan terkirim sebagai <strong className="text-slate-700">Admin Toko</strong>
                   </span>
                   <Button
                     type="submit"
@@ -375,7 +375,7 @@ function ConversationsContent() {
                     isLoading={sending}
                     endContent={<Send className="h-3.5 w-3.5" />}
                   >
-                    Send Reply
+                    Kirim Balasan
                   </Button>
                 </div>
               </form>
@@ -387,26 +387,26 @@ function ConversationsContent() {
         <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-4">
           <CardHeader className="border-b border-divider px-4 py-3.5">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Order Context</h2>
+              <h2 className="text-sm font-semibold text-slate-900">Ringkasan Pesanan</h2>
               <p className="text-xs text-slate-500">
-                Customer profile, current draft, and validation status
+                Profil pelanggan, daftar barang, dan status verifikasi
               </p>
             </div>
           </CardHeader>
           <CardBody className="space-y-4 p-4">
             {!activeConv ? (
-              <p className="text-xs text-slate-500">No thread selected.</p>
+              <p className="text-xs text-slate-500">Belum ada percakapan dipilih.</p>
             ) : (
               <>
                 <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    Customer
+                    Pelanggan
                   </p>
                   <p className="text-sm font-semibold text-slate-900">
-                    {activeConv.customer_name ?? "Unidentified Customer"}
+                    {activeConv.customer_name ?? "Pelanggan Baru (Belum Terdaftar)"}
                   </p>
                   <p className="font-mono text-xs text-slate-500">
-                    {activeConv.customer_code || activeConv.external_thread_id}
+                    {activeConv.external_thread_id}
                   </p>
                 </div>
 
@@ -414,12 +414,11 @@ function ConversationsContent() {
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="font-mono text-xs font-semibold text-[#0F4C81]">
-                          {activeOrder.task_number}
+                        <p className="text-xs font-semibold text-[#0F4C81]">
+                          Pesanan Aktif
                         </p>
                         <div className="mt-1 flex flex-wrap gap-1.5">
                           <StatusBadge status={activeOrder.workflow_state} />
-                          <StatusBadge status={activeOrder.validation_status} />
                         </div>
                       </div>
                       <Button
@@ -430,7 +429,7 @@ function ConversationsContent() {
                         color="primary"
                         endContent={<ExternalLink className="h-3.5 w-3.5" />}
                       >
-                        Open
+                        Buka Detail
                       </Button>
                     </div>
 
@@ -444,7 +443,7 @@ function ConversationsContent() {
 
                     <div className="space-y-2">
                       <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                        Draft Items ({activeOrder.draft?.items.length ?? 0})
+                        Daftar Barang ({activeOrder.draft?.items.length ?? 0})
                       </p>
                       {(activeOrder.draft?.items ?? []).map((item) => (
                         <div
@@ -465,18 +464,13 @@ function ConversationsContent() {
                               {formatCurrency(item.subtotal_amount, activeOrder.draft?.currency)}
                             </span>
                           </div>
-                          {item.validation_reasons.length > 0 && (
-                            <p className="text-[11px] text-amber-800">
-                              {item.validation_reasons.join("; ")}
-                            </p>
-                          )}
                         </div>
                       ))}
                     </div>
 
                     {activeOrder.draft && (
                       <div className="flex items-center justify-between rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-900">
-                        <span>Draft Total</span>
+                        <span>Total Sementara</span>
                         <span className="font-mono">
                           {formatCurrency(
                             activeOrder.draft.total_amount,
@@ -488,8 +482,8 @@ function ConversationsContent() {
                   </div>
                 ) : (
                   <EmptyState
-                    title="No linked active order"
-                    description="No order draft has been created from this conversation yet."
+                    title="Belum ada pesanan aktif"
+                    description="Pesanan baru dari chat ini akan muncul otomatis setelah pelanggan mengirim daftar barang."
                   />
                 )}
               </>
@@ -502,9 +496,9 @@ function ConversationsContent() {
         isOpen={takeoverOpen}
         onClose={() => setTakeoverOpen(false)}
         onConfirm={handleTakeover}
-        title="Take Over Conversation"
-        description="Taking over pauses automated AI replies for this WhatsApp thread so human operators handle subsequent messages directly."
-        confirmLabel="Confirm Takeover"
+        title="Ambil Alih Percakapan"
+        description="Balasan AI otomatis akan dijeda sementara pada chat ini agar admin dapat membalas pelanggan secara langsung."
+        confirmLabel="Ya, Ambil Alih"
         confirmColor="warning"
         isLoading={takingOver}
       />
@@ -513,9 +507,9 @@ function ConversationsContent() {
         isOpen={releaseOpen}
         onClose={() => setReleaseOpen(false)}
         onConfirm={handleRelease}
-        title="Return Conversation to AI"
-        description="Automated AI order interpretation and replies will resume for incoming customer messages on this thread."
-        confirmLabel="Resume AI Assistant"
+        title="Kembalikan ke Asisten AI"
+        description="Asisten AI akan kembali aktif menjawab pesan baru pelanggan pada percakapan ini."
+        confirmLabel="Aktifkan Kembali AI"
         confirmColor="primary"
         isLoading={releasing}
       />

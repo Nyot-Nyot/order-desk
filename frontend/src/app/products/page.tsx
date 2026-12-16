@@ -238,8 +238,8 @@ export default function ProductsPage() {
 
   return (
     <AppShell
-      title="Products Catalog"
-      subtitle="Authoritative SKUs, aliases, and unit conversion rules used by deterministic matching"
+      title="Katalog Produk"
+      subtitle="Daftar barang, nama alias yang sering disebut pelanggan, dan aturan satuan kemasan"
       actions={
         <div className="flex items-center gap-2">
           {canManage && (
@@ -251,7 +251,7 @@ export default function ProductsPage() {
                 startContent={<Plus className="h-3.5 w-3.5" />}
                 onPress={openCreateProduct}
               >
-                Create Product
+                Tambah Produk
               </Button>
               <Button
                 size="sm"
@@ -265,7 +265,7 @@ export default function ProductsPage() {
                   setImportOpen(true);
                 }}
               >
-                Import CSV
+                Impor CSV
               </Button>
             </>
           )}
@@ -276,7 +276,7 @@ export default function ProductsPage() {
             onPress={loadProducts}
             isLoading={loading}
           >
-            Refresh
+            Muat Ulang
           </Button>
         </div>
       }
@@ -286,7 +286,7 @@ export default function ProductsPage() {
           <Input
             value={search}
             onValueChange={setSearch}
-            placeholder="Filter catalog by SKU or product name…"
+            placeholder="Cari nama produk atau kode…"
             variant="bordered"
             size="sm"
             className="max-w-sm"

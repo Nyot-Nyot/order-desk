@@ -21,21 +21,21 @@ import type { ExceptionItem } from "@/types/api";
 function suggestedResolution(item: ExceptionItem): string {
   const val = item.validation_status;
   if (val === "requires_clarification") {
-    return "Follow up in Conversations or edit draft items once customer confirms product/unit.";
+    return "Pantau balasan pelanggan di Percakapan WA atau perbarui rincian item pesanan.";
   }
   if (val === "partially_available") {
-    return "Confirm available quantity with customer or adjust draft quantity.";
+    return "Konfirmasikan ketersediaan stok parsial ke pelanggan atau sesuaikan jumlah item.";
   }
   if (val === "source_unavailable") {
-    return "Verify inventory freshness timestamp or missing price list entry before re-validating.";
+    return "Periksa pembaruan stok gudang atau daftar harga produk terkait.";
   }
   if (val === "requires_human_review") {
-    return "Resolve customer identification / conflict or inspect Order Detail.";
+    return "Verifikasi atau daftarkan toko pelanggan terlebih dahulu, lalu buka Detail Pesanan.";
   }
   if (item.workflow_state === "failed" || item.workflow_state === "blocked") {
-    return "Inspect workflow timeline for integration or transaction error details.";
+    return "Periksa riwayat proses di halaman Detail Pesanan untuk melihat penyebab hambatan.";
   }
-  return "Open Order Detail to inspect validation reasons and resolve the blocker.";
+  return "Buka Detail Pesanan untuk mengecek rincian validasi dan menyelesaikan kendala.";
 }
 
 export default function ExceptionsPage() {
@@ -68,8 +68,8 @@ export default function ExceptionsPage() {
 
   return (
     <AppShell
-      title="Exceptions"
-      subtitle="Workflows blocked by ambiguity, stock limits, customer conflicts, or integration errors"
+      title="Perlu Perhatian"
+      subtitle="Pesanan yang tertahan karena produk belum jelas, stok terbatas, atau pelanggan baru"
       actions={
         <Button
           size="sm"
@@ -78,33 +78,33 @@ export default function ExceptionsPage() {
           onPress={loadExceptions}
           isLoading={loading}
         >
-          Refresh
+          Muat Ulang
         </Button>
       }
     >
       <div className="space-y-4">
         <Tabs
-          aria-label="Exception state filter"
+          aria-label="Filter kendala pesanan"
           selectedKey={filter}
           onSelectionChange={(k) => setFilter(String(k))}
           variant="underlined"
           color="primary"
         >
-          <Tab key="all" title={`All (${items.length})`} />
-          <Tab key="human_required" title="Human Required" />
-          <Tab key="waiting_for_customer" title="Waiting for Customer" />
-          <Tab key="blocked" title="Blocked" />
-          <Tab key="failed" title="Failed" />
+          <Tab key="all" title={`Semua (${items.length})`} />
+          <Tab key="human_required" title="Butuh Tinjauan Admin" />
+          <Tab key="waiting_for_customer" title="Menunggu Balasan Pelanggan" />
+          <Tab key="blocked" title="Tertahan" />
+          <Tab key="failed" title="Gagal" />
         </Tabs>
 
         {loading && items.length === 0 ? (
-          <LoadingState message="Loading exceptions…" />
+          <LoadingState message="Memuat daftar kendala…" />
         ) : error ? (
           <ErrorState message={error} onRetry={loadExceptions} />
         ) : filtered.length === 0 ? (
           <EmptyState
-            title="No exceptions in this view"
-            description="No orders are currently stalled or waiting on exception handling."
+            title="Tidak ada kendala pada filter ini"
+            description="Semua pesanan berjalan lancar tanpa hambatan."
           />
         ) : (
           <div className="space-y-3">
@@ -116,19 +116,18 @@ export default function ExceptionsPage() {
                       <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
                       <Link
                         href={`/orders/${item.order_task_id}`}
-                        className="font-mono text-sm font-semibold text-[#0F4C81] hover:underline"
+                        className="text-sm font-semibold text-slate-900 hover:text-[#0F4C81] hover:underline"
                       >
-                        {item.task_number}
+                        {item.customer_name ?? "Pelanggan Baru (Belum Terdaftar)"}
                       </Link>
                       <StatusBadge status={item.workflow_state} />
                       <StatusBadge status={item.validation_status} />
                     </div>
-                    <p className="text-sm font-medium text-slate-900">
-                      {item.customer_name ?? "Unidentified Customer"}
-                      {item.attention_reason ? ` — ${item.attention_reason}` : ""}
+                    <p className="text-xs text-slate-600">
+                      {item.attention_reason || "Membutuhkan verifikasi dari admin."}
                     </p>
                     <p className="text-xs text-slate-600">
-                      <span className="font-semibold text-slate-700">Suggested action:</span>{" "}
+                      <span className="font-semibold text-slate-700">Langkah disarankan:</span>{" "}
                       {suggestedResolution(item)}
                     </p>
                   </div>
@@ -139,7 +138,7 @@ export default function ExceptionsPage() {
                         {formatCurrency(item.total_amount)}
                       </p>
                       <p className="text-[11px] text-slate-400">
-                        Updated {formatDateTime(item.updated_at)}
+                        Diperbarui {formatDateTime(item.updated_at)}
                       </p>
                     </div>
                     <Button
@@ -150,7 +149,7 @@ export default function ExceptionsPage() {
                       variant="flat"
                       endContent={<ExternalLink className="h-3.5 w-3.5" />}
                     >
-                      Resolve Order
+                      Tangani Pesanan
                     </Button>
                   </div>
                 </CardBody>

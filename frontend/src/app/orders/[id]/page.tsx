@@ -78,6 +78,7 @@ export default function OrderDetailPage() {
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [draftAddress, setDraftAddress] = useState("");
   const [draftItems, setDraftItems] = useState<EditableDraftItem[]>([]);
+  const [showTechnical, setShowTechnical] = useState(false);
 
   const canEditDraft = hasPermission(user?.role, "edit_order_draft");
 
@@ -229,7 +230,7 @@ export default function OrderDetailPage() {
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-amber-950">
-                    Operator Attention Required
+                    Membutuhkan Tinjauan Admin
                   </p>
                   <p className="text-xs text-amber-900">
                     {order.attention_reason ||
@@ -304,52 +305,46 @@ export default function OrderDetailPage() {
             <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-2">
               <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-5 py-4">
                 <div>
-                  <h2 className="text-sm font-semibold text-slate-900">Order Information</h2>
+                  <h2 className="text-sm font-semibold text-slate-900">Informasi Pesanan</h2>
                   <p className="text-xs text-slate-500">
-                    Workflow task metadata and customer linkage
+                    Profil pelanggan, status pemrosesan, dan tujuan pengiriman
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={order.workflow_state} size="md" />
-                  <StatusBadge status={order.validation_status} size="md" />
                 </div>
               </CardHeader>
               <CardBody className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
                 <div>
-                  <p className="text-xs text-slate-500">Order Task Number</p>
-                  <p className="font-mono text-sm font-semibold text-slate-900">
+                  <p className="text-xs text-slate-500">Pelanggan</p>
+                  <p className="text-sm font-semibold text-slate-900">
+                    {order.customer_name ?? "Pelanggan Baru (Belum Terdaftar)"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Referensi Pesanan</p>
+                  <p className="font-mono text-sm text-slate-700">
                     {order.task_number}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Customer</p>
-                  <p className="text-sm font-medium text-slate-900">
-                    {order.customer_name ?? "Unidentified Customer"}{" "}
-                    {order.customer_code && (
-                      <span className="font-mono text-xs text-slate-500">
-                        ({order.customer_code})
-                      </span>
-                    )}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-500">Delivery Address</p>
+                  <p className="text-xs text-slate-500">Alamat Pengiriman</p>
                   <p className="text-sm text-slate-800">
-                    {order.draft?.delivery_address || "Not specified"}
+                    {order.draft?.delivery_address || "Belum ditentukan"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Conversation Reference</p>
+                  <p className="text-xs text-slate-500">Percakapan WhatsApp</p>
                   {order.conversation_id ? (
                     <Link
                       href={`/conversations?id=${order.conversation_id}`}
                       className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0F4C81] hover:underline"
                     >
                       <MessageSquare className="h-3.5 w-3.5" />
-                      Open WhatsApp Thread
+                      Buka Chat Pelanggan
                     </Link>
                   ) : (
-                    <p className="text-sm text-slate-400">Created directly via API</p>
+                    <p className="text-sm text-slate-400">Dibuat langsung dari dashboard</p>
                   )}
                 </div>
               </CardBody>
@@ -470,21 +465,30 @@ export default function OrderDetailPage() {
             <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-5 py-4">
               <div>
                 <h2 className="text-sm font-semibold text-slate-900">
-                  Order Draft (Mutable Until Confirmed)
+                  Rincian Barang Pesanan
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Deterministic catalog matching, unit conversion, pricing, and stock checks
+                  Daftar produk yang dipesan beserta harga dan status ketersediaan
                 </p>
               </div>
-              {order.draft && <StatusBadge status={order.draft.validation_status} />}
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="light"
+                  onPress={() => setShowTechnical((prev) => !prev)}
+                >
+                  {showTechnical ? "Sembunyikan Detail Teknis" : "Detail Teknis"}
+                </Button>
+                {order.draft && <StatusBadge status={order.draft.validation_status} />}
+              </div>
             </CardHeader>
             <CardBody className="space-y-4 p-5">
               {!order.draft || order.draft.items.length === 0 ? (
-                <p className="text-xs text-slate-500">No draft items recorded.</p>
+                <p className="text-xs text-slate-500">Belum ada barang yang tercatat.</p>
               ) : (
                 <>
                   <Table
-                    aria-label="Order draft items"
+                    aria-label="Daftar item pesanan"
                     removeWrapper
                     classNames={{
                       th: "bg-slate-50 text-slate-600 text-xs font-semibold",
@@ -492,11 +496,11 @@ export default function OrderDetailPage() {
                   >
                     <TableHeader>
                       <TableColumn>#</TableColumn>
-                      <TableColumn>REQUESTED / MATCHED SKU</TableColumn>
-                      <TableColumn>QUANTITY</TableColumn>
-                      <TableColumn>UNIT PRICE</TableColumn>
+                      <TableColumn>NAMA PRODUK</TableColumn>
+                      <TableColumn>JUMLAH</TableColumn>
+                      <TableColumn>HARGA SATUAN</TableColumn>
                       <TableColumn>SUBTOTAL</TableColumn>
-                      <TableColumn>VALIDATION</TableColumn>
+                      <TableColumn>STATUS</TableColumn>
                     </TableHeader>
                     <TableBody>
                       {order.draft.items.map((item) => (
@@ -509,21 +513,23 @@ export default function OrderDetailPage() {
                               <p className="text-sm font-medium text-slate-900">
                                 {item.product_name || item.requested_name}
                               </p>
-                              <p className="text-xs text-slate-500">
-                                Mention: &ldquo;{item.requested_name}&rdquo;
-                                {item.product_sku && (
-                                  <span className="ml-2 font-mono text-[#0F4C81]">
-                                    SKU: {item.product_sku}
-                                  </span>
-                                )}
-                              </p>
+                              {showTechnical && (
+                                <p className="text-xs text-slate-500">
+                                  Permintaan chat: &ldquo;{item.requested_name}&rdquo;
+                                  {item.product_sku && (
+                                    <span className="ml-2 font-mono text-[#0F4C81]">
+                                      SKU: {item.product_sku}
+                                    </span>
+                                  )}
+                                </p>
+                              )}
                             </div>
                           </TableCell>
                           <TableCell className="text-sm text-slate-800">
                             <span>
                               {formatQuantity(item.requested_quantity)} {item.requested_unit}
                             </span>
-                            {item.normalized_quantity && item.normalized_unit && (
+                            {showTechnical && item.normalized_quantity && item.normalized_unit && (
                               <span className="block font-mono text-[11px] text-slate-500">
                                 &rarr; {formatQuantity(item.normalized_quantity)}{" "}
                                 {item.normalized_unit}
@@ -539,11 +545,12 @@ export default function OrderDetailPage() {
                           <TableCell>
                             <div className="space-y-1">
                               <StatusBadge status={item.validation_status} />
-                              {item.validation_reasons.map((reason, rIdx) => (
-                                <p key={rIdx} className="text-[11px] text-slate-600">
-                                  {reason}
-                                </p>
-                              ))}
+                              {showTechnical &&
+                                item.validation_reasons.map((reason, rIdx) => (
+                                  <p key={rIdx} className="text-[11px] text-slate-600">
+                                    {reason}
+                                  </p>
+                                ))}
                             </div>
                           </TableCell>
                         </TableRow>

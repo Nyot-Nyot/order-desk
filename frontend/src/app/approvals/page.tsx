@@ -91,8 +91,8 @@ export default function ApprovalsPage() {
 
   return (
     <AppShell
-      title="Approval Queue"
-      subtitle="Human authorization for policy-restricted orders and unverified customers"
+      title="Antrean Persetujuan"
+      subtitle="Persetujuan manajer/pemilik untuk pesanan bernilai besar atau pelanggan baru"
       actions={
         <Button
           size="sm"
@@ -101,22 +101,22 @@ export default function ApprovalsPage() {
           onPress={loadApprovals}
           isLoading={loading}
         >
-          Refresh
+          Muat Ulang
         </Button>
       }
     >
       <div className="space-y-4">
         <Tabs
-          aria-label="Approval status tabs"
+          aria-label="Filter status persetujuan"
           selectedKey={statusTab}
           onSelectionChange={(k) => setStatusTab(String(k))}
           variant="underlined"
           color="primary"
         >
-          <Tab key="pending" title="Pending" />
-          <Tab key="approved" title="Approved" />
-          <Tab key="rejected" title="Rejected" />
-          <Tab key="all" title="All" />
+          <Tab key="pending" title="Menunggu" />
+          <Tab key="approved" title="Disetujui" />
+          <Tab key="rejected" title="Ditolak" />
+          <Tab key="all" title="Semua" />
         </Tabs>
 
         {banner && (

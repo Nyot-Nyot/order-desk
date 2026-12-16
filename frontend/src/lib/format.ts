@@ -50,6 +50,49 @@ export function formatQuantity(qty: string | number | null | undefined): string 
   return Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, "");
 }
 
+export const HUMAN_STATUS_LABELS: Record<string, string> = {
+  completed: "Selesai",
+  valid: "Tervalidasi",
+  confirmed: "Disetujui Pelanggan",
+  approved: "Disetujui",
+  active: "Aktif",
+  inactive: "Nonaktif",
+  delivered: "Terkirim",
+  read: "Dibaca",
+  sent: "Terkirim",
+  open: "Ditangani AI",
+  waiting_customer: "Menunggu Pelanggan",
+  waiting_for_customer: "Menunggu Balasan Pelanggan",
+  waiting_for_approval: "Butuh Persetujuan",
+  pending: "Menunggu",
+  requires_clarification: "Butuh Klarifikasi",
+  partially_available: "Stok Terbatas",
+  human_takeover: "Ditangani Admin",
+  human_required: "Butuh Tinjauan Admin",
+  blocked: "Tertahan",
+  failed: "Gagal",
+  invalid: "Perlu Diperbaiki",
+  rejected: "Ditolak",
+  requires_human_review: "Perlu Verifikasi Toko",
+  source_unavailable: "Stok Sedang Dicek",
+  uncertain: "Menunggu Konfirmasi Sistem",
+  cancelled: "Dibatalkan",
+  expired: "Kedaluwarsa",
+  superseded: "Diganti Versi Baru",
+  closed: "Selesai",
+  draft: "Draf",
+  received: "Diterima",
+  agent: "Asisten AI",
+  user: "Admin",
+  customer: "Pelanggan",
+  system: "Sistem",
+};
+
+export function formatHumanStatus(status: string): string {
+  const key = status.trim().toLowerCase();
+  return HUMAN_STATUS_LABELS[key] ?? humanizeSnakeCase(status);
+}
+
 export function humanizeSnakeCase(value: string): string {
   return value
     .replaceAll("_", " ")

@@ -16,7 +16,12 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api, ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { formatCurrency, formatRelativeTime, humanizeSnakeCase } from "@/lib/format";
+import {
+  formatCurrency,
+  formatHumanStatus,
+  formatRelativeTime,
+  humanizeSnakeCase,
+} from "@/lib/format";
 import type { ActivityItem, ApprovalItem, DashboardSummary, ExceptionItem } from "@/types/api";
 
 export default function OverviewPage() {
@@ -68,8 +73,8 @@ export default function OverviewPage() {
 
   return (
     <AppShell
-      title="Operations Overview"
-      subtitle="Real-time visibility into WhatsApp order processing, exceptions, and approvals"
+      title="Ringkasan Operasional"
+      subtitle="Pantau pesanan WhatsApp, persetujuan, dan tindak lanjut hari ini"
       actions={
         <Button
           size="sm"
@@ -78,7 +83,7 @@ export default function OverviewPage() {
           onPress={loadOverview}
           isLoading={loading}
         >
-          Refresh
+          Muat Ulang
         </Button>
       }
     >
@@ -95,7 +100,7 @@ export default function OverviewPage() {
                 <CardBody className="p-5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold uppercase tracking-wider text-default-500">
-                      Orders Received Today
+                      Pesanan Masuk Hari Ini
                     </span>
                     <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50 text-primary">
                       <Inbox className="h-4 w-4" />
@@ -105,7 +110,7 @@ export default function OverviewPage() {
                     {summary?.orders_received_today ?? 0}
                   </p>
                   <p className="mt-1 text-xs text-default-500">
-                    {summary?.open_conversations ?? 0} active WhatsApp threads
+                    {summary?.open_conversations ?? 0} percakapan WhatsApp aktif
                   </p>
                 </CardBody>
               </Card>
@@ -116,7 +121,7 @@ export default function OverviewPage() {
                 <CardBody className="p-5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold uppercase tracking-wider text-default-500">
-                      Orders Completed
+                      Pesanan Selesai
                     </span>
                     <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-success-50 text-success">
                       <CheckCircle2 className="h-4 w-4" />
@@ -126,7 +131,7 @@ export default function OverviewPage() {
                     {summary?.sales_orders_created_today ?? 0}
                   </p>
                   <p className="mt-1 text-xs text-default-500">
-                    {completedTotal} total verified sales orders
+                    {completedTotal} total pesanan siap kirim
                   </p>
                 </CardBody>
               </Card>
@@ -137,7 +142,7 @@ export default function OverviewPage() {
                 <CardBody className="p-5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold uppercase tracking-wider text-default-500">
-                      Awaiting Confirmation
+                      Menunggu Konfirmasi
                     </span>
                     <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-warning-50 text-warning">
                       <Clock className="h-4 w-4" />
@@ -147,7 +152,7 @@ export default function OverviewPage() {
                     {awaitingCustomerCount}
                   </p>
                   <p className="mt-1 text-xs text-default-500">
-                    Clarifications &amp; sent quotations
+                    Klarifikasi &amp; penawaran terkirim
                   </p>
                 </CardBody>
               </Card>
@@ -158,7 +163,7 @@ export default function OverviewPage() {
                 <CardBody className="p-5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold uppercase tracking-wider text-default-500">
-                      Requires Attention
+                      Perlu Perhatian
                     </span>
                     <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-danger-50 text-danger">
                       <AlertTriangle className="h-4 w-4" />
@@ -168,7 +173,7 @@ export default function OverviewPage() {
                     {summary?.orders_needing_attention ?? 0}
                   </p>
                   <p className="mt-1 text-xs text-default-500">
-                    {summary?.pending_approvals ?? 0} pending approvals
+                    {summary?.pending_approvals ?? 0} menunggu persetujuan
                   </p>
                 </CardBody>
               </Card>
@@ -180,9 +185,9 @@ export default function OverviewPage() {
             <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-2">
               <CardHeader className="flex items-center justify-between border-b border-divider px-5 py-4">
                 <div>
-                  <h2 className="text-sm font-semibold text-foreground">Attention Required</h2>
+                  <h2 className="text-sm font-semibold text-foreground">Perlu Tindak Lanjut</h2>
                   <p className="text-xs text-default-500">
-                    Tasks waiting on clarification, human review, or internal approval
+                    Pesanan yang menunggu balasan pelanggan, tinjauan admin, atau persetujuan
                   </p>
                 </div>
                 <Button
@@ -193,14 +198,14 @@ export default function OverviewPage() {
                   color="primary"
                   endContent={<ArrowRight className="h-3.5 w-3.5" />}
                 >
-                  View all
+                  Lihat Semua
                 </Button>
               </CardHeader>
               <CardBody className="p-5">
                 {exceptions.length === 0 && pendingApprovals.length === 0 ? (
                   <EmptyState
-                    title="No items require attention"
-                    description="All active orders are progressing through automated validation and confirmation."
+                    title="Semua pesanan berjalan lancar"
+                    description="Belum ada pesanan yang membutuhkan tindakan manual saat ini."
                   />
                 ) : (
                   <div className="space-y-3">
@@ -212,17 +217,17 @@ export default function OverviewPage() {
                       >
                         <div className="min-w-0 space-y-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs font-semibold text-slate-900">
-                              {apr.task_number ?? apr.order_task_id.slice(0, 8)}
+                            <span className="text-sm font-semibold text-slate-900">
+                              {apr.customer_name ?? "Pelanggan"}
                             </span>
-                            <StatusBadge status="waiting_for_approval" label="Approval Required" />
+                            <StatusBadge status="waiting_for_approval" label="Butuh Persetujuan" />
                           </div>
                           <p className="truncate text-xs text-slate-700">
-                            {apr.customer_name ?? "Customer"} &mdash; {apr.reason}
+                            {apr.reason}
                           </p>
                         </div>
                         <span className="shrink-0 text-xs font-medium text-[#0F4C81]">
-                          Review &rarr;
+                          Tinjau &rarr;
                         </span>
                       </Link>
                     ))}
@@ -235,15 +240,13 @@ export default function OverviewPage() {
                       >
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-xs font-semibold text-slate-900">
-                              {item.task_number}
+                            <span className="text-sm font-semibold text-slate-900">
+                              {item.customer_name ?? "Pelanggan Baru (Belum Terdaftar)"}
                             </span>
                             <StatusBadge status={item.workflow_state} />
-                            <StatusBadge status={item.validation_status} />
                           </div>
                           <p className="truncate text-xs text-slate-600">
-                            {item.customer_name ?? "Unidentified Customer"}
-                            {item.attention_reason ? ` — ${item.attention_reason}` : ""}
+                            {item.attention_reason || "Perlu tindak lanjut tim"}
                           </p>
                         </div>
                         <div className="shrink-0 text-right">
@@ -265,43 +268,43 @@ export default function OverviewPage() {
             <Card shadow="sm" className="border border-divider bg-content1">
               <CardHeader className="border-b border-divider px-5 py-4">
                 <div>
-                  <h2 className="text-sm font-semibold text-foreground">Automation Performance</h2>
-                  <p className="text-xs text-default-500">Workflow throughput &amp; state breakdown</p>
+                  <h2 className="text-sm font-semibold text-foreground">Efisiensi Otomatisasi</h2>
+                  <p className="text-xs text-default-500">Proporsi pesanan diproses otomatis vs manual</p>
                 </div>
               </CardHeader>
               <CardBody className="space-y-5 p-5">
                 <div className="space-y-2">
                   <div className="flex justify-between text-xs">
-                    <span className="text-slate-600">Straight-Through Processing</span>
+                    <span className="text-slate-600">Diproses Otomatis Tanpa Kendala</span>
                     <span className="font-semibold text-slate-900">{stpRate}%</span>
                   </div>
-                  <Progress value={stpRate} color="success" size="sm" aria-label="STP Rate" />
+                  <Progress value={stpRate} color="success" size="sm" aria-label="Tingkat Otomatisasi" />
                 </div>
 
                 <div className="space-y-2">
                   <div className="flex justify-between text-xs">
-                    <span className="text-slate-600">Human Intervention Rate</span>
+                    <span className="text-slate-600">Butuh Bantuan Admin</span>
                     <span className="font-semibold text-slate-900">{interventionRate}%</span>
                   </div>
                   <Progress
                     value={interventionRate}
                     color="warning"
                     size="sm"
-                    aria-label="Human Intervention Rate"
+                    aria-label="Tingkat Tinjauan Admin"
                   />
                 </div>
 
                 <div className="space-y-2 pt-2 border-t border-slate-100">
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Workflow States ({totalTasks} total)
+                    Ringkasan Status ({totalTasks} pesanan)
                   </p>
                   {totalTasks === 0 ? (
-                    <p className="text-xs text-slate-500">No workflow tasks recorded yet.</p>
+                    <p className="text-xs text-slate-500">Belum ada pesanan masuk.</p>
                   ) : (
                     <div className="space-y-2">
                       {Object.entries(summary?.state_counts ?? {}).map(([state, count]) => (
                         <div key={state} className="flex items-center justify-between text-xs">
-                          <span className="text-slate-600">{humanizeSnakeCase(state)}</span>
+                          <span className="text-slate-600">{formatHumanStatus(state)}</span>
                           <span className="font-mono font-semibold text-slate-900">{count}</span>
                         </div>
                       ))}
@@ -316,9 +319,9 @@ export default function OverviewPage() {
           <Card shadow="sm" className="border border-divider bg-content1">
             <CardHeader className="flex items-center justify-between border-b border-divider px-5 py-4">
               <div>
-                <h2 className="text-sm font-semibold text-foreground">Live Order Activity</h2>
+                <h2 className="text-sm font-semibold text-foreground">Aktivitas Terbaru</h2>
                 <p className="text-xs text-default-500">
-                  Append-only system, AI agent, and operator audit events
+                  Catatan otomatis tindakan AI dan tim admin
                 </p>
               </div>
               <Button
@@ -329,14 +332,14 @@ export default function OverviewPage() {
                 color="primary"
                 endContent={<ArrowRight className="h-3.5 w-3.5" />}
               >
-                Full audit log
+                Semua Riwayat
               </Button>
             </CardHeader>
             <CardBody className="p-5">
               {activity.length === 0 ? (
                 <EmptyState
-                  title="No recent activity"
-                  description="System events and operator decisions will appear here as orders arrive."
+                  title="Belum ada aktivitas terbaru"
+                  description="Setiap pesan masuk dan pembaruan pesanan akan muncul di sini."
                 />
               ) : (
                 <div className="divide-y divide-slate-100">
@@ -346,12 +349,9 @@ export default function OverviewPage() {
                       className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                     >
                       <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                        <StatusBadge status={ev.actor_type} label={ev.actor_type.toUpperCase()} />
+                        <StatusBadge status={ev.actor_type} />
                         <span className="text-sm font-medium text-slate-900">
                           {humanizeSnakeCase(ev.action)}
-                        </span>
-                        <span className="font-mono text-xs text-slate-500">
-                          {ev.entity_type}:{ev.entity_id.slice(0, 14)}
                         </span>
                       </div>
                       <div className="flex items-center gap-3">
@@ -360,7 +360,7 @@ export default function OverviewPage() {
                             href={`/orders/${ev.order_task_id}`}
                             className="text-xs font-medium text-[#0F4C81] hover:underline"
                           >
-                            Open Order
+                            Buka Pesanan
                           </Link>
                         )}
                         <span className="font-mono text-[11px] text-slate-400">

@@ -175,8 +175,8 @@ export default function CustomersPage() {
 
   return (
     <AppShell
-      title="Customers"
-      subtitle="B2B distributor accounts, normalized WhatsApp numbers, and conflict flags"
+      title="Daftar Pelanggan"
+      subtitle="Akun pelanggan toko & distributor yang terhubung ke WhatsApp"
       actions={
         <div className="flex items-center gap-2">
           {canManage && (
@@ -188,7 +188,7 @@ export default function CustomersPage() {
                 startContent={<Plus className="h-3.5 w-3.5" />}
                 onPress={openCreateCustomer}
               >
-                Create Customer
+                Tambah Pelanggan
               </Button>
               <Button
                 size="sm"
@@ -202,7 +202,7 @@ export default function CustomersPage() {
                   setImportOpen(true);
                 }}
               >
-                Import CSV
+                Impor CSV
               </Button>
             </>
           )}
@@ -213,7 +213,7 @@ export default function CustomersPage() {
             onPress={loadCustomers}
             isLoading={loading}
           >
-            Refresh
+            Muat Ulang
           </Button>
         </div>
       }
@@ -222,7 +222,7 @@ export default function CustomersPage() {
         <Input
           value={search}
           onValueChange={setSearch}
-          placeholder="Search customer name, code, or WhatsApp number…"
+          placeholder="Cari nama toko, kode, atau nomor WhatsApp…"
           variant="bordered"
           size="sm"
           className="max-w-sm"

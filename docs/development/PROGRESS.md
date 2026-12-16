@@ -19,10 +19,10 @@
   (minta identitas toko) + tampilkan status ramah di dashboard.
 
 ### B. Human-friendly dashboard copy
-- [ ] Task 4: Audit & ganti copy teknis di halaman utama (login, overview, orders, order detail,
+- [x] Task 4: Audit & ganti copy teknis di halaman utama (login, overview, orders, order detail,
   conversations, exceptions, products, customers, settings) ke Bahasa Indonesia yang ramah.
   Sembunyikan SKU/UUID/ORD-TASK dari tampilan utama; pindah ke detail teknis yang bisa dibuka.
-- [ ] Task 5: Peta status internal → label manusia (mis. "Menunggu balasan pelanggan",
+- [x] Task 5: Peta status internal → label manusia (mis. "Menunggu balasan pelanggan",
   "Butuh persetujuan", "Ditangani admin") dengan warna/ikon konsisten.
 - [ ] Task 6: Tambah mode "Demo Booth" di dashboard: tombol simulasi pesan WhatsApp masuk,
   reset data demo aman, dan indikator status sistem (API/worker/bridge).

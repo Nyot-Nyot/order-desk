@@ -36,15 +36,15 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Overview", icon: LayoutDashboard, group: "operations" },
-  { href: "/orders", label: "Live Orders", icon: ShoppingCart, group: "operations" },
-  { href: "/conversations", label: "Conversations", icon: MessageSquare, group: "operations" },
-  { href: "/approvals", label: "Approval Queue", icon: CheckSquare, group: "operations" },
-  { href: "/exceptions", label: "Exceptions", icon: AlertTriangle, group: "operations" },
-  { href: "/customers", label: "Customers", icon: Users, group: "master" },
-  { href: "/products", label: "Products", icon: Package, group: "master" },
-  { href: "/activity", label: "Activity Logs", icon: Activity, group: "system" },
-  { href: "/settings", label: "Settings", icon: Settings, group: "system" },
+  { href: "/", label: "Ringkasan", icon: LayoutDashboard, group: "operations" },
+  { href: "/orders", label: "Pesanan Masuk", icon: ShoppingCart, group: "operations" },
+  { href: "/conversations", label: "Percakapan WA", icon: MessageSquare, group: "operations" },
+  { href: "/approvals", label: "Persetujuan", icon: CheckSquare, group: "operations" },
+  { href: "/exceptions", label: "Perlu Perhatian", icon: AlertTriangle, group: "operations" },
+  { href: "/customers", label: "Pelanggan", icon: Users, group: "master" },
+  { href: "/products", label: "Produk", icon: Package, group: "master" },
+  { href: "/activity", label: "Riwayat Aktivitas", icon: Activity, group: "system" },
+  { href: "/settings", label: "Pengaturan", icon: Settings, group: "system" },
 ];
 
 export function AppShell({
@@ -130,10 +130,10 @@ export function AppShell({
           </div>
         </Link>
 
-        <nav className="space-y-5" aria-label="Primary navigation">
-          {renderNavGroup("operations", "Operations")}
-          {renderNavGroup("master", "Master Data")}
-          {renderNavGroup("system", "Governance")}
+        <nav className="space-y-5" aria-label="Navigasi utama">
+          {renderNavGroup("operations", "Operasional")}
+          {renderNavGroup("master", "Data Toko")}
+          {renderNavGroup("system", "Sistem")}
         </nav>
       </div>
 
@@ -163,7 +163,7 @@ export function AppShell({
           startContent={<LogOut className="h-4 w-4" />}
           onPress={handleLogout}
         >
-          Sign out
+          Keluar
         </Button>
       </div>
     </div>

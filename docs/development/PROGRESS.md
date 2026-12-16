@@ -2,8 +2,9 @@
 
 ## Current Milestone
 
-- **Milestone:** Phase 10: Production Readiness & Live Operations (Tahap 2)
-- **Status:** Completed
+- **Milestone:** Phase 11: Live Demo & Free Deployment Readiness (Tahap 3)
+- **Status:** In progress
+- **Analysis:** [`docs/development/PHASE11_ANALYSIS.md`](development/PHASE11_ANALYSIS.md)
 
 ### Phase 9 Task Checklist (Tahap 1 — UI Polish & Operator Completeness)
 
@@ -23,6 +24,16 @@
 - [x] Task 5: Add production Dockerfiles (`api`, `worker`, `frontend`), structured request/correlation logging, and `/health/ready` DB readiness probe
 - [x] Task 6: Run full backend + frontend + Supabase security advisor + live browser smoke verification, update `PROGRESS.md` & `REFLECTION.md`
 
+### Phase 11 Task Checklist (Tahap 3 — Live Demo & Free Deployment Readiness)
+
+- [ ] Task 1: WhatsApp reliability layer — message templates, customer-service-window policy, and Meta Graph API error normalization
+- [ ] Task 2: WhatsApp Web bridge (zero-cost, no Meta approval) + Python gateway adapter + demo number allowlist
+- [ ] Task 3: PostgreSQL migration runner (`scripts/migrate.py`) and schema seeding for the deployed stack
+- [ ] Task 4: Complete production stack — `scheduler`, `caddy` (auto-TLS), `migrate`, and `bridge` services with healthchecks and config preflight
+- [ ] Task 5: Free-tier deployment runbooks, bootstrap/update/backup/restore scripts, and a complete `.env.example`
+- [ ] Task 6: One-command demo runner (`scripts/demo_up.sh` / `.ps1`) and presenter demo guide
+- [ ] Task 7: Final verification (backend + frontend + browser + bridge smoke) and `PROGRESS.md` / `REFLECTION.md` update
+
 ## Completed Milestones
 
 - Project Initialization & Stack Alignment (Git, GitHub `Nyot-Nyot/order-desk`, `uv`, HeroUI + Full Supabase docs)
@@ -39,9 +50,8 @@
 
 ## Pending Milestones (from TDD Section 20 & Product Completeness Roadmap)
 
-- None — MVP scope (Phase 1–10) is complete. Remaining work is deployment enablement:
-  provision Supabase Auth/Postgres credentials, Redis, WhatsApp Cloud API, and NVIDIA NIM in the
-  target environment, then run `docker compose up -d --build api worker frontend`.
+- [ ] Phase 11: Live Demo & Free Deployment Readiness (Tahap 3) — in progress
+- After Phase 11: deployment enablement only (provision free-tier accounts and run the stack).
 
 ## Known Blockers
 
@@ -51,3 +61,6 @@
   fake/mock adapters; the Supabase security advisor is approximated by
   `tests/unit/test_migration_security.py`, which statically asserts RLS coverage, per-operation
   policies, wrapped `auth.*` helpers, and pinned `search_path`.
+- WhatsApp Cloud API onboarding (Meta Business Account, phone number, template approval) needs the
+  user's own accounts and cannot be automated. Phase 11 adds a zero-cost WhatsApp Web bridge so a
+  real demo remains possible without Meta approval.

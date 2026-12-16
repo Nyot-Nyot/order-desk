@@ -23,6 +23,7 @@ from shared.logging import (
     new_request_id,
     reset_request_id,
 )
+from shared.preflight import blocking_issues, format_issues
 from shared.schemas.api import ApiResponse, fail, ok
 
 logger = get_logger("orderdesk.api")
@@ -77,6 +78,20 @@ async def request_context_middleware(
     return response
 
 
+def run_preflight(cfg: Settings) -> None:
+    """Abort startup when the configuration is unsafe for the target environment."""
+    issues = blocking_issues(cfg)
+    if not issues:
+        return
+    report = format_issues(issues)
+    raise RuntimeError(
+        "OrderDesk configuration preflight failed:\n"
+        f"{report}\n"
+        "Fix the environment variables above or run "
+        "`uv run python -m scripts.preflight` for details."
+    )
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the FastAPI application."""
     cfg = settings or get_settings()
@@ -84,6 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         level="DEBUG" if cfg.app_debug else "INFO",
         json_output=not cfg.app_debug,
     )
+    run_preflight(cfg)
     app = FastAPI(
         title=cfg.app_name,
         version="0.1.0",

@@ -151,6 +151,17 @@ def takeover_conversation(
     return ok(_to_detail(db, conv))
 
 
+@router.post("/{conversation_id}/release", response_model=ApiResponse[ConversationDetailOut])
+def release_conversation_takeover(
+    conversation_id: UUID,
+    user: Annotated[AuthenticatedUser, Depends(require_permission(Permission.VIEW_CONVERSATIONS))],
+    db: Annotated[Session, Depends(get_db)],
+) -> ApiResponse[ConversationDetailOut]:
+    """Release human takeover and return conversation to automated AI handling."""
+    conv = ConversationService(db).release_takeover(conversation_id, operator=user)
+    return ok(_to_detail(db, conv))
+
+
 @router.post("/{conversation_id}/messages", response_model=ApiResponse[MessageOut])
 def send_operator_message(
     conversation_id: UUID,

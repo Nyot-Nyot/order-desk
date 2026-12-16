@@ -77,6 +77,37 @@ class ConversationService:
         self._db.commit()
         return self.get_conversation(conv.id)
 
+    def release_takeover(
+        self,
+        conversation_id: UUID,
+        *,
+        operator: AuthenticatedUser,
+    ) -> ConversationModel:
+        """Return a human_takeover conversation back to automated AI handling."""
+        conv = self.get_conversation(conversation_id)
+        conv.status = "open"
+        self._repo.add_message(
+            MessageModel(
+                conversation_id=conv.id,
+                direction="outbound",
+                sender_type="system",
+                sender_id=str(operator.id),
+                message_type="text",
+                content={"text": f"AI assistant resumed by {operator.full_name}"},
+                delivery_status="delivered",
+                received_at=utc_now(),
+            )
+        )
+        self._audit.record(
+            actor_type=ActorType.USER,
+            actor_id=str(operator.id),
+            action="conversation.released_to_ai",
+            entity_type="conversation",
+            entity_id=str(conv.id),
+        )
+        self._db.commit()
+        return self.get_conversation(conv.id)
+
     def send_operator_message(
         self,
         conversation_id: UUID,

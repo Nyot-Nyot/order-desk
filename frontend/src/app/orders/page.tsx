@@ -7,6 +7,7 @@ import {
   Button,
   Chip,
   Input,
+  Switch,
   Tab,
   Table,
   TableBody,
@@ -49,6 +50,7 @@ function OrdersListContent() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [liveRefresh, setLiveRefresh] = useState(true);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 250);
@@ -79,20 +81,38 @@ function OrdersListContent() {
     void loadOrders();
   }, [loadOrders]);
 
+  useEffect(() => {
+    if (!liveRefresh || !token) return;
+    const interval = setInterval(() => {
+      void loadOrders();
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [liveRefresh, token, loadOrders]);
+
   return (
     <AppShell
       title="Live Orders"
       subtitle={`${total} order tasks tracked across workflow states`}
       actions={
-        <Button
-          size="sm"
-          variant="bordered"
-          startContent={<RefreshCw className="h-3.5 w-3.5" />}
-          onPress={loadOrders}
-          isLoading={loading}
-        >
-          Refresh
-        </Button>
+        <div className="flex items-center gap-3">
+          <Switch
+            size="sm"
+            isSelected={liveRefresh}
+            onValueChange={setLiveRefresh}
+            color="primary"
+          >
+            <span className="text-xs font-medium text-default-600">Live 5s</span>
+          </Switch>
+          <Button
+            size="sm"
+            variant="bordered"
+            startContent={<RefreshCw className="h-3.5 w-3.5" />}
+            onPress={loadOrders}
+            isLoading={loading}
+          >
+            Refresh
+          </Button>
+        </div>
       }
     >
       <div className="space-y-4">

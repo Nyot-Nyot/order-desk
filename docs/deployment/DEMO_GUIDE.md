@@ -63,12 +63,26 @@ Open these in two browser windows side by side:
 - <http://127.0.0.1:3000/conversations> — the WhatsApp inbox
 - <http://127.0.0.1:3000/orders> — the order pipeline
 
-### 0.4 Built-in Mode Demo Booth (Tanpa HP / Saat Offline)
+### 0.4 Built-in Mode Demo Booth & WhatsApp Nyata (Live Public URL)
 
-Di halaman **Ringkasan Operasional** (`/`) dan **Percakapan WA** (`/conversations`), klik tombol **Simulasi Chat WA** untuk membuka **Mode Demo Booth**:
-- Pilih pengirim preset (**Toko Makmur**, **Toko Jaya** untuk kasus produk ambigu, **Toko Sinar** untuk stok terbatas, atau **Nomor Baru**).
-- Klik salah satu skenario cepat atau ketik pesan order bebas, lalu klik **Kirim Simulasi WhatsApp**.
-- Gunakan tombol **Reset Data Demo** kapan saja untuk mengembalikan dataset demo ke kondisi awal.
+Di dashboard live (<https://orderdesk-web.vercel.app>), presenter dapat memilih dua mode demo:
+
+1. **Simulasi Cepat (Tanpa HP / Saat Sinyal Bermasalah):**
+   - Klik tombol **Simulasi Chat WA** di halaman **Ringkasan Operasional** (`/`) atau **Percakapan WA** (`/conversations`).
+   - Pilih pengirim preset (**Toko Makmur**, **Toko Jaya**, **Toko Sinar**, atau **Nomor Baru**), klik skenario cepat atau ketik pesan order bebas, lalu klik **Kirim Simulasi WhatsApp**.
+   - Gunakan tombol **Reset Data Demo** kapan saja untuk mengembalikan dataset demo ke kondisi awal.
+
+2. **WhatsApp Nyata Langsung dari HP Pengunjung (Live Bridge + Vercel):**
+   - Jalankan skrip 1-perintah di laptop demo:
+     ```powershell
+     .\scripts\whatsapp_live.ps1 -AutoConfigure
+     # Linux/macOS: AUTO_CONFIGURE=1 ./scripts/whatsapp_live.sh
+     ```
+   - Skrip menyalakan `apps/whatsapp-bridge` (dilindungi `X-Bridge-Secret`) + Cloudflare Quick Tunnel HTTPS dan otomatis menghubungkannya ke `https://orderdesk-api-tau.vercel.app`.
+   - Buka **Pengaturan** (`/settings`) → **WhatsApp Langsung (Live Demo Bridge)** (atau tab **WhatsApp Nyata (HP)** di modal **Simulasi Chat WA**), lalu scan **QR Code** dengan HP WhatsApp demo (`WhatsApp → Perangkat Tertaut → Tautkan Perangkat`).
+   - Pengunjung booth dapat langsung memindai / klik tautan `wa.me` dan mengirim pesan seperti:
+     - `"Halo, pesan Beras Premium 5 kg 2 karung"` → jika nomor baru, balas `"Nama Toko: Toko Uji"` → penawaran Rupiah otomatis dikirim ke WhatsApp mereka → balas `"Setuju"` untuk langsung menerbitkan Sales Order.
+   - Admin juga bisa mengklik **Daftarkan & Proses Order** langsung di panel kanan `/conversations` untuk mendaftarkan pengunjung baru dalam 1 klik.
 
 ---
 

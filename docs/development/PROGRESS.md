@@ -2,17 +2,17 @@
 
 ## Current Milestone
 
-- **Milestone:** Phase 6: Messaging Integration
-- **Status:** Completed (Paused before Phase 7 per user instruction)
+- **Milestone:** Phase 8: Evaluation and Hardening
+- **Status:** In Progress
 
-### Phase 6 Task Checklist
+### Phase 8 Task Checklist
 
-- [x] Task 1: Create Phase 6 Supabase SQL migration (`conversations`, `messages`, `order_tasks.conversation_id` FK) and verify via Supabase MCP
-- [x] Task 2: Implement WhatsApp adapter (`modules/integrations/whatsapp/`) with HMAC signature validation, payload normalization, and mock/cloud senders
-- [x] Task 3: Implement `modules/conversations` & `modules/messaging` (idempotent intake, conversation correlation, operator takeover, delivery status updates)
-- [x] Task 4: Implement WhatsApp webhook (`/api/v1/webhooks/whatsapp`), Conversations (`/api/v1/conversations*`), and Dashboard summary/exceptions/activity (`/api/v1/dashboard/*`) endpoints
-- [x] Task 5: Write integration tests for webhook verification, signature checks, duplicate external_message_id deduplication, end-to-end WhatsApp order -> quotation -> confirmation -> sales order, and operator takeover
-- [x] Task 6: Run full test suite, Ruff lint/format, Mypy typecheck, verify Phase 6 criteria, and record reflection
+- [ ] Task 1: Build deterministic Demo Dataset seeder (`scripts/seed_demo.py`) with 100 products, 20 customers, aliases, unit conversions, price lists, inventory records, and demo users/orders
+- [ ] Task 2: Implement AI Evaluation suite (`tests/agent/test_ai_evaluation_metrics.py`) measuring SKU matching accuracy (>=95%), quantity extraction (>=95%), price accuracy (100%), ambiguity detection, and prompt injection resistance
+- [ ] Task 3: Implement full End-to-End Scenarios A–G suite (`tests/e2e/test_prd_scenarios.py`) covering all 7 PRD Section 12 MVP acceptance scenarios
+- [ ] Task 4: Implement Failure Simulation & Durable Recovery tests (`tests/workflow/test_failure_simulation.py`) covering AI outage/timeout, WhatsApp delivery failure, duplicate events, worker crash/resumption, timeout expiration, approval rejection, and DB rollback
+- [ ] Task 5: Implement Performance benchmark & Security review tests (`tests/integration/test_performance_and_security.py`) verifying PRD 10.2 latency targets and TDD 13 security/RBAC/audit invariants
+- [ ] Task 6: Run full backend + frontend verification suite, generate evaluation report, update `PROGRESS.md` & `REFLECTION.md`, and finalize MVP
 
 ## Completed Milestones
 
@@ -23,10 +23,10 @@
 - Phase 4: Durable Workflow (`workflow_events`, `tool_executions`, `outbox_events`, `audit_logs`, state machine, resumption, timeout, Celery tasks)
 - Phase 5: Transaction Lifecycle (`quotations`, `customer_confirmations`, `approvals`, `sales_orders`, `sales_order_items`)
 - Phase 6: Messaging Integration (`conversations`, `messages`, WhatsApp Cloud/Mock adapter, HMAC signature validation, webhook deduplication, operator takeover, `/dashboard/*` summary/exceptions/activity APIs)
+- Phase 7: Dashboard (Next.js 15 + TypeScript + HeroUI web console under `frontend/`, FastAPI CORS, non-prod `LocalDemoAuthGateway`, `/orders/{id}/quotations` + enriched responses, Overview, Live Orders, Order Detail, 3-panel Conversations, Approval Queue, Exceptions, Customers, Products, Activity Logs, Settings)
 
 ## Pending Milestones (from TDD Section 20)
 
-- [ ] Phase 7: Dashboard
 - [ ] Phase 8: Evaluation and Hardening
 
 ## Known Blockers

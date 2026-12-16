@@ -41,6 +41,14 @@ class Settings(BaseSettings):
     quotation_validity_hours: int = 48
     auto_approve_max_total: Decimal = Decimal("5000000.00")
 
+    # WhatsApp Business Platform
+    whatsapp_mode: str = "mock"
+    whatsapp_verify_token: str = "orderdesk-verify-token"
+    whatsapp_access_token: str = ""
+    whatsapp_app_secret: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_api_version: str = "v21.0"
+
     # AI Provider
     ai_provider: str = "mock"
     ai_api_key: str = ""

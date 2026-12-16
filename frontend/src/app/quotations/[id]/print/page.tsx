@@ -46,8 +46,8 @@ function PrintQuotationContent() {
 
   return (
     <AppShell
-      title="Print Quotation"
-      subtitle="Printer-friendly quotation copy"
+      title="Cetak Penawaran"
+      subtitle="Salinan cetak ramah printer"
       actions={
         <div className="flex items-center gap-3">
           <Button
@@ -57,7 +57,7 @@ function PrintQuotationContent() {
             onPress={handlePrint}
             isLoading={loading}
           >
-            Print
+            Cetak
           </Button>
         </div>
       }
@@ -82,12 +82,12 @@ function PrintQuotationContent() {
         <div className="flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Quotation Lookup
+              Pencarian Penawaran
             </p>
             <Input
               value={quotationId ?? ""}
               onValueChange={setQuotationId}
-              placeholder="Quotation ID"
+              placeholder="ID Penawaran"
               size="sm"
               variant="bordered"
               className="w-64"
@@ -99,7 +99,7 @@ function PrintQuotationContent() {
             />
           </div>
           <p className="text-xs text-slate-500">
-            Enter a quotation ID to open its printable copy.
+            Masukkan ID penawaran di atas untuk memuat dan mencetak detailnya.
           </p>
         </div>
       </div>
@@ -119,10 +119,10 @@ function PrintQuotationContent() {
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  OrderDesk Quotation
+                  Penawaran OrderDesk
                 </h2>
                 <p className="text-xs text-slate-500">
-                  B2B Sales Quotation &middot; {formatDateTime(quotation.created_at)}
+                  Penawaran Jual B2B &middot; {formatDateTime(quotation.created_at)}
                 </p>
               </div>
               <div className="flex flex-col items-end sm:text-right gap-1">
@@ -144,49 +144,49 @@ function PrintQuotationContent() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Quotation Details
+                  Detail Penawaran
                 </p>
                 <div className="space-y-1.5 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Quotation ID</span>
+                    <span className="text-slate-600">ID Penawaran</span>
                     <span className="font-mono">{quotation.id}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Version</span>
+                    <span className="text-slate-600">Versi</span>
                     <span>{quotation.version}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Order Task</span>
+                    <span className="text-slate-600">Tugas Pesanan</span>
                     <span className="font-mono">{quotation.order_task_id}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Currency</span>
+                    <span className="text-slate-600">Mata Uang</span>
                     <span>{quotation.currency}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Valid Until</span>
+                    <span className="text-slate-600">Berlaku Hingga</span>
                     <span>
                       {quotation.valid_until ? formatDateTime(quotation.valid_until) : "—"}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Sent At</span>
+                    <span className="text-slate-600">Dikirim Pada</span>
                     <span>{quotation.sent_at ? formatDateTime(quotation.sent_at) : "—"}</span>
                   </div>
                 </div>
               </div>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Customer
+                  Pelanggan
                 </p>
                 <div className="space-y-1.5 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Customer ID</span>
+                    <span className="text-slate-600">ID Pelanggan</span>
                     <span className="font-mono">{quotation.customer_id}</span>
                   </div>
                   {quotation.delivery_address && (
                     <div className="flex justify-between">
-                      <span className="text-slate-600">Delivery Address</span>
+                      <span className="text-slate-600">Alamat Pengiriman</span>
                       <span className="max-w-xs break-words">{quotation.delivery_address}</span>
                     </div>
                   )}
@@ -198,11 +198,11 @@ function PrintQuotationContent() {
               <table className="w-full text-sm text-left">
                 <thead className="bg-default-100/80 text-default-600 font-semibold text-xs uppercase tracking-wider">
                   <tr>
-                    <th className="px-4 py-3">#</th>
-                    <th className="px-4 py-3">Product</th>
-                    <th className="px-4 py-3 text-right">Qty</th>
-                    <th className="px-4 py-3 text-right">Unit</th>
-                    <th className="px-4 py-3 text-right">Unit Price</th>
+                    <th className="px-4 py-3">No.</th>
+                    <th className="px-4 py-3">Produk</th>
+                    <th className="px-4 py-3 text-right">Jumlah</th>
+                    <th className="px-4 py-3 text-right">Satuan</th>
+                    <th className="px-4 py-3 text-right">Harga Satuan</th>
                     <th className="px-4 py-3 text-right">Subtotal</th>
                   </tr>
                 </thead>
@@ -244,13 +244,13 @@ function PrintQuotationContent() {
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-2 text-right w-64 text-slate-600">Discount</td>
+                    <td className="px-4 py-2 text-right w-64 text-slate-600">Diskon</td>
                     <td className="px-4 py-2 text-right font-mono text-slate-900">
                       {formatCurrency(quotation.discount_amount, quotation.currency)}
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-2 text-right w-64 text-slate-600">Tax</td>
+                    <td className="px-4 py-2 text-right w-64 text-slate-600">Pajak</td>
                     <td className="px-4 py-2 text-right font-mono text-slate-900">
                       {formatCurrency(quotation.tax_amount, quotation.currency)}
                     </td>
@@ -268,7 +268,7 @@ function PrintQuotationContent() {
             {quotation.confirmations.length > 0 && (
               <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-3">
-                  Customer Confirmations
+                  Konfirmasi Pelanggan
                 </p>
                 <div className="space-y-2">
                   {quotation.confirmations.map((c) => (
@@ -277,18 +277,18 @@ function PrintQuotationContent() {
                       className="rounded-lg border border-slate-100 p-2.5 text-xs"
                     >
                       <div className="flex justify-between text-slate-700">
-                        <span className="font-semibold">Decision</span>
+                        <span className="font-semibold">Keputusan</span>
                         <span className="capitalize">{c.decision}</span>
                       </div>
                       {c.raw_response && (
                         <div className="flex justify-between text-slate-600">
-                          <span>Raw Response</span>
+                          <span>Respons Mentah</span>
                           <span className="truncate max-w-xs">{c.raw_response}</span>
                         </div>
                       )}
                       {c.confirmed_at && (
                         <div className="flex justify-between text-slate-600">
-                          <span>Confirmed At</span>
+                          <span>Dikonfirmasi Pada</span>
                           <span className="font-mono">{formatDateTime(c.confirmed_at)}</span>
                         </div>
                       )}

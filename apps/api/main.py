@@ -1,14 +1,16 @@
 """FastAPI application factory, middleware, and exception handlers."""
 
 import time
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Request, status
+from fastapi import Depends, FastAPI, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from apps.api.routes import api_v1_router
 from shared.config import Settings, get_settings
@@ -26,6 +28,55 @@ from shared.schemas.api import ApiResponse, fail, ok
 logger = get_logger("orderdesk.api")
 
 
+async def request_context_middleware(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
+    """Attach a correlation id to every request and log the outcome.
+
+    Unhandled failures are converted into the standard error envelope here so that
+    clients still receive CORS headers and a machine-readable error code.
+    """
+    request_id = request.headers.get("X-Request-ID") or new_request_id()
+    token = bind_request_id(request_id)
+    started = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        duration_ms = round((time.perf_counter() - started) * 1000, 2)
+        logger.exception(
+            "request_failed",
+            extra={
+                "method": request.method,
+                "path": request.url.path,
+                "duration_ms": duration_ms,
+                "request_id": request_id,
+            },
+        )
+        body = fail(
+            code="INTERNAL_SERVER_ERROR",
+            message="Unexpected server error",
+        )
+        error_response = JSONResponse(status_code=500, content=body.model_dump())
+        error_response.headers["X-Request-ID"] = request_id
+        return error_response
+    finally:
+        reset_request_id(token)
+    duration_ms = round((time.perf_counter() - started) * 1000, 2)
+    logger.info(
+        "request_completed",
+        extra={
+            "method": request.method,
+            "path": request.url.path,
+            "status_code": response.status_code,
+            "duration_ms": duration_ms,
+            "request_id": request_id,
+        },
+    )
+    response.headers["X-Request-ID"] = request_id
+    return response
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the FastAPI application."""
     cfg = settings or get_settings()
@@ -39,6 +90,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         debug=cfg.app_debug,
     )
 
+    # Registered first so the CORS middleware ends up outermost and can decorate
+    # every response, including error responses produced by the logging middleware.
+    app.add_middleware(BaseHTTPMiddleware, dispatch=request_context_middleware)
     if cfg.cors_origins_list:
         app.add_middleware(
             CORSMiddleware,
@@ -47,40 +101,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_methods=["*"],
             allow_headers=["*"],
         )
-
-    @app.middleware("http")
-    async def request_context_middleware(request: Request, call_next):  # type: ignore[no-untyped-def]
-        """Attach a correlation id to every request and log the outcome."""
-        request_id = request.headers.get("X-Request-ID") or new_request_id()
-        token = bind_request_id(request_id)
-        started = time.perf_counter()
-        try:
-            response = await call_next(request)
-        except Exception:
-            logger.exception(
-                "request_failed",
-                extra={
-                    "method": request.method,
-                    "path": request.url.path,
-                    "request_id": request_id,
-                },
-            )
-            raise
-        finally:
-            reset_request_id(token)
-        duration_ms = round((time.perf_counter() - started) * 1000, 2)
-        logger.info(
-            "request_completed",
-            extra={
-                "method": request.method,
-                "path": request.url.path,
-                "status_code": response.status_code,
-                "duration_ms": duration_ms,
-                "request_id": request_id,
-            },
-        )
-        response.headers["X-Request-ID"] = request_id
-        return response
 
     @app.exception_handler(AppError)
     async def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:

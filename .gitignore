@@ -89,4 +89,4 @@ Desktop.ini
 !.vscode/extensions.json
 
 .vercel
-.env*
+.env.local

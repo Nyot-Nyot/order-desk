@@ -14,13 +14,13 @@ import {
   ModalHeader,
   Switch,
   Tab,
+  Tabs,
   Table,
   TableBody,
   TableCell,
   TableColumn,
   TableHeader,
   TableRow,
-  Tabs,
 } from "@heroui/react";
 import { AlertTriangle, ExternalLink, Plus, RefreshCw, Search } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -161,7 +161,7 @@ function OrdersListContent() {
             onValueChange={setLiveRefresh}
             color="primary"
           >
-            <span className="text-xs font-medium text-slate-600">Otomatis 5 detik</span>
+            <span className="text-xs font-medium text-default-500">Otomatis 5 detik</span>
           </Switch>
           {canCreateDraft && (
             <Button
@@ -207,7 +207,7 @@ function OrdersListContent() {
             variant="bordered"
             size="sm"
             className="w-full lg:w-72"
-            startContent={<Search className="h-4 w-4 text-slate-400" />}
+            startContent={<Search className="h-4 w-4 text-default-400" />}
             isClearable
             onClear={() => setSearch("")}
           />
@@ -247,14 +247,14 @@ function OrdersListContent() {
                     <div>
                       <Link
                         href={`/orders/${order.id}`}
-                        className="text-sm font-semibold text-slate-900 hover:underline"
+                        className="text-sm font-semibold text-foreground hover:underline"
                       >
                         {order.customer_name ?? "Pelanggan baru (belum terdaftar)"}
                       </Link>
                       {order.requires_attention && (
                         <Chip
                           size="sm"
-                          color="warning"
+                          color="danger"
                           variant="dot"
                           className="ml-2 border-none text-[11px]"
                         >
@@ -264,17 +264,17 @@ function OrdersListContent() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <span className="font-mono text-xs text-slate-500">
+                    <span className="font-mono text-xs text-default-500 whitespace-nowrap">
                       {order.task_number}
                     </span>
                   </TableCell>
-                  <TableCell className="text-sm text-slate-700">
+                  <TableCell className="text-sm text-default-600">
                     {order.draft?.items.length ?? 0} item
                   </TableCell>
-                  <TableCell className="font-mono text-sm font-medium text-slate-900">
+                  <TableCell className="font-mono text-sm font-semibold text-foreground">
                     {formatCurrency(order.draft?.total_amount, order.draft?.currency)}
                   </TableCell>
-                  <TableCell className="text-xs text-slate-500">
+                  <TableCell className="text-xs text-default-500">
                     {formatDateTime(order.created_at)}
                   </TableCell>
                   <TableCell>
@@ -283,7 +283,7 @@ function OrdersListContent() {
                       {order.attention_reason && (
                         <span
                           title={order.attention_reason}
-                          className="flex items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900"
+                          className="flex items-center gap-1 rounded-md bg-warning-50 px-2 py-1 text-xs text-warning-900"
                         >
                           <AlertTriangle className="h-3 w-3" />
                           {order.attention_reason.length > 20
@@ -322,8 +322,8 @@ function OrdersListContent() {
         <ModalContent>
           <ModalHeader className="flex items-center justify-between">
             <div>
-              <p className="text-base font-semibold text-slate-900">Buat Draft Pesanan</p>
-              <p className="text-xs text-slate-500">
+              <p className="text-base font-semibold text-foreground">Buat Draft Pesanan</p>
+              <p className="text-xs text-default-500">
                 Buat dan validasi secara deterministik draft pesanan baru.
               </p>
             </div>
@@ -332,7 +332,7 @@ function OrdersListContent() {
             <form onSubmit={handleCreateDraft} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="col-span-3 sm:col-span-2">
-                  <label className="text-xs font-semibold text-slate-500 block mb-1.5">
+                  <label className="text-xs font-semibold text-default-500 block mb-1.5">
                     Pelanggan (kode, nama, atau WhatsApp)
                   </label>
                   <Input
@@ -344,7 +344,7 @@ function OrdersListContent() {
                   />
                 </div>
                 <div className="col-span-3 sm:col-span-1">
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-default-400 block mb-1.5">
                     Nomor WhatsApp
                   </label>
                   <Input
@@ -356,7 +356,7 @@ function OrdersListContent() {
                   />
                 </div>
                 <div className="col-span-3">
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-default-400 block mb-1.5">
                     Alamat Pengiriman
                   </label>
                   <Input
@@ -371,7 +371,7 @@ function OrdersListContent() {
 
               <div className="border-t border-divider pt-3">
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-xs font-semibold text-slate-500">
+                  <p className="text-xs font-semibold text-default-500">
                     Item draft ({draftItems.length})
                   </p>
                   <Button

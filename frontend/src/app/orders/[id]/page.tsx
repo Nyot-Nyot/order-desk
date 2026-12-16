@@ -107,7 +107,7 @@ export default function OrderDetailPage() {
         }
       }
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "Failed to load order detail");
+      setError(err instanceof ApiClientError ? err.message : "Gagal memuat detail pesanan");
     } finally {
       setLoading(false);
     }
@@ -130,7 +130,7 @@ export default function OrderDetailPage() {
     } catch (err) {
       setActionBanner({
         type: "error",
-        text: err instanceof ApiClientError ? err.message : "Action failed",
+        text: err instanceof ApiClientError ? err.message : "Tindakan gagal",
       });
     } finally {
       setBusyAction(null);
@@ -165,7 +165,7 @@ export default function OrderDetailPage() {
         })),
       });
       setEditModalOpen(false);
-      return "Order draft updated and re-validated deterministically.";
+      return "Draft pesanan diperbarui dan divalidasi kembali.";
     });
   };
 
@@ -177,82 +177,75 @@ export default function OrderDetailPage() {
 
   return (
     <AppShell
-      title={order ? `Order ${order.task_number}` : "Order Detail"}
-      subtitle={
-        order
-          ? `${order.customer_name ?? "Unidentified Customer"} · Created ${formatDateTime(order.created_at)}`
-          : "Inspect draft validation, quotations, and audit timeline"
-      }
-      actions={
-        <div className="flex items-center gap-2">
-          <Button
-            as={Link}
-            href="/orders"
-            size="sm"
-            variant="light"
-            startContent={<ArrowLeft className="h-3.5 w-3.5" />}
-          >
-            Back to Orders
-          </Button>
-          <Button
-            size="sm"
-            variant="bordered"
-            startContent={<RefreshCw className="h-3.5 w-3.5" />}
-            onPress={loadOrderDetail}
-            isLoading={loading}
-          >
-            Refresh
-          </Button>
-        </div>
-      }
-    >
+      title={order ? `Pesanan ${order.task_number}` : "Detail Pesanan"}
+      subtitle={order
+        ? `${order.customer_name ?? "Pelanggan baru (belum terdaftar)"} · Dibuat ${formatDateTime(order.created_at)}`
+        : "Periksa validasi draft, penawaran, dan Timeline audit"}>
+      {order ? (
+        <>
+          <div className="flex items-center gap-2">
+            <Button
+              as={Link}
+              href="/orders"
+              size="sm"
+              variant="flat"
+              startContent={<ArrowLeft className="h-4 w-4" />}
+            >
+              Kembali ke Pesanan
+            </Button>
+            <Button
+              size="sm"
+              variant="bordered"
+              startContent={<RefreshCw className="h-4 w-4" />}
+              onPress={loadOrderDetail}
+              isLoading={loading}
+            >
+              Muat Ulang
+            </Button>
+          </div>
+        </>
+      ) : null}
+
       {loading && !order ? (
-        <LoadingState message="Loading order details…" />
+        <LoadingState message="Memuat detail pesanan…" />
       ) : error ? (
         <ErrorState message={error} onRetry={loadOrderDetail} />
       ) : order ? (
         <div className="space-y-6">
           {actionBanner && (
-            <div
-              className={`rounded-xl border px-4 py-3 text-sm ${
-                actionBanner.type === "success"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                  : "border-red-200 bg-red-50 text-red-900"
-              }`}
-            >
+            <div className="rounded-lg border border-divider bg-content1 px-4 py-3 text-sm text-default-600">
               {actionBanner.text}
             </div>
           )}
 
           {order.requires_attention && (
-            <Card shadow="sm" className="border border-warning-200 bg-warning-50/70">
+            <Card className="border border-divider bg-content1 rounded-xl">
               <CardBody className="flex flex-row items-start gap-3 p-4">
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-default-500" />
                 <div className="space-y-1">
-                  <p className="text-sm font-semibold text-amber-950">
+                  <p className="text-sm font-semibold text-slate-900">
                     Membutuhkan Tinjauan Admin
                   </p>
-                  <p className="text-xs text-amber-900">
+                  <p className="text-xs text-slate-600">
                     {order.attention_reason ||
-                      "This workflow requires human review or clarification before proceeding."}
+                      "Workflow ini memerlukan tinjauan atau klarifikasi dari admin sebelum melanjutkan."}
                   </p>
                 </div>
               </CardBody>
             </Card>
           )}
 
-          {/* Finalized Sales Order vs Order Draft separation (PRD FR-DASH-03) */}
           {salesOrder && (
-            <Card shadow="sm" className="border-2 border-success/60 bg-success-50/40">
-              <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-200/70 px-5 py-4">
-                <div className="flex items-center gap-2.5">
-                  <ShieldCheck className="h-5 w-5 text-emerald-700" />
+            <Card className="border border-divider bg-content1 rounded-xl">
+              <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b border-divider px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-5 w-5 text-default-600" />
                   <div>
-                    <h2 className="text-sm font-semibold text-emerald-950">
-                      Verified Sales Order: {salesOrder.order_number}
+                    <h2 className="text-sm font-semibold text-slate-900">
+                      Pesanan Penjualan: {salesOrder.order_number}
                     </h2>
-                    <p className="font-mono text-[11px] text-emerald-800">
-                      Idempotency Key: {salesOrder.idempotency_key}
+                    <p className="font-mono text-[11px] text-slate-500">
+                      Kunci Idempotensi: {salesOrder.idempotency_key}
                     </p>
                   </div>
                 </div>
@@ -266,32 +259,32 @@ export default function OrderDetailPage() {
                       onPress={() =>
                         runAction("reconcile", async () => {
                           await api.reconcileSalesOrder(token!, order.id);
-                          return "Sales order reconciliation completed.";
+                          return "Rekonsiliasi pesanan penjualan selesai.";
                         })
                       }
                     >
-                      Reconcile Timeout
+                      Ulangi Waktu Tunggu
                     </Button>
                   )}
                 </div>
               </CardHeader>
-              <CardBody className="space-y-3 p-5">
+              <CardBody className="space-y-3 p-4">
                 <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
                   <div>
-                    <span className="text-slate-500">Created At</span>
+                    <span className="text-slate-500">Dibuat Pada</span>
                     <p className="font-medium text-slate-900">
                       {formatDateTime(salesOrder.created_at)}
                     </p>
                   </div>
                   <div>
-                    <span className="text-slate-500">Delivery Address</span>
-                    <p className="font-medium text-slate-900">
-                      {salesOrder.delivery_address || "—"}
+                    <span className="text-slate-500">Alamat Pengiriman</span>
+                    <p className="text-sm text-slate-800">
+                      {salesOrder.delivery_address || "Belum ditentukan"}
                     </p>
                   </div>
                   <div>
-                    <span className="text-slate-500">Grand Total</span>
-                    <p className="font-mono text-base font-semibold text-emerald-900">
+                    <span className="text-slate-500">Total Keseluruhan</span>
+                    <p className="font-mono text-base font-semibold text-slate-900">
                       {formatCurrency(salesOrder.total_amount, salesOrder.currency)}
                     </p>
                   </div>
@@ -300,10 +293,9 @@ export default function OrderDetailPage() {
             </Card>
           )}
 
-          {/* Top Metadata + Contextual Actions */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-2">
-              <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-5 py-4">
+            <Card className="border border-divider bg-content1 rounded-xl lg:col-span-2">
+              <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-3">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900">Informasi Pesanan</h2>
                   <p className="text-xs text-slate-500">
@@ -314,11 +306,11 @@ export default function OrderDetailPage() {
                   <StatusBadge status={order.workflow_state} size="md" />
                 </div>
               </CardHeader>
-              <CardBody className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
+              <CardBody className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2">
                 <div>
                   <p className="text-xs text-slate-500">Pelanggan</p>
                   <p className="text-sm font-semibold text-slate-900">
-                    {order.customer_name ?? "Pelanggan Baru (Belum Terdaftar)"}
+                    {order.customer_name ?? "Pelanggan baru (belum terdaftar)"}
                   </p>
                 </div>
                 <div>
@@ -338,9 +330,9 @@ export default function OrderDetailPage() {
                   {order.conversation_id ? (
                     <Link
                       href={`/conversations?id=${order.conversation_id}`}
-                      className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0F4C81] hover:underline"
+                      className="inline-flex items-center gap-1.5 text-sm font-medium text-default-600 hover:underline"
                     >
-                      <MessageSquare className="h-3.5 w-3.5" />
+                      <MessageSquare className="h-4 w-4" />
                       Buka Chat Pelanggan
                     </Link>
                   ) : (
@@ -350,27 +342,26 @@ export default function OrderDetailPage() {
               </CardBody>
             </Card>
 
-            {/* Workflow Actions Card */}
-            <Card shadow="sm" className="border border-divider bg-content1">
-              <CardHeader className="border-b border-divider px-5 py-4">
-                <h2 className="text-sm font-semibold text-slate-900">Workflow Actions</h2>
+            <Card className="border border-divider bg-content1 rounded-xl">
+              <CardHeader className="border-b border-divider px-4 py-3">
+                <h2 className="text-sm font-semibold text-slate-900">Tindakan Workflow</h2>
               </CardHeader>
-              <CardBody className="space-y-2.5 p-5">
+              <CardBody className="space-y-3 p-4">
                 {!canEditDraft && (
                   <p className="text-xs text-slate-500">
-                    Your role has read-only access to order actions.
+                    Peran Anda memiliki akses hanya-baca untuk tindakan pesanan.
                   </p>
                 )}
 
                 {canEditDraft && !isTerminal && order.draft && (
                   <Button
                     size="sm"
-                    variant="bordered"
+                    variant="flat"
                     className="w-full justify-start"
                     startContent={<Edit3 className="h-4 w-4" />}
                     onPress={openEditModal}
                   >
-                    Edit Draft Items / Address
+                    Edit Item Draft / Alamat
                   </Button>
                 )}
 
@@ -387,11 +378,11 @@ export default function OrderDetailPage() {
                       onPress={() =>
                         runAction("gen_qt", async () => {
                           const qt = await api.generateQuotation(token!, order.id);
-                          return `Generated quotation ${qt.quotation_number} (v${qt.version}).`;
+                          return `Penawaran ${qt.quotation_number} (v${qt.version}) dibuat.`;
                         })
                       }
                     >
-                      Generate Quotation Version
+                      Buat Versi Penawaran
                     </Button>
                   )}
 
@@ -402,17 +393,18 @@ export default function OrderDetailPage() {
                     <Button
                       size="sm"
                       color="primary"
+                      variant="flat"
                       className="w-full justify-start"
                       startContent={<Send className="h-4 w-4" />}
                       isLoading={busyAction === "send_qt"}
                       onPress={() =>
                         runAction("send_qt", async () => {
                           const qt = await api.sendQuotation(token!, latestQuotation.id);
-                          return `Quotation ${qt.quotation_number} queued for WhatsApp delivery.`;
+                          return `Penawaran ${qt.quotation_number} dikirimkan untuk pengiriman WhatsApp.`;
                         })
                       }
                     >
-                      Send Quotation to Customer
+                      Kirim Penawaran ke Pelanggan
                     </Button>
                   )}
 
@@ -424,11 +416,12 @@ export default function OrderDetailPage() {
                     <Button
                       size="sm"
                       color="success"
+                      variant="flat"
                       className="w-full justify-start"
                       startContent={<CheckCircle2 className="h-4 w-4" />}
                       onPress={() => setConfirmAction("create_sales_order")}
                     >
-                      Create Sales Order
+                      Buat Pesanan Penjualan
                     </Button>
                   )}
 
@@ -440,7 +433,7 @@ export default function OrderDetailPage() {
                     className="w-full justify-start"
                     onPress={() => setConfirmAction("cancel")}
                   >
-                    Cancel Order Task
+                    Batalkan Tugas Pesanan
                   </Button>
                 )}
 
@@ -453,16 +446,15 @@ export default function OrderDetailPage() {
                     variant="flat"
                     className="w-full justify-start"
                   >
-                    Review Pending Approval &rarr;
+                    Tinjau Persetujuan Tertunda &rarr;
                   </Button>
                 )}
               </CardBody>
             </Card>
           </div>
 
-          {/* Order Draft Items & Calculation */}
-          <Card shadow="sm" className="border border-divider bg-content1">
-            <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-5 py-4">
+          <Card className="border border-divider bg-content1 rounded-xl">
+            <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-3">
               <div>
                 <h2 className="text-sm font-semibold text-slate-900">
                   Rincian Barang Pesanan
@@ -482,25 +474,24 @@ export default function OrderDetailPage() {
                 {order.draft && <StatusBadge status={order.draft.validation_status} />}
               </div>
             </CardHeader>
-            <CardBody className="space-y-4 p-5">
+            <CardBody className="space-y-4 p-4">
               {!order.draft || order.draft.items.length === 0 ? (
                 <p className="text-xs text-slate-500">Belum ada barang yang tercatat.</p>
               ) : (
                 <>
                   <Table
                     aria-label="Daftar item pesanan"
-                    removeWrapper
                     classNames={{
-                      th: "bg-slate-50 text-slate-600 text-xs font-semibold",
+                      th: "bg-default-50 text-default-500 text-xs font-semibold",
                     }}
                   >
                     <TableHeader>
                       <TableColumn>#</TableColumn>
-                      <TableColumn>NAMA PRODUK</TableColumn>
-                      <TableColumn>JUMLAH</TableColumn>
-                      <TableColumn>HARGA SATUAN</TableColumn>
-                      <TableColumn>SUBTOTAL</TableColumn>
-                      <TableColumn>STATUS</TableColumn>
+                      <TableColumn>Nama Produk</TableColumn>
+                      <TableColumn>Jumlah</TableColumn>
+                      <TableColumn>Harga Satuan</TableColumn>
+                      <TableColumn>Subtotal</TableColumn>
+                      <TableColumn>Status</TableColumn>
                     </TableHeader>
                     <TableBody>
                       {order.draft.items.map((item) => (
@@ -515,9 +506,9 @@ export default function OrderDetailPage() {
                               </p>
                               {showTechnical && (
                                 <p className="text-xs text-slate-500">
-                                  Permintaan chat: &ldquo;{item.requested_name}&rdquo;
+                                  Permintaan chat: &quot;{item.requested_name}&quot;
                                   {item.product_sku && (
-                                    <span className="ml-2 font-mono text-[#0F4C81]">
+                                    <span className="ml-2 font-mono text-default-600">
                                       SKU: {item.product_sku}
                                     </span>
                                   )}
@@ -569,13 +560,13 @@ export default function OrderDetailPage() {
                         </span>
                       </div>
                       <div className="flex justify-between text-slate-600">
-                        <span>Discount</span>
+                        <span>Diskon</span>
                         <span className="font-mono">
                           -{formatCurrency(order.draft.discount_amount, order.draft.currency)}
                         </span>
                       </div>
                       <div className="flex justify-between text-slate-600">
-                        <span>Tax</span>
+                        <span>Pajak</span>
                         <span className="font-mono">
                           {formatCurrency(order.draft.tax_amount, order.draft.currency)}
                         </span>
@@ -594,30 +585,26 @@ export default function OrderDetailPage() {
             </CardBody>
           </Card>
 
-          {/* Quotations & Workflow Timeline */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <Card shadow="sm" className="border border-divider bg-content1">
-              <CardHeader className="border-b border-divider px-5 py-4">
+            <Card className="border border-divider bg-content1 rounded-xl">
+              <CardHeader className="border-b border-divider px-4 py-3">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900">
-                    Quotation Versions ({quotations.length})
+                    Versi Penawaran ({quotations.length})
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Immutable version snapshots and customer confirmation decisions
+                    Salinan versi yang tidak dapat diubah dan keputusan konfirmasi pelanggan
                   </p>
                 </div>
               </CardHeader>
-              <CardBody className="space-y-3 p-5">
+              <CardBody className="space-y-3 p-4">
                 {quotations.length === 0 ? (
                   <p className="text-xs text-slate-500">
-                    No quotations generated yet. Validate all draft items to generate a quotation.
+                    Belum ada penawaran yang dibuat. Validasi semua item draft untuk membuat penawaran.
                   </p>
                 ) : (
                   quotations.map((qt) => (
-                    <div
-                      key={qt.id}
-                      className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-2.5"
-                    >
+                    <div key={qt.id} className="rounded-lg border border-divider bg-default-50 p-3 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span className="font-mono text-xs font-semibold text-slate-900">
@@ -634,23 +621,20 @@ export default function OrderDetailPage() {
                       </div>
 
                       <div className="text-xs text-slate-500 flex flex-wrap gap-x-4 gap-y-1">
-                        <span>Created: {formatDateTime(qt.created_at)}</span>
-                        {qt.sent_at && <span>Sent: {formatDateTime(qt.sent_at)}</span>}
-                        {qt.valid_until && <span>Valid until: {formatDateTime(qt.valid_until)}</span>}
+                        <span>Dibuat: {formatDateTime(qt.created_at)}</span>
+                        {qt.sent_at && <span>Dikirim: {formatDateTime(qt.sent_at)}</span>}
+                        {qt.valid_until && <span>Berlaku hingga: {formatDateTime(qt.valid_until)}</span>}
                       </div>
 
                       {qt.confirmations.length > 0 && (
-                        <div className="space-y-1 border-t border-slate-200 pt-2">
+                        <div className="space-y-1 border-t border-divider pt-2">
                           {qt.confirmations.map((conf) => (
-                            <div
-                              key={conf.id}
-                              className="flex items-center justify-between text-xs"
-                            >
+                            <div key={conf.id} className="flex items-center justify-between text-xs">
                               <div className="flex items-center gap-2">
                                 <StatusBadge status={conf.decision} />
                                 {conf.raw_response && (
                                   <span className="text-slate-600">
-                                    &ldquo;{conf.raw_response}&rdquo;
+                                    &quot;{conf.raw_response}&quot;
                                   </span>
                                 )}
                               </div>
@@ -676,52 +660,51 @@ export default function OrderDetailPage() {
                                   await api.confirmQuotation(token!, qt.id, {
                                     decision: "confirmed",
                                     idempotency_key: `ui-confirm:${qt.id}:${Date.now()}`,
-                                    raw_response: "Operator recorded explicit confirmation",
+                                    raw_response: "Operator mencatat konfirmasi eksplisit",
                                   });
-                                  return `Recorded confirmation for ${qt.quotation_number}.`;
+                                  return `Mencatat konfirmasi untuk ${qt.quotation_number}.`;
                                 })
                               }
                             >
-                              Record Customer Confirm
+                              Catat Konfirmasi Pelanggan
                             </Button>
                             <Button
                               size="sm"
                               color="danger"
-                              variant="light"
+                              variant="flat"
                               isLoading={busyAction === `reject-${qt.id}`}
                               onPress={() =>
                                 runAction(`reject-${qt.id}`, async () => {
                                   await api.confirmQuotation(token!, qt.id, {
                                     decision: "rejected",
                                     idempotency_key: `ui-reject:${qt.id}:${Date.now()}`,
-                                    raw_response: "Customer rejected quotation",
+                                    raw_response: "Pelanggan menolak penawaran",
                                   });
-                                  return `Recorded rejection for ${qt.quotation_number}.`;
+                                  return `Mencatat penolakan untuk ${qt.quotation_number}.`;
                                 })
                               }
                             >
-                              Record Reject
+                              Catat Tolak
                             </Button>
                           </div>
                         )}
                     </div>
-                  ))
-                )}
+              )))}
               </CardBody>
             </Card>
 
-            <Card shadow="sm" className="border border-divider bg-content1">
-              <CardHeader className="border-b border-divider px-5 py-4">
+            <Card className="border border-divider bg-content1 rounded-xl">
+              <CardHeader className="border-b border-divider px-4 py-3">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900">
-                    Workflow &amp; Audit Timeline
+                    Timeline Alur Kerja & Audit
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Chronological state transitions and tool executions
+                    Transisi status dan eksekusi alat secara berurutan
                   </p>
                 </div>
               </CardHeader>
-              <CardBody className="p-5">
+              <CardBody className="p-4">
                 <TimelineList entries={timeline} />
               </CardBody>
             </Card>
@@ -735,12 +718,12 @@ export default function OrderDetailPage() {
         onConfirm={() =>
           runAction("cancel", async () => {
             await api.cancelOrder(token!, order!.id);
-            return "Order task cancelled.";
+            return "Tugas pesanan dibatalkan.";
           })
         }
-        title="Cancel Order Task"
-        description="Cancelling this order task marks the workflow as cancelled and prevents creating a sales order from its draft."
-        confirmLabel="Cancel Order"
+        title="Batalkan Tugas Pesanan"
+        description="Membatalkan tugas pesanan ini menandai workflow sebagai dibatalkan dan mencegah pembuatan pesanan penjualan dari draftnya."
+        confirmLabel="Batalkan Pesanan"
         confirmColor="danger"
         isLoading={busyAction === "cancel"}
       />
@@ -751,24 +734,26 @@ export default function OrderDetailPage() {
         onConfirm={() =>
           runAction("create_so", async () => {
             const res = await api.createSalesOrder(token!, order!.id);
-            return `Sales order ${res.sales_order.order_number} created.`;
+            return `Pesanan penjualan ${res.sales_order.order_number} dibuat.`;
           })
         }
-        title="Create Finalized Sales Order"
-        description="This enforces all validation, confirmation, and approval preconditions idempotently and creates a permanent sales order record."
-        confirmLabel="Create Sales Order"
+        title="Buat Pesanan Penjualan Akhir"
+        description="Ini memaksa semua prasyarat validasi, konfirmasi, dan persetujuan secara idempoten dan membuat catatan pesanan penjualan permanen."
+        confirmLabel="Buat Pesanan Penjualan"
         confirmColor="success"
         isLoading={busyAction === "create_so"}
       />
 
-      <Modal isOpen={editModalOpen} onClose={() => setEditModalOpen(false)} size="2xl">
+      <Modal isOpen={editModalOpen} onClose={() => setEditModalOpen(false)} size="lg">
         <ModalContent>
-          <ModalHeader className="text-base font-semibold text-slate-900">
-            Edit Order Draft
+          <ModalHeader className="flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">Edit Draft Pesanan</h2>
+            </div>
           </ModalHeader>
-          <ModalBody className="space-y-4">
+          <ModalBody className="space-y-4 p-4">
             <Input
-              label="Delivery Address"
+              label="Alamat Pengiriman"
               value={draftAddress}
               onValueChange={setDraftAddress}
               variant="bordered"
@@ -776,13 +761,14 @@ export default function OrderDetailPage() {
             />
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Draft Line Items
+                <p className="text-xs font-semibold text-slate-500">
+                  Item Draft
                 </p>
                 <Button
                   size="sm"
                   variant="flat"
-                  startContent={<Plus className="h-3.5 w-3.5" />}
+                  color="primary"
+                  startContent={<Plus className="h-3 w-3" />}
                   onPress={() =>
                     setDraftItems((prev) => [
                       ...prev,
@@ -790,92 +776,87 @@ export default function OrderDetailPage() {
                     ])
                   }
                 >
-                  Add Item
+                  Tambah Item
                 </Button>
               </div>
               {draftItems.map((it, idx) => (
-                <div
-                  key={idx}
-                  className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-12"
-                >
-                  <Input
-                    label="Product Name"
-                    value={it.product_query}
-                    onValueChange={(v) =>
-                      setDraftItems((prev) =>
-                        prev.map((row, i) => (i === idx ? { ...row, product_query: v } : row)),
-                      )
-                    }
-                    size="sm"
-                    variant="bordered"
-                    className="sm:col-span-4"
-                  />
-                  <Input
-                    label="SKU (optional)"
-                    value={it.sku}
-                    onValueChange={(v) =>
-                      setDraftItems((prev) =>
-                        prev.map((row, i) => (i === idx ? { ...row, sku: v } : row)),
-                      )
-                    }
-                    size="sm"
-                    variant="bordered"
-                    className="sm:col-span-3"
-                  />
-                  <Input
-                    label="Qty"
-                    type="number"
-                    value={it.quantity}
-                    onValueChange={(v) =>
-                      setDraftItems((prev) =>
-                        prev.map((row, i) => (i === idx ? { ...row, quantity: v } : row)),
-                      )
-                    }
-                    size="sm"
-                    variant="bordered"
-                    className="sm:col-span-2"
-                  />
-                  <Input
-                    label="Unit"
-                    value={it.unit}
-                    onValueChange={(v) =>
-                      setDraftItems((prev) =>
-                        prev.map((row, i) => (i === idx ? { ...row, unit: v } : row)),
-                      )
-                    }
-                    size="sm"
-                    variant="bordered"
-                    className="sm:col-span-2"
-                  />
-                  <div className="flex items-center justify-end sm:col-span-1">
-                    <Button
-                      isIconOnly
+                <div key={idx} className="rounded-lg border border-divider p-3 space-y-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-4 items-end">
+                    <Input
+                      label="Nama Produk"
+                      value={it.product_query}
+                      onValueChange={(v) =>
+                        setDraftItems((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, product_query: v } : row)),
+                        )}
                       size="sm"
-                      variant="light"
-                      color="danger"
-                      aria-label="Remove item"
-                      isDisabled={draftItems.length <= 1}
-                      onPress={() =>
-                        setDraftItems((prev) => prev.filter((_, i) => i !== idx))
-                      }
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                      variant="bordered"
+                      className="w-full"
+                    />
+                    <Input
+                      label="SKU (opsional)"
+                      value={it.sku}
+                      onValueChange={(v) =>
+                        setDraftItems((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, sku: v } : row)),
+                        )}
+                      size="sm"
+                      variant="bordered"
+                      className="w-full"
+                    />
+                    <Input
+                      label="Qty"
+                      type="number"
+                      value={it.quantity}
+                      onValueChange={(v) =>
+                        setDraftItems((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, quantity: v } : row)),
+                        )}
+                      size="sm"
+                      variant="bordered"
+                      className="w-full"
+                    />
+                    <Input
+                      label="Unit"
+                      value={it.unit}
+                      onValueChange={(v) =>
+                        setDraftItems((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, unit: v } : row)),
+                        )}
+                      size="sm"
+                      variant="bordered"
+                      className="w-full"
+                    />
+                    <div className="flex items-end">
+                      <Button
+                        isIconOnly
+                        size="sm"
+                        variant="flat"
+                        color="danger"
+                        aria-label="Hapus item"
+                        isDisabled={draftItems.length <= 1}
+                        onPress={() =>
+                          setDraftItems((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ))}
             </div>
           </ModalBody>
-          <ModalFooter>
+          <ModalFooter className="pt-4">
             <Button variant="light" onPress={() => setEditModalOpen(false)}>
-              Cancel
+              Batal
             </Button>
             <Button
               color="primary"
               isLoading={busyAction === "save_draft"}
               onPress={saveDraftEdits}
             >
-              Save &amp; Re-validate
+              Simpan & Validasi Ulang
             </Button>
           </ModalFooter>
         </ModalContent>

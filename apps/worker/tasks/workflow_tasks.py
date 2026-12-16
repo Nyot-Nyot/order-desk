@@ -6,6 +6,7 @@ from uuid import uuid4
 from apps.api.dependencies import get_ai_provider
 from modules.integrations.whatsapp.adapter import MockWhatsAppGateway, WhatsAppCloudAdapter
 from modules.integrations.whatsapp.contracts import OutboundSendResult
+from modules.integrations.whatsapp.policy import MessagingPolicy
 from modules.orders.infrastructure.models import OrderTaskModel
 from modules.workflows.application.services import WorkflowService
 from modules.workflows.infrastructure.models import OutboxEventModel
@@ -32,6 +33,8 @@ def _publish_outbox_event(db, whatsapp, event: OutboxEventModel) -> None:
     acknowledged as published without a side-effect so the outbox row can
     advance past them deterministically.
     """
+    settings = get_settings()
+    policy = MessagingPolicy.from_settings(settings)
     task: OrderTaskModel | None = None
     if event.order_task_id is not None:
         task = db.get(OrderTaskModel, event.order_task_id)
@@ -45,20 +48,73 @@ def _publish_outbox_event(db, whatsapp, event: OutboxEventModel) -> None:
             recipient = customer.whatsapp_number
 
     text: str | None = None
+    template_kind: str | None = None
     if event.event_type == "clarification.requested":
         text = str(event.payload.get("message") or "")
+        template_kind = "clarification"
     elif event.event_type == "quotation.ready":
         order_task_id = event.payload.get("order_task_id") or str(
             event.order_task_id or ""
         )
         text = f"Pesanan {order_task_id} telah tervalidasi dan siap untuk dikonfirmasi."
+        template_kind = "quotation"
 
     if not recipient or not text:
         return
 
-    result: OutboundSendResult = whatsapp.send_text(recipient, text)
+    result: OutboundSendResult = _deliver_outbound(
+        whatsapp=whatsapp,
+        recipient=recipient,
+        text=text,
+        template_kind=template_kind,
+        policy=policy,
+        db=db,
+        task=task,
+    )
     if result.status != "sent" and result.error_message:
         raise RuntimeError(result.error_message or "WhatsApp send failed")
+
+
+def _deliver_outbound(
+    *,
+    whatsapp,
+    recipient: str,
+    text: str,
+    template_kind: str | None,
+    policy: MessagingPolicy,
+    db,
+    task: OrderTaskModel | None,
+) -> OutboundSendResult:
+    """Send an outbox message, switching to an approved template when required."""
+    if template_kind is not None and task is not None and task.conversation_id is not None:
+        from modules.conversations.infrastructure.repositories import ConversationRepository
+
+        last_inbound = ConversationRepository(db).get_last_inbound_at(task.conversation_id)
+        if policy.window_expired(last_inbound):
+            template_name = policy.template_for(template_kind)
+            if template_name:
+                template_result: OutboundSendResult = whatsapp.send_template(
+                    recipient,
+                    template_name,
+                    policy.template_language(),
+                    [text],
+                )
+                if template_result.status == "sent":
+                    return template_result
+                fallback: OutboundSendResult = whatsapp.send_text(recipient, text)
+                if fallback.status == "sent":
+                    return fallback
+                return OutboundSendResult(
+                    external_message_id=None,
+                    status="failed",
+                    error_message=(
+                        f"template '{template_name}' failed: {template_result.error_message}; "
+                        f"free-form fallback failed: {fallback.error_message}"
+                    ),
+                    error_code=template_result.error_code,
+                )
+    result: OutboundSendResult = whatsapp.send_text(recipient, text)
+    return result
 
 
 @celery_app.task(name="orderdesk.workflows.process_customer_reply")

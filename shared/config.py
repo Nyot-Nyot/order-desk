@@ -52,12 +52,26 @@ class Settings(BaseSettings):
     sales_order_webhook_timeout_seconds: float = 10.0
 
     # WhatsApp Business Platform
-    whatsapp_mode: str = "mock"
+    whatsapp_mode: str = "mock"  # "mock" | "cloud" | "web_bridge"
     whatsapp_verify_token: str = "orderdesk-verify-token"
     whatsapp_access_token: str = ""
     whatsapp_app_secret: str = ""
     whatsapp_phone_number_id: str = ""
     whatsapp_api_version: str = "v21.0"
+    whatsapp_graph_api_base_url: str = "https://graph.facebook.com"
+    whatsapp_timeout_seconds: float = 15.0
+    # Customer service window (Meta allows free-form replies only within this period).
+    whatsapp_customer_service_window_hours: int = 24
+    # Approved message templates used once the customer service window expired.
+    whatsapp_template_clarification: str = ""
+    whatsapp_template_quotation: str = ""
+    whatsapp_template_default_language: str = "id"
+    # Comma-separated E.164 numbers allowed to interact in demo mode (empty = all).
+    whatsapp_demo_allowed_numbers: str = ""
+    # WhatsApp Web bridge (zero-cost demo path, no Meta approval required)
+    whatsapp_bridge_url: str = "http://localhost:8787"
+    whatsapp_bridge_secret: str = ""
+    whatsapp_bridge_timeout_seconds: float = 20.0
 
     # AI Provider
     ai_provider: str = "mock"
@@ -79,6 +93,25 @@ class Settings(BaseSettings):
     def cors_origins_list(self) -> list[str]:
         """Parse comma-separated CORS origins."""
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def whatsapp_demo_allowed_numbers_list(self) -> list[str]:
+        """Parse comma-separated WhatsApp numbers allowed to interact in demo mode."""
+        return [
+            number.strip()
+            for number in self.whatsapp_demo_allowed_numbers.split(",")
+            if number.strip()
+        ]
+
+    @property
+    def whatsapp_uses_cloud_api(self) -> bool:
+        """Whether the official Meta WhatsApp Cloud API is the active transport."""
+        return self.whatsapp_mode.strip().lower() == "cloud"
+
+    @property
+    def whatsapp_uses_web_bridge(self) -> bool:
+        """Whether the zero-cost WhatsApp Web bridge is the active transport."""
+        return self.whatsapp_mode.strip().lower() in ("web_bridge", "web-bridge", "bridge")
 
 
 @lru_cache

@@ -35,6 +35,7 @@ class OutboundSendResult:
     external_message_id: str | None
     status: str  # "sent", "failed"
     error_message: str | None = None
+    error_code: str | None = None
 
 
 @dataclass
@@ -60,6 +61,16 @@ class WhatsAppGateway(Protocol):
 
     def send_text(self, recipient: str, text: str) -> OutboundSendResult:
         """Send an outgoing text message to a WhatsApp recipient."""
+        ...
+
+    def send_template(
+        self,
+        recipient: str,
+        template_name: str,
+        language: str,
+        parameters: list[str],
+    ) -> OutboundSendResult:
+        """Send an approved template message (required outside the service window)."""
         ...
 
     def download_media(

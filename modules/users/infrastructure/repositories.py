@@ -23,6 +23,17 @@ class UserRepository:
         stmt = select(UserModel).where(UserModel.email == email.strip().lower())
         return self._db.scalar(stmt)
 
+    def add(self, user: UserModel) -> UserModel:
+        """Persist a new user profile."""
+        self._db.add(user)
+        self._db.flush()
+        return user
+
+    def list_all(self) -> list[UserModel]:
+        """Return every user profile ordered by creation time."""
+        stmt = select(UserModel).order_by(UserModel.created_at.asc())
+        return list(self._db.scalars(stmt).all())
+
     def ensure_default_roles(self) -> None:
         """Seed standard RBAC roles if absent (useful in test databases)."""
         defaults = [

@@ -10,6 +10,7 @@ export type Permission =
   | "manage_products"
   | "manage_customers"
   | "manage_integrations"
+  | "manage_users"
   | "view_audit_logs";
 
 const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
@@ -23,6 +24,7 @@ const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "manage_products",
     "manage_customers",
     "manage_integrations",
+    "manage_users",
     "view_audit_logs",
   ]),
   manager: new Set<Permission>([

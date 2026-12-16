@@ -9,6 +9,8 @@ from modules.auth.api.schemas import (
     LoginRequest,
     LoginResponse,
     LogoutResponse,
+    RefreshTokenRequest,
+    RefreshTokenResponse,
     UserProfileResponse,
 )
 from modules.auth.application.services import AuthService
@@ -37,6 +39,24 @@ def login(
     session, user = auth_service.login(email=payload.email, password=payload.password)
     return ok(
         LoginResponse(
+            access_token=session.access_token,
+            refresh_token=session.refresh_token,
+            token_type=session.token_type,
+            expires_in=session.expires_in,
+            user=_to_user_profile(user),
+        )
+    )
+
+
+@router.post("/refresh", response_model=ApiResponse[RefreshTokenResponse])
+def refresh(
+    payload: RefreshTokenRequest,
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+) -> ApiResponse[RefreshTokenResponse]:
+    """Rotate an expiring session using the stored refresh token."""
+    session, user = auth_service.refresh(payload.refresh_token)
+    return ok(
+        RefreshTokenResponse(
             access_token=session.access_token,
             refresh_token=session.refresh_token,
             token_type=session.token_type,

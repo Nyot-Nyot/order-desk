@@ -23,6 +23,7 @@ class SupabaseAuthGateway:
     def __init__(self, settings: Settings, timeout_seconds: float = 10.0) -> None:
         self._base_url = settings.supabase_url.rstrip("/")
         self._api_key = settings.supabase_publishable_key
+        self._service_key = settings.supabase_secret_key
         self._audience = settings.supabase_jwt_audience
         self._jwt_secret = settings.supabase_jwt_secret
         self._timeout = timeout_seconds
@@ -34,6 +35,22 @@ class SupabaseAuthGateway:
                 message="Supabase Auth URL or publishable key is not configured",
                 status_code=503,
             )
+
+    def _ensure_admin_configured(self) -> None:
+        if not self._service_key:
+            raise ExternalServiceError(
+                code="AUTH_ADMIN_NOT_CONFIGURED",
+                message="Supabase service key is required for account provisioning",
+                status_code=503,
+            )
+
+    def _admin_headers(self) -> dict[str, str]:
+        self._ensure_admin_configured()
+        return {
+            "apikey": self._service_key,
+            "Authorization": f"Bearer {self._service_key}",
+            "Content-Type": "application/json",
+        }
 
     def _headers(self, access_token: str | None = None) -> dict[str, str]:
         headers = {
@@ -83,6 +100,153 @@ class SupabaseAuthGateway:
             token_type=str(payload.get("token_type") or "bearer"),
             expires_in=int(payload.get("expires_in") or 3600),
         )
+
+    def refresh_session(self, refresh_token: str) -> AuthSession:
+        """Rotate a Supabase session using the refresh token grant."""
+        self._ensure_configured()
+        if not refresh_token.strip():
+            raise AuthenticationError(
+                message="Refresh token is required",
+                code="INVALID_REFRESH_TOKEN",
+            )
+        url = f"{self._base_url}/auth/v1/token?grant_type=refresh_token"
+        try:
+            response = httpx.post(
+                url,
+                headers=self._headers(),
+                json={"refresh_token": refresh_token.strip()},
+                timeout=self._timeout,
+            )
+        except httpx.HTTPError as exc:
+            raise ExternalServiceError(message="Unable to reach Supabase Auth") from exc
+
+        if response.status_code in (400, 401):
+            raise AuthenticationError(
+                message="Refresh token is invalid or has expired",
+                code="INVALID_REFRESH_TOKEN",
+            )
+        if response.status_code >= 400:
+            raise ExternalServiceError(
+                message=f"Supabase Auth refresh returned status {response.status_code}"
+            )
+
+        payload = response.json()
+        user_data = payload.get("user") or {}
+        try:
+            user_id = UUID(user_data["id"])
+        except (KeyError, ValueError, TypeError) as exc:
+            raise ExternalServiceError(message="Malformed user ID from Supabase Auth") from exc
+
+        rotated_refresh = str(payload.get("refresh_token") or "")
+        if not rotated_refresh:
+            raise ExternalServiceError(
+                message="Supabase Auth did not return a rotated refresh token"
+            )
+
+        return AuthSession(
+            user_id=user_id,
+            email=str(user_data.get("email") or ""),
+            access_token=str(payload["access_token"]),
+            refresh_token=rotated_refresh,
+            token_type=str(payload.get("token_type") or "bearer"),
+            expires_in=int(payload.get("expires_in") or 3600),
+        )
+
+    def register_account(
+        self,
+        email: str,
+        password: str,
+        *,
+        full_name: str | None = None,
+    ) -> UUID:
+        """Create a Supabase Auth account through the admin API."""
+        self._ensure_configured()
+        self._ensure_admin_configured()
+        normalized = email.strip().lower()
+        body: dict[str, object] = {
+            "email": normalized,
+            "password": password,
+            "email_confirm": True,
+        }
+        if full_name:
+            body["user_metadata"] = {"full_name": full_name}
+
+        url = f"{self._base_url}/auth/v1/admin/users"
+        try:
+            response = httpx.post(
+                url,
+                headers=self._admin_headers(),
+                json=body,
+                timeout=self._timeout,
+            )
+        except httpx.HTTPError as exc:
+            raise ExternalServiceError(message="Unable to reach Supabase Auth") from exc
+
+        if response.status_code >= 400:
+            existing = self.find_account_by_email(normalized)
+            if existing is not None:
+                return existing.user_id
+            raise ExternalServiceError(
+                message=(
+                    "Supabase Auth could not create the account "
+                    f"(status {response.status_code})"
+                ),
+                status_code=502,
+            )
+
+        payload = response.json()
+        try:
+            return UUID(str(payload["id"]))
+        except (KeyError, ValueError, TypeError) as exc:
+            raise ExternalServiceError(message="Malformed user ID from Supabase Auth") from exc
+
+    def list_accounts(self) -> list[VerifiedIdentity]:
+        """List Supabase Auth accounts for provisioning synchronisation."""
+        self._ensure_configured()
+        self._ensure_admin_configured()
+        accounts: list[VerifiedIdentity] = []
+        page = 1
+        while page <= 20:
+            url = f"{self._base_url}/auth/v1/admin/users?per_page=200&page={page}"
+            try:
+                response = httpx.get(
+                    url,
+                    headers=self._admin_headers(),
+                    timeout=self._timeout,
+                )
+            except httpx.HTTPError as exc:
+                raise ExternalServiceError(message="Unable to reach Supabase Auth") from exc
+            if response.status_code >= 400:
+                raise ExternalServiceError(
+                    message=f"Supabase Auth account listing failed (status {response.status_code})",
+                    status_code=502,
+                )
+            payload = response.json()
+            users = payload.get("users") if isinstance(payload, dict) else None
+            if not isinstance(users, list) or not users:
+                break
+            for raw in users:
+                if not isinstance(raw, dict):
+                    continue
+                try:
+                    user_id = UUID(str(raw["id"]))
+                except (KeyError, ValueError, TypeError):
+                    continue
+                accounts.append(
+                    VerifiedIdentity(user_id=user_id, email=str(raw.get("email") or ""))
+                )
+            if len(users) < 200:
+                break
+            page += 1
+        return accounts
+
+    def find_account_by_email(self, email: str) -> VerifiedIdentity | None:
+        """Return the identity-provider account matching an email address."""
+        normalized = email.strip().lower()
+        for account in self.list_accounts():
+            if account.email.strip().lower() == normalized:
+                return account
+        return None
 
     def sign_out(self, access_token: str) -> None:
         """Revoke current Supabase session via /auth/v1/logout."""

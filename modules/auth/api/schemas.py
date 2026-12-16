@@ -34,6 +34,22 @@ class LoginResponse(BaseModel):
     user: UserProfileResponse
 
 
+class RefreshTokenRequest(BaseModel):
+    """Refresh token rotation payload."""
+
+    refresh_token: str = Field(min_length=1, max_length=2048)
+
+
+class RefreshTokenResponse(BaseModel):
+    """Rotated session payload returned by the refresh endpoint."""
+
+    access_token: str
+    refresh_token: str
+    token_type: str
+    expires_in: int
+    user: UserProfileResponse
+
+
 class LogoutResponse(BaseModel):
     """Logout success payload."""
 

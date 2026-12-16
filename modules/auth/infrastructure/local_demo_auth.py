@@ -7,11 +7,13 @@ import jwt
 from sqlalchemy.orm import Session
 
 from modules.auth.application.ports import AuthSession, VerifiedIdentity
+from modules.users.infrastructure.models import UserModel
 from modules.users.infrastructure.repositories import UserRepository
 from shared.config import Settings
 from shared.exceptions.errors import AuthenticationError, ExternalServiceError
 
 _REVOKED_TOKENS: set[str] = set()
+_REVOKED_REFRESH_TOKENS: set[str] = set()
 
 
 class LocalDemoAuthGateway:
@@ -27,15 +29,7 @@ class LocalDemoAuthGateway:
         self._settings = settings
         self._users = UserRepository(db)
 
-    def sign_in_with_password(self, email: str, password: str) -> AuthSession:
-        """Authenticate seeded demo user using configured demo password."""
-        normalized = email.strip().lower()
-        user = self._users.get_by_email(normalized)
-        if user is None or password != self._settings.local_demo_password:
-            raise AuthenticationError(
-                message="Invalid email or password",
-                code="INVALID_CREDENTIALS",
-            )
+    def _issue_access_token(self, user: UserModel) -> str:
         now = datetime.now(UTC)
         expires_in = 8 * 3600
         payload = {
@@ -47,15 +41,128 @@ class LocalDemoAuthGateway:
             "exp": int((now + timedelta(seconds=expires_in)).timestamp()),
             "iss": "orderdesk-local-demo",
         }
-        token = jwt.encode(payload, self._settings.local_demo_jwt_secret, algorithm="HS256")
+        return jwt.encode(payload, self._settings.local_demo_jwt_secret, algorithm="HS256")
+
+    def _issue_refresh_token(self, user: UserModel) -> str:
+        now = datetime.now(UTC)
+        payload = {
+            "sub": str(user.id),
+            "email": user.email,
+            "type": "refresh",
+            "jti": uuid4().hex,
+            "iat": int(now.timestamp()),
+            "exp": int((now + timedelta(days=7)).timestamp()),
+            "iss": "orderdesk-local-demo",
+        }
+        return jwt.encode(payload, self._settings.local_demo_jwt_secret, algorithm="HS256")
+
+    def sign_in_with_password(self, email: str, password: str) -> AuthSession:
+        """Authenticate seeded demo user using configured demo password."""
+        normalized = email.strip().lower()
+        user = self._users.get_by_email(normalized)
+        if user is None or password != self._settings.local_demo_password:
+            raise AuthenticationError(
+                message="Invalid email or password",
+                code="INVALID_CREDENTIALS",
+            )
+        expires_in = 8 * 3600
         return AuthSession(
             user_id=user.id,
             email=user.email,
-            access_token=token,
-            refresh_token=f"demo-ref-{uuid4().hex}",
+            access_token=self._issue_access_token(user),
+            refresh_token=self._issue_refresh_token(user),
             token_type="bearer",
             expires_in=expires_in,
         )
+
+    def refresh_session(self, refresh_token: str) -> AuthSession:
+        """Rotate a demo session, invalidating the consumed refresh token."""
+        if not refresh_token.strip():
+            raise AuthenticationError(
+                message="Refresh token is required",
+                code="INVALID_REFRESH_TOKEN",
+            )
+        if refresh_token in _REVOKED_REFRESH_TOKENS:
+            raise AuthenticationError(
+                message="Refresh token is invalid or has expired",
+                code="INVALID_REFRESH_TOKEN",
+            )
+        try:
+            payload = jwt.decode(
+                refresh_token,
+                self._settings.local_demo_jwt_secret,
+                algorithms=["HS256"],
+                issuer="orderdesk-local-demo",
+            )
+        except jwt.ExpiredSignatureError as exc:
+            raise AuthenticationError(
+                message="Refresh token is invalid or has expired",
+                code="INVALID_REFRESH_TOKEN",
+            ) from exc
+        except jwt.PyJWTError as exc:
+            raise AuthenticationError(
+                message="Refresh token is invalid or has expired",
+                code="INVALID_REFRESH_TOKEN",
+            ) from exc
+
+        if payload.get("type") != "refresh":
+            raise AuthenticationError(
+                message="Refresh token is invalid or has expired",
+                code="INVALID_REFRESH_TOKEN",
+            )
+
+        try:
+            uid = UUID(str(payload["sub"]))
+        except (KeyError, ValueError, TypeError) as exc:
+            raise AuthenticationError(
+                message="Invalid refresh token subject", code="INVALID_REFRESH_TOKEN"
+            ) from exc
+
+        user = self._users.get_by_id(uid)
+        if user is None or not user.is_active:
+            raise AuthenticationError(
+                message="User account is not provisioned in OrderDesk",
+                code="USER_NOT_PROVISIONED",
+            )
+
+        # Rotation: the consumed refresh token can no longer be replayed.
+        _REVOKED_REFRESH_TOKENS.add(refresh_token)
+        return AuthSession(
+            user_id=user.id,
+            email=user.email,
+            access_token=self._issue_access_token(user),
+            refresh_token=self._issue_refresh_token(user),
+            token_type="bearer",
+            expires_in=8 * 3600,
+        )
+
+    def register_account(
+        self,
+        email: str,
+        password: str,
+        *,
+        full_name: str | None = None,
+    ) -> UUID:
+        """Create a local demo account backed by the public.users table."""
+        normalized = email.strip().lower()
+        existing = self._users.get_by_email(normalized)
+        if existing is not None:
+            return existing.id
+        self._users.ensure_default_roles()
+        user = UserModel(
+            id=uuid4(),
+            email=normalized,
+            full_name=full_name or normalized.split("@")[0],
+            role_id="staff",
+            is_active=True,
+        )
+        self._users.add(user)
+        return user.id
+
+    def list_accounts(self) -> list[VerifiedIdentity]:
+        """List local demo accounts available for provisioning synchronisation."""
+        users = self._users.list_all()
+        return [VerifiedIdentity(user_id=user.id, email=user.email) for user in users]
 
     def sign_out(self, access_token: str) -> None:
         """Revoke the demo access token in memory."""

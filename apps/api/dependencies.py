@@ -20,6 +20,7 @@ from modules.orders.infrastructure.gateway import (
     InternalDatabaseSalesOrderGateway,
     WebhookSalesOrderGateway,
 )
+from modules.users.application.services import UserProvisioningService
 from modules.users.domain.entities import AuthenticatedUser
 from modules.users.infrastructure.repositories import UserRepository
 from shared.config import Settings, get_settings
@@ -78,6 +79,14 @@ def get_auth_service(
 ) -> AuthService:
     """Provide AuthService instance bound to current request DB session."""
     return AuthService(gateway=gateway, users=UserRepository(db))
+
+
+def get_user_provisioning_service(
+    db: Annotated[Session, Depends(get_db)],
+    gateway: Annotated[AuthGateway, Depends(get_auth_gateway)],
+) -> UserProvisioningService:
+    """Provide UserProvisioningService bound to the request DB session."""
+    return UserProvisioningService(db, gateway=gateway, users=UserRepository(db))
 
 
 def extract_bearer_token(authorization: Annotated[str | None, Header()] = None) -> str:

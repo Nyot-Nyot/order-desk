@@ -23,6 +23,7 @@ class Permission(StrEnum):
     MANAGE_PRODUCTS = "manage_products"
     MANAGE_CUSTOMERS = "manage_customers"
     MANAGE_INTEGRATIONS = "manage_integrations"
+    MANAGE_USERS = "manage_users"
     VIEW_AUDIT_LOGS = "view_audit_logs"
 
 

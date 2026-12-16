@@ -1,10 +1,13 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import {
+  ACCESS_TOKEN_KEY,
+  REFRESH_TOKEN_KEY,
+  TOKEN_REFRESHED_EVENT,
+  api,
+} from "@/lib/api";
 import type { UserProfile } from "@/types/api";
-
-const STORAGE_KEY = "orderdesk_auth_token";
 
 interface AuthContextValue {
   token: string | null;
@@ -34,7 +37,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setToken(storedToken);
       setUser(profile);
     } catch {
-      window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(ACCESS_TOKEN_KEY);
+      window.localStorage.removeItem(REFRESH_TOKEN_KEY);
       setToken(null);
       setUser(null);
     } finally {
@@ -43,13 +47,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
+    const stored = window.localStorage.getItem(ACCESS_TOKEN_KEY);
     void loadSession(stored);
   }, [loadSession]);
 
+  // Keep the in-memory token aligned with silent refresh-token rotations.
+  useEffect(() => {
+    const onRefreshed = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      if (detail) {
+        setToken(detail);
+      }
+    };
+    window.addEventListener(TOKEN_REFRESHED_EVENT, onRefreshed);
+    return () => window.removeEventListener(TOKEN_REFRESHED_EVENT, onRefreshed);
+  }, []);
+
   const login = useCallback(async (email: string, password: string) => {
     const session = await api.login(email, password);
-    window.localStorage.setItem(STORAGE_KEY, session.access_token);
+    window.localStorage.setItem(ACCESS_TOKEN_KEY, session.access_token);
+    window.localStorage.setItem(REFRESH_TOKEN_KEY, session.refresh_token);
     setToken(session.access_token);
     setUser(session.user);
   }, []);
@@ -62,7 +79,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Always clear local session even if token already expired on server.
       }
     }
-    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(ACCESS_TOKEN_KEY);
+    window.localStorage.removeItem(REFRESH_TOKEN_KEY);
     setToken(null);
     setUser(null);
   }, [token]);

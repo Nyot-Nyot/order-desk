@@ -20,6 +20,12 @@ class AuthService:
         user = self._resolve_active_user(session.user_id)
         return session, user
 
+    def refresh(self, refresh_token: str) -> tuple[AuthSession, AuthenticatedUser]:
+        """Rotate an expiring session using a refresh token."""
+        session = self._gateway.refresh_session(refresh_token)
+        user = self._resolve_active_user(session.user_id)
+        return session, user
+
     def logout(self, access_token: str) -> None:
         """Invalidate the current session."""
         self._gateway.sign_out(access_token)

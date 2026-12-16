@@ -45,6 +45,7 @@ const PERMISSIONS_LIST: Array<{ key: Permission; label: string }> = [
   { key: "manage_customers", label: "Manage Customer Master Data" },
   { key: "manage_automation_policies", label: "Manage Automation Policies" },
   { key: "manage_integrations", label: "Manage Integrations" },
+  { key: "manage_users", label: "Manage Dashboard Users" },
   { key: "view_audit_logs", label: "View Audit Logs" },
 ];
 
@@ -195,6 +196,16 @@ function SettingsContent() {
   const [userError, setUserError] = useState<string | null>(null);
   const [urRole, setUrRole] = useState<"owner" | "manager" | "staff">("staff");
 
+  const [createUserOpen, setCreateUserOpen] = useState(false);
+  const [creatingUser, setCreatingUser] = useState(false);
+  const [createUserError, setCreateUserError] = useState<string | null>(null);
+  const [newUserEmail, setNewUserEmail] = useState("");
+  const [newUserName, setNewUserName] = useState("");
+  const [newUserRole, setNewUserRole] = useState<"owner" | "manager" | "staff">("staff");
+  const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
+
+  const canManageUsers = hasPermission(user?.role, "manage_users");
+
   const loadUsers = useCallback(async () => {
     if (!token || !canManagePolicies) return;
     setUsersLoading(true);
@@ -228,6 +239,36 @@ function SettingsContent() {
       setUserError(err instanceof ApiClientError ? err.message : "Failed to update user role");
     } finally {
       setSavingUser(false);
+    }
+  };
+
+  const openCreateUser = () => {
+    setNewUserEmail("");
+    setNewUserName("");
+    setNewUserRole("staff");
+    setTemporaryPassword(null);
+    setCreateUserError(null);
+    setCreateUserOpen(true);
+  };
+
+  const handleCreateUserSubmit = async () => {
+    if (!token) return;
+    setCreatingUser(true);
+    setCreateUserError(null);
+    try {
+      const res = await api.createUser(token, {
+        email: newUserEmail.trim(),
+        full_name: newUserName.trim(),
+        role: newUserRole,
+      });
+      setTemporaryPassword(res.temporary_password);
+      await loadUsers();
+    } catch (err) {
+      setCreateUserError(
+        err instanceof ApiClientError ? err.message : "Failed to create dashboard user",
+      );
+    } finally {
+      setCreatingUser(false);
     }
   };
 
@@ -454,15 +495,27 @@ function SettingsContent() {
                     <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                       Dashboard Users ({users.length})
                     </p>
-                    <Button
-                      size="sm"
-                      variant="bordered"
-                      startContent={<RefreshCw className="h-3.5 w-3.5" />}
-                      onPress={loadUsers}
-                      isLoading={usersLoading}
-                    >
-                      Refresh
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      {canManageUsers && (
+                        <Button
+                          size="sm"
+                          color="primary"
+                          startContent={<Plus className="h-3.5 w-3.5" />}
+                          onPress={openCreateUser}
+                        >
+                          Add User
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="bordered"
+                        startContent={<RefreshCw className="h-3.5 w-3.5" />}
+                        onPress={loadUsers}
+                        isLoading={usersLoading}
+                      >
+                        Refresh
+                      </Button>
+                    </div>
                   </div>
                   <div className="max-h-64 overflow-y-auto space-y-2">
                     {users.map((u) => (
@@ -667,6 +720,109 @@ function SettingsContent() {
             >
               Save Role
             </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+      {/* Create User Modal */}
+      <Modal isOpen={createUserOpen} onClose={() => setCreateUserOpen(false)} size="md">
+        <ModalContent>
+          <ModalHeader className="flex items-center justify-between">
+            <div>
+              <p className="text-base font-semibold text-slate-900">Add Dashboard User</p>
+              <p className="text-xs text-slate-500">
+                Creates the OrderDesk profile and provisions the matching Supabase Auth account.
+              </p>
+            </div>
+          </ModalHeader>
+          <ModalBody className="space-y-4 p-5">
+            {temporaryPassword ? (
+              <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+                <p className="text-xs font-semibold text-emerald-800">User created</p>
+                <p className="text-xs text-emerald-700">
+                  Share this temporary password with the new user. It is shown only once.
+                </p>
+                <code className="block rounded bg-white px-2 py-1 font-mono text-xs text-slate-900">
+                  {temporaryPassword}
+                </code>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleCreateUserSubmit();
+                }}
+                className="space-y-4"
+              >
+                <div className="space-y-2">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                    Full Name
+                  </label>
+                  <Input
+                    value={newUserName}
+                    onValueChange={setNewUserName}
+                    placeholder="e.g. Budi Santoso"
+                    size="sm"
+                    variant="bordered"
+                    isRequired
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                    Email
+                  </label>
+                  <Input
+                    value={newUserEmail}
+                    onValueChange={setNewUserEmail}
+                    placeholder="name@company.test"
+                    size="sm"
+                    variant="bordered"
+                    type="email"
+                    isRequired
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                    Role
+                  </label>
+                  <Select
+                    selectedKeys={[newUserRole]}
+                    onSelectionChange={(keys) => {
+                      const first = Array.from(keys)[0];
+                      if (first) {
+                        setNewUserRole(first as "owner" | "manager" | "staff");
+                      }
+                    }}
+                    size="sm"
+                    variant="bordered"
+                  >
+                    <SelectItem key="owner">Owner</SelectItem>
+                    <SelectItem key="manager">Manager</SelectItem>
+                    <SelectItem key="staff">Staff</SelectItem>
+                  </Select>
+                </div>
+              </form>
+            )}
+            {createUserError && (
+              <div className="rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700">
+                {createUserError}
+              </div>
+            )}
+          </ModalBody>
+          <ModalFooter className="pt-4">
+            <Button variant="light" onPress={() => setCreateUserOpen(false)}>
+              {temporaryPassword ? "Close" : "Cancel"}
+            </Button>
+            {!temporaryPassword && (
+              <Button
+                type="submit"
+                color="primary"
+                isLoading={creatingUser}
+                isDisabled={creatingUser || !newUserEmail.trim() || !newUserName.trim()}
+                onPress={handleCreateUserSubmit}
+              >
+                Create User
+              </Button>
+            )}
           </ModalFooter>
         </ModalContent>
       </Modal>

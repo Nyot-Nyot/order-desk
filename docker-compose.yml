@@ -93,6 +93,31 @@ services:
     depends_on:
       - api
 
+  bridge:
+    build:
+      context: .
+      dockerfile: apps/whatsapp-bridge/Dockerfile
+    container_name: orderdesk-bridge
+    restart: unless-stopped
+    profiles: ["whatsapp-bridge"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      BRIDGE_PORT: "8787"
+      BRIDGE_HOST: 0.0.0.0
+      BRIDGE_SECRET: ${BRIDGE_SECRET:-}
+      BRIDGE_SESSION_DIR: /app/session
+      BRIDGE_PHONE_NUMBER_ID: ${BRIDGE_PHONE_NUMBER_ID:-bridge-phone}
+      ORDERDESK_WEBHOOK_URL: http://api:8000/api/v1/webhooks/whatsapp
+    ports:
+      - "${BRIDGE_PORT:-8787}:8787"
+    volumes:
+      - orderdesk_bridge_session:/app/session
+    depends_on:
+      - api
+
 volumes:
   orderdesk_postgres_data:
   orderdesk_redis_data:
+  orderdesk_bridge_session:

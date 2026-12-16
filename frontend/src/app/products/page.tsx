@@ -1,12 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import {
   Button,
   Card,
   CardBody,
-  CardHeader,
   Chip,
   Divider,
   Input,
@@ -392,7 +390,8 @@ export default function ProductsPage() {
                           <Chip key={a.id} size="sm" variant="flat">
                             {a.alias}
                           </Chip>
-                        ))}
+                        )))
+                      }
                       {prod.aliases.length > 3 && (
                         <Chip size="sm" variant="bordered">
                           +{prod.aliases.length - 3} lainnya
@@ -578,7 +577,7 @@ export default function ProductsPage() {
             <div>
               <h2 className="text-base font-semibold text-slate-900">
                 {productMode === "create" ? "Buat Produk" : "Edit Produk"}
-              </p>
+              </h2>
               <p className="text-xs text-slate-500">
                 {productMode === "create"
                   ? "Tambah SKU baru ke katalog secara manual."

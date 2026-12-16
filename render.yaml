@@ -1,0 +1,39 @@
+# Render Free Web Service Blueprint for OrderDesk FastAPI Backend (No Credit Card Required)
+services:
+  - type: web
+    name: orderdesk-api
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    dockerCommand: >
+      sh -c "if echo \"$DATABASE_URL\" | grep -q '^postgresql'; then python -m scripts.migrate; fi &&
+      python -m scripts.seed_demo &&
+      uvicorn apps.api.main:app --host 0.0.0.0 --port ${PORT:-10000} --proxy-headers"
+    envVars:
+      - key: APP_ENV
+        value: demo
+      - key: APP_DEBUG
+        value: "false"
+      - key: AUTH_MODE
+        value: local_demo
+      - key: WHATSAPP_MODE
+        value: mock
+      - key: AI_PROVIDER
+        value: mock
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        value: http://localhost:3000,http://127.0.0.1:3000
+      - key: LOCAL_DEMO_JWT_SECRET
+        generateValue: true
+      - key: LOCAL_DEMO_PASSWORD
+        value: demo123
+      - key: AI_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false

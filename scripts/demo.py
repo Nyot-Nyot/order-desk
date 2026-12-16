@@ -298,13 +298,17 @@ def demo_status(settings: DemoSettings) -> int:
         "Dashboard": f"http://127.0.0.1:{settings.frontend_port}/",
         "WhatsApp bridge": "http://127.0.0.1:8787/health",
     }
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     healthy = True
     for label, url in checks.items():
         try:
-            with urllib.request.urlopen(url, timeout=3) as response:  # noqa: S310
+            with opener.open(url, timeout=3) as response:
                 state = "ok" if response.status < 400 else f"HTTP {response.status}"
+                if response.status >= 400:
+                    healthy = False
         except urllib.error.HTTPError as exc:
             state = f"HTTP {exc.code}"
+            healthy = False
         except (urllib.error.URLError, OSError):
             state = "not reachable"
             healthy = False

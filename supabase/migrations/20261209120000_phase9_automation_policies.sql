@@ -37,5 +37,4 @@ create policy "Owner and manager can update automation policies"
 
 create policy "Owner and manager can delete automation policies"
   on public.automation_policies for delete to authenticated
-  using (((select auth.jwt()) -> 'app_metadata' ->> 'role') in ('owner', 'manager'))
-  with check (((select auth.jwt()) -> 'app_metadata' ->> 'role') in ('owner', 'manager'));
+  using (((select auth.jwt()) -> 'app_metadata' ->> 'role') in ('owner', 'manager'));

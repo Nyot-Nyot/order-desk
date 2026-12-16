@@ -57,8 +57,23 @@ Any of these works. Pick **one**.
 |---|---|---|
 | **Oracle Cloud Always Free** | 2 VMs, 4 OCPU / 24 GB RAM total | Best option: real VPS, no cold starts, can run everything. Capacity is limited — "Out of capacity" errors are common in some regions; retry or pick another region. |
 | **Google Cloud Run** | 2M requests/month | Container-native, but the persistent Postgres + WebSocket-free bridge needs Cloud SQL (also free tier) — more moving parts. |
-| **Render** | 1 web service (free, sleeps after 15 min) | Fine for a short demo, but Celery worker + Postgres are *not* included in the free tier. |
-| **Koyeb** | 1 web service (free) | Same caveat as Render. |
+| **Render** | 1 web service (free, sleeps after 15 min) | **No credit card required.** Free web service sleeps after 15 min idle (~50s wake-up) and excludes Celery workers; ideal for zero-cost API + Demo Booth with `render.yaml`. |
+| **Vercel Hobby** | Frontend Next.js (free) | **No credit card required.** Host `frontend/` with `NEXT_PUBLIC_API_BASE_URL` pointing to the public Render API URL (`frontend/vercel.json`). |
+| **Koyeb** | 1 web service (free) | Requires payment verification / card hold on new accounts. |
+
+### 2.3 Zero-Credit-Card Demo Split (`Render Free` + `Vercel Free` + `Supabase Free`)
+
+If you do not have a credit card for Oracle Cloud verification, use this completely-free split architecture:
+
+1. **Database & Auth (`Supabase Free`):** Set `DATABASE_URL` to your Supabase Pooler IPv4 URI (or leave empty/SQLite only for disposable single-container testing; Supabase PostgreSQL is recommended for persistent demo state).
+2. **Backend API (`Render Free` via [`render.yaml`](../../render.yaml)):**
+   - Connects directly to GitHub repo (`Nyot-Nyot/order-desk`), builds `./apps/api/Dockerfile`, runs `scripts.migrate` + `scripts.seed_demo`, and serves FastAPI + `/health/ready` + Demo Booth (`/api/v1/dashboard/demo/*`).
+   - Set `APP_ENV=demo`, `AUTH_MODE=local_demo` (or `supabase`), `WHATSAPP_MODE=mock`, and `CORS_ORIGINS=https://<your-frontend>.vercel.app,http://localhost:3000`.
+3. **Frontend Dashboard (`Vercel Hobby Free` via `frontend/` + [`frontend/vercel.json`](../../frontend/vercel.json)):**
+   - Deploy `frontend/` with Root Directory = `frontend`.
+   - Set `NEXT_PUBLIC_API_BASE_URL=https://<your-render-service>.onrender.com/api/v1`.
+
+*(Trade-off: Render Free sleeps after 15 minutes of inactivity and Celery/Baileys bridge containers are not run on Render Free; use the built-in **Mode Demo Booth** button in the dashboard for reliable zero-phone demonstrations.)*
 
 **Recommendation for a serious demo:** Oracle Cloud Always Free VM (Ubuntu 24.04,
 4 OCPU / 24 GB) — everything runs on one machine, exactly as in `docker-compose.yml`.

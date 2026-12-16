@@ -63,13 +63,20 @@ Open these in two browser windows side by side:
 - <http://127.0.0.1:3000/conversations> — the WhatsApp inbox
 - <http://127.0.0.1:3000/orders> — the order pipeline
 
+### 0.4 Built-in Mode Demo Booth (Tanpa HP / Saat Offline)
+
+Di halaman **Ringkasan Operasional** (`/`) dan **Percakapan WA** (`/conversations`), klik tombol **Simulasi Chat WA** untuk membuka **Mode Demo Booth**:
+- Pilih pengirim preset (**Toko Makmur**, **Toko Jaya** untuk kasus produk ambigu, **Toko Sinar** untuk stok terbatas, atau **Nomor Baru**).
+- Klik salah satu skenario cepat atau ketik pesan order bebas, lalu klik **Kirim Simulasi WhatsApp**.
+- Gunakan tombol **Reset Data Demo** kapan saja untuk mengembalikan dataset demo ke kondisi awal.
+
 ---
 
 ## 1. The 10-minute script
 
 ### Act 1 — A customer orders by WhatsApp (3 minutes)
 
-**You (on WhatsApp) send:**
+**You (on WhatsApp or Demo Booth) send:**
 
 ```
 Pesan Beras Premium 5 kg 3 karung
@@ -81,23 +88,25 @@ Pesan Beras Premium 5 kg 3 karung
    *"Beras Premium 5 kg"* to the product catalog and *"3 karung"* to the selling
    unit.
 2. The stock is checked against live inventory — stale or insufficient stock
-   raises a clarification instead of an order.
-3. A quotation is generated and sent back **as a WhatsApp message**.
+   raises a friendly Indonesian clarification asking by product name (without exposing internal SKU codes).
+3. A human-friendly quotation is generated and sent back **as a WhatsApp message**.
 
 **You receive:**
 
 ```
-Berikut ringkasan pesanan Anda (QT-2026-0001):
+Halo Toko Makmur,
+Berikut ringkasan penawaran pesanan Anda:
 
-1. Beras Premium 5 kg, 3 karung (Subtotal: IDR 975000.00)
+1. Beras Premium 5 kg — 3 karung (× Rp 125.000) = Rp 375.000
 
-Total: IDR 975000.00
-
-Apakah pesanan ini sudah benar? Balas 'Setuju' untuk mengonfirmasi.
+Total Pesanan: Rp 375.000
+Apakah rincian ini sudah sesuai?
+Balas 'Setuju' untuk langsung memproses pesanan, atau beri tahu jika ingin mengubah jumlah/produk.
+(Ref. Penawaran: QT-ORD-...)
 ```
 
 **Show in the dashboard (window 2):** the conversation appears in
-`/conversations`, the draft in `/orders` is in state *waiting for customer*.
+`/conversations` (*Percakapan WA*), the order in `/orders` shows status *Menunggu Balasan Pelanggan*.
 
 ### Act 2 — The customer confirms (1 minute)
 
@@ -142,19 +151,26 @@ Setuju
 **Show:** the quotation is re-issued with a new version; the old one stays in
 the audit log. This demonstrates *no silent mutation* of a confirmed order.
 
-### Act 4 — An unclear order becomes an exception (2 minutes)
+### Act 4 — An unclear or ambiguous order becomes a friendly clarification (2 minutes)
 
-**You send:**
+**Backup script A (produk ambigu — bebas kode SKU):**
+Send `Bang, pesan minyak kuning 2 dus` from **Toko Jaya (`6281234567892`)**.
+OrderDesk responds with product names (`1) Minyak Goreng 1 L, 2) Minyak Goreng 2 L`) — never raw SKU codes.
+
+**Backup script B (stok terbatas):**
+Send `Pesan gula pasir 10 sak` from **Toko Sinar (`6281234567893`)**.
+OrderDesk politely informs available stock (`6 sak`) and asks whether to proceed.
+
+**You send (unclear request):**
 
 ```
 minta hampir sama kayak kemarin dong, yang lebih banyak dikit
 ```
 
 **What happens:** the interpreter cannot resolve the intent, so the workflow
-parks in *awaiting clarification* and the agent asks a targeted question.
+parks in *Menunggu Balasan Pelanggan* and asks a polite clarification question.
 
-**Show in the dashboard:** `/exceptions` lists the open exception with the
-reason, and `/approvals` shows what a manager would have to decide.
+**Show in the dashboard:** `/exceptions` (*Perlu Perhatian*) lists the open item with a clear suggested next step, and `/approvals` (*Persetujuan*) shows what a manager decides.
 
 ### Act 5 — Approval and automation policy (1 minute)
 

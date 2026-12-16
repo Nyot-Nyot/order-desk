@@ -33,7 +33,7 @@
 - [ ] Task 9: Verifikasi end-to-end di URL publik live (frontend + backend): login, dashboard, simulasi WhatsApp masuk, order → quotation → konfirmasi → sales order; (opsional) WhatsApp bridge pairing bila dijalankan di VPS.
 
 ### D. Demo packaging
-- [ ] Task 10: Kurasi seed/demo script "happy path" + skrip cadangan (ambigu/stok kurang)
+- [x] Task 10: Kurasi seed/demo script "happy path" + skrip cadangan (ambigu/stok kurang)
   dengan pesan yang sudah manusiawi; update `DEMO_GUIDE.md`.
 - [ ] Task 11: Final verification + update `PROGRESS.md` / `REFLECTION.md`.
 

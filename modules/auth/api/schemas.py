@@ -1,0 +1,40 @@
+"""Auth API request and response schemas."""
+
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from shared.security.rbac import Role
+
+
+class LoginRequest(BaseModel):
+    """Email + password login payload."""
+
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=1, max_length=255)
+
+
+class UserProfileResponse(BaseModel):
+    """Authenticated user profile returned by auth endpoints."""
+
+    id: UUID
+    email: str
+    full_name: str
+    role: Role
+    is_active: bool
+
+
+class LoginResponse(BaseModel):
+    """Login success payload."""
+
+    access_token: str
+    refresh_token: str
+    token_type: str
+    expires_in: int
+    user: UserProfileResponse
+
+
+class LogoutResponse(BaseModel):
+    """Logout success payload."""
+
+    logged_out: bool = True

@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from apps.api.routes import api_v1_router
 from shared.config import Settings, get_settings
 from shared.exceptions.errors import AppError
 from shared.schemas.api import ApiResponse, fail, ok
@@ -40,6 +41,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/health", response_model=ApiResponse[dict[str, str]], tags=["health"])
     def healthcheck() -> ApiResponse[dict[str, str]]:
         return ok({"status": "ok", "service": cfg.app_name})
+
+    app.include_router(api_v1_router, prefix=cfg.api_v1_prefix)
 
     return app
 

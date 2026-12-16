@@ -1,0 +1,136 @@
+"""Shared pytest fixtures for OrderDesk backend tests."""
+
+from collections.abc import Generator
+from dataclasses import dataclass, field
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from apps.api.dependencies import get_auth_gateway
+from apps.api.main import create_app
+from modules.auth.application.ports import AuthSession, VerifiedIdentity
+from modules.users.infrastructure.models import UserModel
+from modules.users.infrastructure.repositories import UserRepository
+from shared.database.base import Base
+from shared.database.session import create_db_engine, create_session_factory, get_db
+from shared.exceptions.errors import AuthenticationError
+from shared.security.rbac import Role
+
+
+@dataclass
+class FakeAuthGateway:
+    """In-memory AuthGateway double simulating Supabase Auth sessions."""
+
+    credentials: dict[str, tuple[str, UUID]] = field(default_factory=dict)
+    active_tokens: dict[str, VerifiedIdentity] = field(default_factory=dict)
+
+    def register_account(self, email: str, password: str, user_id: UUID | None = None) -> UUID:
+        uid = user_id or uuid4()
+        self.credentials[email.strip().lower()] = (password, uid)
+        return uid
+
+    def issue_token_for(self, user_id: UUID, email: str) -> str:
+        token = f"tok-{uuid4().hex}"
+        self.active_tokens[token] = VerifiedIdentity(user_id=user_id, email=email)
+        return token
+
+    def sign_in_with_password(self, email: str, password: str) -> AuthSession:
+        normalized = email.strip().lower()
+        record = self.credentials.get(normalized)
+        if record is None or record[0] != password:
+            raise AuthenticationError(
+                message="Invalid email or password",
+                code="INVALID_CREDENTIALS",
+            )
+        uid = record[1]
+        token = self.issue_token_for(uid, normalized)
+        return AuthSession(
+            user_id=uid,
+            email=normalized,
+            access_token=token,
+            refresh_token=f"ref-{uuid4().hex}",
+            token_type="bearer",
+            expires_in=3600,
+        )
+
+    def sign_out(self, access_token: str) -> None:
+        if access_token not in self.active_tokens:
+            raise AuthenticationError(message="Invalid or expired session", code="INVALID_TOKEN")
+        del self.active_tokens[access_token]
+
+    def verify_access_token(self, access_token: str) -> VerifiedIdentity:
+        identity = self.active_tokens.get(access_token)
+        if identity is None:
+            raise AuthenticationError(message="Session is invalid or expired", code="INVALID_TOKEN")
+        return identity
+
+
+@pytest.fixture()
+def db_session(tmp_path: Path) -> Generator[Session]:
+    """Provide a clean SQLite-backed database session per test."""
+    db_file = tmp_path / "test_orderdesk.db"
+    engine = create_db_engine(f"sqlite:///{db_file}")
+    Base.metadata.create_all(engine)
+    factory = create_session_factory(engine)
+    session = factory()
+    UserRepository(session).ensure_default_roles()
+    session.commit()
+    try:
+        yield session
+    finally:
+        session.close()
+        engine.dispose()
+
+
+@pytest.fixture()
+def fake_auth() -> FakeAuthGateway:
+    """Provide an isolated fake Supabase Auth gateway."""
+    return FakeAuthGateway()
+
+
+@pytest.fixture()
+def app(db_session: Session, fake_auth: FakeAuthGateway) -> FastAPI:
+    """Create FastAPI app wired to test DB session and fake auth gateway."""
+    application = create_app()
+
+    def _override_db() -> Generator[Session]:
+        yield db_session
+
+    application.dependency_overrides[get_db] = _override_db
+    application.dependency_overrides[get_auth_gateway] = lambda: fake_auth
+    return application
+
+
+@pytest.fixture()
+def client(app: FastAPI) -> TestClient:
+    """Return a FastAPI TestClient."""
+    return TestClient(app)
+
+
+def seed_user(
+    db_session: Session,
+    fake_auth: FakeAuthGateway,
+    *,
+    email: str,
+    password: str = "secret123",
+    full_name: str = "Test User",
+    role: Role = Role.OWNER,
+    is_active: bool = True,
+) -> tuple[UserModel, str]:
+    """Create a user in both fake Supabase Auth and local users table, returning user and JWT."""
+    uid = fake_auth.register_account(email=email, password=password)
+    user = UserModel(
+        id=uid,
+        email=email.strip().lower(),
+        full_name=full_name,
+        role_id=role.value,
+        is_active=is_active,
+    )
+    db_session.add(user)
+    db_session.commit()
+    token = fake_auth.issue_token_for(uid, user.email)
+    return user, token

@@ -181,3 +181,70 @@ def test_create_and_edit_customer_single_record(client, db_session, fake_auth) -
     )
     # customer_code is not an updatable field via PATCH
     assert dup_edit.status_code == 200
+
+
+def test_delete_customer_guards_history_and_rbac(client, db_session, fake_auth) -> None:
+    """Permanent delete works without history; customers with orders are refused."""
+    from uuid import UUID, uuid4
+
+    from modules.orders.infrastructure.models import OrderTaskModel
+
+    _, manager_token = seed_user(
+        db_session, fake_auth, email="mgr-del@orderdesk.test", role=Role.MANAGER
+    )
+    _, staff_token = seed_user(
+        db_session, fake_auth, email="stf-del@orderdesk.test", role=Role.STAFF
+    )
+    mgr_headers = {"Authorization": f"Bearer {manager_token}"}
+
+    def _create(code: str, phone: str) -> dict:
+        resp = client.post(
+            "/api/v1/customers",
+            headers=mgr_headers,
+            json={"customer_code": code, "name": f"Toko {code}", "whatsapp_number": phone},
+        )
+        assert resp.status_code == 200, resp.text
+        return resp.json()["data"]["customer"]
+
+    first = _create("CUS-DEL-1", "0812000111222")
+    second = _create("CUS-DEL-2", "0812000111222")
+    assert second["whatsapp_conflict"] is True
+    first_now = client.get(f"/api/v1/customers/{first['id']}", headers=mgr_headers)
+    assert first_now.json()["data"]["whatsapp_conflict"] is True
+
+    # Staff cannot delete (RBAC)
+    forbidden = client.delete(
+        f"/api/v1/customers/{first['id']}",
+        headers={"Authorization": f"Bearer {staff_token}"},
+    )
+    assert forbidden.status_code == 403
+
+    # Manager deletes the no-history customer; the shared-number conflict clears.
+    deleted = client.delete(f"/api/v1/customers/{first['id']}", headers=mgr_headers)
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json()["data"]["status"] == "deleted"
+    assert deleted.json()["data"]["customer_code"] == "CUS-DEL-1"
+    assert client.get(f"/api/v1/customers/{first['id']}", headers=mgr_headers).status_code == 404
+    remaining = client.get(f"/api/v1/customers/{second['id']}", headers=mgr_headers)
+    assert remaining.json()["data"]["whatsapp_conflict"] is False
+
+    # A customer with order history cannot be permanently deleted.
+    with_history = _create("CUS-HIST", "0812000333444")
+    db_session.add(
+        OrderTaskModel(
+            id=uuid4(),
+            task_number="ORD-TASK-DELTEST1",
+            customer_id=UUID(str(with_history["id"])),
+        )
+    )
+    db_session.commit()
+
+    blocked = client.delete(f"/api/v1/customers/{with_history['id']}", headers=mgr_headers)
+    assert blocked.status_code == 409, blocked.text
+    error = blocked.json()["error"]
+    assert error["code"] == "CUSTOMER_HAS_HISTORY"
+    assert "riwayat transaksi" in error["message"]
+
+    # Unknown customer -> 404
+    missing = client.delete(f"/api/v1/customers/{uuid4()}", headers=mgr_headers)
+    assert missing.status_code == 404

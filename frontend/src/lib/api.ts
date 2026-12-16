@@ -391,6 +391,12 @@ export const api = {
       { method: "PATCH", token, body },
     ),
 
+  deleteCustomer: (token: string, customerId: string) =>
+    request<{ status: string; customer_id: string; customer_code: string }>(
+      `/customers/${customerId}`,
+      { method: "DELETE", token },
+    ),
+
   listProducts: (token: string, params: { search?: string; status?: string; limit?: number } = {}) => {
     const qs = new URLSearchParams();
     if (params.search) qs.set("search", params.search);

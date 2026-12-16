@@ -18,8 +18,9 @@ import {
   TableHeader,
   TableRow,
 } from "@heroui/react";
-import { AlertTriangle, Plus, RefreshCw, Search, Upload } from "lucide-react";
+import { AlertTriangle, Plus, RefreshCw, Search, Trash2, Upload } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api, ApiClientError } from "@/lib/api";
@@ -61,6 +62,11 @@ export default function CustomersPage() {
   const [ccWhatsapp, setCcWhatsapp] = useState("");
   const [ccStatus, setCcStatus] = useState("active");
   const [ccAddress, setCcAddress] = useState("");
+
+  const [deleteTarget, setDeleteTarget] = useState<CustomerRecord | null>(null);
+  const [deletingCustomer, setDeletingCustomer] = useState(false);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const openCreateCustomer = () => {
     setCustomerMode("create");
@@ -119,6 +125,34 @@ export default function CustomersPage() {
   const handleSaveCustomer = (e: React.FormEvent) => {
     e.preventDefault();
     void handleSaveCustomerSubmit();
+  };
+
+  const handleDeleteCustomer = async () => {
+    if (!token || !deleteTarget) return;
+    setDeletingCustomer(true);
+    setActionError(null);
+    setActionMessage(null);
+    try {
+      const res = await api.deleteCustomer(token, deleteTarget.id);
+      setActionMessage(
+        `Pelanggan ${res.customer_code} berhasil dihapus permanen.`,
+      );
+      if (selected?.id === deleteTarget.id) {
+        setSelected(null);
+        setCustomerOrders([]);
+      }
+      setDeleteTarget(null);
+      await loadCustomers();
+    } catch (err) {
+      setActionError(
+        err instanceof ApiClientError
+          ? err.message
+          : "Gagal menghapus pelanggan. Coba lagi sebentar.",
+      );
+      setDeleteTarget(null);
+    } finally {
+      setDeletingCustomer(false);
+    }
   };
 
   useEffect(() => {
@@ -231,6 +265,17 @@ export default function CustomersPage() {
           onClear={() => setSearch("")}
         />
 
+        {actionMessage && (
+          <div className="rounded-xl border border-success-200 bg-success-50 px-3.5 py-2.5 text-xs text-success-800">
+            {actionMessage}
+          </div>
+        )}
+        {actionError && (
+          <div className="rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-2.5 text-xs text-danger-700">
+            {actionError}
+          </div>
+        )}
+
         {loading && customers.length === 0 ? (
           <LoadingState message="Loading customers…" />
         ) : error ? (
@@ -293,9 +338,24 @@ export default function CustomersPage() {
                         Inspect
                       </Button>
                       {canManage && (
-                        <Button size="sm" variant="light" color="primary" onPress={() => openEditCustomer(cust)}>
-                          Edit
-                        </Button>
+                        <>
+                          <Button size="sm" variant="light" color="primary" onPress={() => openEditCustomer(cust)}>
+                            Edit
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="light"
+                            color="danger"
+                            startContent={<Trash2 className="h-3.5 w-3.5" />}
+                            onPress={() => {
+                              setActionError(null);
+                              setActionMessage(null);
+                              setDeleteTarget(cust);
+                            }}
+                          >
+                            Hapus
+                          </Button>
+                        </>
                       )}
                     </div>
                   </TableCell>
@@ -519,6 +579,21 @@ export default function CustomersPage() {
               </ModalFooter>
             </ModalContent>
           </Modal>
+
+      <ConfirmDialog
+        isOpen={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteCustomer}
+        title="Hapus Pelanggan"
+        description={
+          deleteTarget
+            ? `Hapus permanen pelanggan ${deleteTarget.name} (${deleteTarget.customer_code}, ${deleteTarget.whatsapp_number})? Tindakan ini tidak bisa dibatalkan. Pelanggan yang sudah memiliki riwayat order/penawaran tidak akan bisa dihapus dan harus dinonaktifkan lewat Edit.`
+            : ""
+        }
+        confirmLabel="Ya, Hapus Permanen"
+        confirmColor="danger"
+        isLoading={deletingCustomer}
+      />
     </AppShell>
   );
 }

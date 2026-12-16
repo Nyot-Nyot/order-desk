@@ -7,6 +7,8 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from modules.audit.application.services import AuditService
+from modules.audit.domain.enums import ActorType
 from modules.customers.domain.rules import (
     CustomerLookupStatus,
     CustomerStatus,
@@ -36,6 +38,16 @@ class CustomerImportResult:
     rejected: int
     conflicts: int
     errors: list[CustomerImportRowError]
+
+
+@dataclass(frozen=True, slots=True)
+class DeletedCustomerResult:
+    """Summary of a permanently deleted customer (row no longer exists)."""
+
+    id: UUID
+    customer_code: str
+    name: str
+    whatsapp_number: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -270,3 +282,66 @@ class CustomerService:
 
         self._db.commit()
         return customer
+
+    def delete_customer(
+        self,
+        customer_id: UUID,
+        *,
+        actor_id: UUID | None = None,
+    ) -> DeletedCustomerResult:
+        """Permanently delete a customer that has no transactional history.
+
+        Customers referenced by orders, drafts, quotations, or sales orders
+        are protected by RESTRICT foreign keys and by business audit needs:
+        deletion is refused with a friendly conflict explaining how many
+        records reference the customer, and operators should deactivate the
+        customer instead. Conversations are not a blocker — their FK is
+        SET NULL, so chat threads survive unlinked.
+        """
+        customer = self.get_customer(str(customer_id))
+        counts = self._repo.count_transaction_references(customer.id)
+        blocking = {label: n for label, n in counts.items() if n > 0}
+        if blocking:
+            labels = {
+                "order_tasks": "order",
+                "order_drafts": "draft pesanan",
+                "quotations": "penawaran",
+                "sales_orders": "sales order",
+            }
+            detail = ", ".join(f"{blocking[k]} {labels[k]}" for k in sorted(blocking))
+            raise ConflictError(
+                code="CUSTOMER_HAS_HISTORY",
+                message=(
+                    f"Pelanggan '{customer.customer_code}' tidak bisa dihapus permanen "
+                    f"karena sudah memiliki riwayat transaksi ({detail}). "
+                    "Nonaktifkan pelanggan ini lewat Edit bila tidak ingin dipakai lagi."
+                ),
+            )
+
+        result = DeletedCustomerResult(
+            id=customer.id,
+            customer_code=customer.customer_code,
+            name=customer.name,
+            whatsapp_number=customer.whatsapp_number,
+        )
+        phone = customer.whatsapp_number
+        self._repo.delete(customer)
+
+        # Recompute the shared-number conflict flag for any remaining rows.
+        remaining = self._repo.find_by_whatsapp(phone)
+        self._repo.mark_whatsapp_conflict(phone, len(remaining) > 1)
+
+        AuditService(self._db).record(
+            actor_type=ActorType.USER,
+            actor_id=str(actor_id) if actor_id is not None else None,
+            action="customer.deleted",
+            entity_type="customer",
+            entity_id=result.customer_code,
+            details={
+                "customer_id": str(result.id),
+                "name": result.name,
+                "whatsapp_number": result.whatsapp_number,
+            },
+        )
+        self._db.commit()
+        return result

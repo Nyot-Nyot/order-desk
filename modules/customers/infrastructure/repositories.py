@@ -6,6 +6,12 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from modules.customers.infrastructure.models import CustomerModel
+from modules.orders.infrastructure.models import (
+    OrderDraftModel,
+    OrderTaskModel,
+    SalesOrderModel,
+)
+from modules.quotations.infrastructure.models import QuotationModel
 
 
 class CustomerRepository:
@@ -73,6 +79,29 @@ class CustomerRepository:
         self._db.add(customer)
         self._db.flush()
         return customer
+
+    def count_transaction_references(self, customer_id: UUID) -> dict[str, int]:
+        """Count rows that permanently reference this customer (FK RESTRICT)."""
+        counts: dict[str, int] = {}
+        for label, model in (
+            ("order_tasks", OrderTaskModel),
+            ("order_drafts", OrderDraftModel),
+            ("quotations", QuotationModel),
+            ("sales_orders", SalesOrderModel),
+        ):
+            customer_column = model.__table__.c.customer_id
+            stmt = (
+                select(func.count())
+                .select_from(model)
+                .where(customer_column == customer_id)
+            )
+            counts[label] = int(self._db.scalar(stmt) or 0)
+        return counts
+
+    def delete(self, customer: CustomerModel) -> None:
+        """Delete a customer row (flushed; caller commits)."""
+        self._db.delete(customer)
+        self._db.flush()
 
     def mark_whatsapp_conflict(self, normalized_number: str, has_conflict: bool) -> None:
         """Synchronize whatsapp_conflict flag across all rows sharing a number."""

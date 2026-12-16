@@ -125,6 +125,35 @@ def update_customer(
     )
 
 
+@router.delete("/{customer_id}", response_model=ApiResponse[dict[str, str]])
+def delete_customer(
+    customer_id: str,
+    current_user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.MANAGE_CUSTOMERS))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+) -> ApiResponse[dict[str, str]]:
+    """Permanently delete a customer without transactional history (Owner/Manager).
+
+    Customers with orders/quotations/sales orders are refused with
+    ``CUSTOMER_HAS_HISTORY`` (409); deactivate them via PATCH instead.
+    """
+    try:
+        customer_uuid = UUID(customer_id)
+    except ValueError as exc:
+        raise NotFoundError(
+            code="CUSTOMER_NOT_FOUND", message=f"Customer '{customer_id}' was not found"
+        ) from exc
+    result = CustomerService(db).delete_customer(customer_uuid, actor_id=current_user.id)
+    return ok(
+        {
+            "status": "deleted",
+            "customer_id": str(result.id),
+            "customer_code": result.customer_code,
+        }
+    )
+
+
 @router.post("/import", response_model=ApiResponse[CustomerImportResponse])
 async def import_customers(
     _current_user: Annotated[

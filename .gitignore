@@ -74,8 +74,9 @@ logs/
 tmp/
 temp/
 
-# Agent instructions (local only)
+# Agent instructions & local docs (never commit)
 AGENTS.md
+*.local.md
 
 # OS & Editor
 .DS_Store

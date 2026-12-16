@@ -58,11 +58,14 @@
 
 ## Known Blockers
 
-- **Belum ada URL publik.** Stack belum dideploy ke hosting; butuh akun Oracle Cloud Always Free (atau VPS gratis lain) + domain/IP publik. Vercel hanya bisa untuk frontend Next.js, bukan full stack (API/worker/scheduler/Redis/Postgres/bridge).
-- **Copy/copywriting masih teknis.** Pesan klarifikasi ke customer masih bisa memuat kode SKU/daftar kandidat (`Ambiguous product ... candidates: BR001...`) dan dashboard menampilkan istilah internal (`SKU`, `ORD-TASK`, `human_takeover`, `Unidentified Customer`, `RBAC`). Ini risiko utama demo booth.
-- **WhatsApp real belum tervalidasi end-to-end.** Bridge butuh pairing HP nyata; Cloud API butuh kredensial Meta. Mode paling aman untuk booth: simulasi pesan WhatsApp di dashboard + (opsional) bridge.
+- **Belum ada URL publik (menunggu autentikasi & push untuk deploy Tasks 7–9).** Konfigurasi deploy gratis tanpa kartu kredit (`render.yaml`, `frontend/vercel.json`, `apps/api/Dockerfile`, `FREE_DEPLOYMENT.md` §2.3) sudah siap, namun eksekusi live deploy masih tertahan karena:
+  1. `RENDER_API_KEY` / login Render belum tersedia di workstation.
+  2. `npx vercel` belum login (dan plugin `vercel-plugin` belum ditambahkan).
+  3. 9 commit Phase 12 masih di local `main` (belum di-push ke `origin/main` karena aturan Git tidak push tanpa izin).
+  4. `DATABASE_URL` di `.env` masih placeholder `<db-password>`, dan query SQL `supabase_mcp` ke `jznbhhajjsdprkgtyuih` mengalami connection timeout.
+- **WhatsApp real belum tervalidasi end-to-end.** Bridge butuh pairing HP nyata; Cloud API butuh kredensial Meta. Mode paling aman untuk booth: simulasi pesan WhatsApp (Demo Booth modal) di dashboard + (opsional) bridge.
 - Live external verification masih terbatas environment: Docker tidak tersedia di workstation ini; PostgreSQL/Redis/Meta/NVIDIA NIM nyata belum diuji end-to-end.
-- Supabase security advisor perlu re-check setelah migration baru (approximate static test tetap hijau).
+- Supabase security advisor perlu re-check setelah migration baru diterapkan ke database remote.
 
 ## Notes
 

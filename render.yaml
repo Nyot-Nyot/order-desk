@@ -9,8 +9,7 @@ services:
     region: singapore
     healthCheckPath: /health
     dockerCommand: >
-      sh -c "if echo \"$DATABASE_URL\" | grep -q '^postgresql'; then python -m scripts.migrate; fi &&
-      python -m scripts.seed_demo &&
+      sh -c "if echo \"$DATABASE_URL\" | grep -q '^postgresql'; then python -m scripts.migrate && python -m scripts.seed_demo --skip-schema-create; else python -m scripts.seed_demo; fi &&
       uvicorn apps.api.main:app --host 0.0.0.0 --port ${PORT:-10000} --proxy-headers"
     envVars:
       - key: APP_ENV

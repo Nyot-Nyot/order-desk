@@ -9,8 +9,14 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from apps.api.dependencies import get_ai_provider, get_sales_order_gateway, get_whatsapp_gateway
+from apps.api.dependencies import (
+    get_ai_provider,
+    get_sales_order_gateway,
+    get_stt_provider,
+    get_whatsapp_gateway,
+)
 from modules.agent.application.ports import AIProvider
+from modules.integrations.stt.ports import STTProvider
 from modules.integrations.whatsapp.contracts import WhatsAppGateway
 from modules.messaging.application.services import MessageIntakeService
 from modules.orders.application.ports import SalesOrderGateway
@@ -61,6 +67,7 @@ async def receive_whatsapp_webhook(
     whatsapp: Annotated[WhatsAppGateway, Depends(get_whatsapp_gateway)],
     ai_provider: Annotated[AIProvider, Depends(get_ai_provider)],
     sales_order_gateway: Annotated[SalesOrderGateway, Depends(get_sales_order_gateway)],
+    stt_provider: Annotated[STTProvider, Depends(get_stt_provider)],
     x_hub_signature_256: Annotated[str | None, Header(alias="X-Hub-Signature-256")] = None,
 ) -> ApiResponse[WebhookProcessResponse]:
     """Verify Meta signature, persist messages idempotently, and trigger order workflows."""
@@ -86,6 +93,7 @@ async def receive_whatsapp_webhook(
         whatsapp=whatsapp,
         ai_provider=ai_provider,
         sales_order_gateway=sales_order_gateway,
+        stt_provider=stt_provider,
         inventory_max_age_minutes=settings.inventory_max_age_minutes,
         quotation_validity_hours=settings.quotation_validity_hours,
         auto_approve_max_total=settings.auto_approve_max_total,

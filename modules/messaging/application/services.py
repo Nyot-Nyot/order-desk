@@ -12,6 +12,7 @@ from modules.conversations.infrastructure.models import ConversationModel, Messa
 from modules.conversations.infrastructure.repositories import ConversationRepository
 from modules.customers.application.services import CustomerService
 from modules.customers.domain.rules import CustomerLookupStatus, normalize_whatsapp_number
+from modules.integrations.stt.ports import STTProvider
 from modules.integrations.whatsapp.contracts import InternalMessageContract, WhatsAppGateway
 from modules.orders.application.ports import SalesOrderGateway
 from modules.orders.application.sales_orders import SalesOrderService
@@ -23,7 +24,7 @@ from modules.quotations.domain.enums import ConfirmationDecision, QuotationStatu
 from modules.quotations.infrastructure.repositories import QuotationRepository
 from modules.workflows.application.services import WorkflowService
 from shared.database.base import utc_now
-from shared.exceptions.errors import ConflictError, ValidationAppError
+from shared.exceptions.errors import ConflictError, ExternalServiceError, ValidationAppError
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +47,7 @@ class MessageIntakeService:
         whatsapp: WhatsAppGateway,
         ai_provider: AIProvider,
         sales_order_gateway: SalesOrderGateway | None = None,
+        stt_provider: STTProvider | None = None,
         inventory_max_age_minutes: int = 1440,
         quotation_validity_hours: int = 48,
         auto_approve_max_total: Decimal = Decimal("5000000.00"),
@@ -53,6 +55,7 @@ class MessageIntakeService:
         self._db = db
         self._whatsapp = whatsapp
         self._ai = ai_provider
+        self._stt = stt_provider
         self._conv_repo = ConversationRepository(db)
         self._customers = CustomerService(db)
         self._orders = OrderDraftService(
@@ -158,7 +161,7 @@ class MessageIntakeService:
             conv.last_message_at = msg.received_at
 
         # Persist inbound message BEFORE workflow interpretation (FR-MSG-01)
-        is_supported_text = msg.message_type in ("text", "interactive")
+        is_processable = msg.message_type in ("text", "interactive", "audio")
         inbound_row = self._conv_repo.add_message(
             MessageModel(
                 conversation_id=conv.id,
@@ -168,7 +171,7 @@ class MessageIntakeService:
                 sender_id=normalized_sender,
                 message_type=msg.message_type,
                 content=msg.content,
-                delivery_status="received" if is_supported_text else "unsupported",
+                delivery_status="received" if is_processable else "unsupported",
                 received_at=msg.received_at,
             )
         )
@@ -177,7 +180,16 @@ class MessageIntakeService:
         if conv.status == "human_takeover":
             return None
 
-        if not is_supported_text:
+        if msg.message_type == "audio":
+            transcript = self._transcribe_audio(
+                msg=msg,
+                inbound_row=inbound_row,
+                recipient=normalized_sender,
+            )
+            if not transcript:
+                return None
+            text = transcript
+        elif not is_processable:
             self._send_agent_reply(
                 conv=conv,
                 recipient=normalized_sender,
@@ -188,8 +200,9 @@ class MessageIntakeService:
                 order_task_id=None,
             )
             return None
+        else:
+            text = str(msg.content.get("text") or "").strip()
 
-        text = str(msg.content.get("text") or "").strip()
         if not text:
             return None
 
@@ -236,6 +249,89 @@ class MessageIntakeService:
             )
 
         return str(task.id)
+
+    def _transcribe_audio(
+        self,
+        *,
+        msg: InternalMessageContract,
+        inbound_row: MessageModel,
+        recipient: str,
+    ) -> str | None:
+        """Transcribe an inbound voice note and persist its media metadata.
+
+        The transcript (when available) is stored on the message content so the operator
+        console can show what the customer actually said. Transcription failures never
+        abort intake: the customer is asked to repeat the order as text instead.
+        """
+        media_id = str(msg.content.get("id") or msg.content.get("media_id") or "").strip()
+        mime_type = str(msg.content.get("mime_type") or "audio/ogg").strip()
+        filename = str(msg.content.get("filename") or "").strip() or None
+
+        media_metadata: dict[str, object] = {
+            "media_id": media_id,
+            "mime_type": mime_type,
+            "filename": filename,
+            "voice": bool(msg.content.get("voice")),
+        }
+        if sha := msg.content.get("sha256"):
+            media_metadata["sha256"] = str(sha)
+
+        if not media_id or self._stt is None:
+            media_metadata["transcription_status"] = "unavailable"
+            inbound_row.content = {**inbound_row.content, "media": media_metadata}
+            self._db.commit()
+            self._send_agent_reply(
+                conv=inbound_row.conversation,
+                recipient=recipient,
+                text=(
+                    "Maaf, pesan suara belum dapat diproses. "
+                    "Silakan kirim detail pesanan Anda melalui teks."
+                ),
+                order_task_id=None,
+            )
+            return None
+
+        try:
+            media = self._whatsapp.download_media(
+                media_id,
+                mime_type=mime_type,
+                filename=filename,
+            )
+            media_metadata["size_bytes"] = len(media.data)
+            media_metadata["filename"] = media.filename
+            result = self._stt.transcribe(media)
+        except ExternalServiceError as exc:
+            media_metadata["transcription_status"] = "failed"
+            media_metadata["transcription_error"] = exc.message
+            inbound_row.content = {**inbound_row.content, "media": media_metadata}
+            self._db.commit()
+            self._send_agent_reply(
+                conv=inbound_row.conversation,
+                recipient=recipient,
+                text=(
+                    "Maaf, pesan suara Anda belum berhasil ditranskripsi. "
+                    "Silakan kirim detail pesanan Anda melalui teks."
+                ),
+                order_task_id=None,
+            )
+            return None
+
+        transcription = {
+            "status": "completed",
+            "text": result.text,
+            "provider": result.provider,
+            "model": result.model,
+            "language": result.language,
+            "duration_seconds": result.duration_seconds,
+        }
+        media_metadata["transcription_status"] = "completed"
+        inbound_row.content = {
+            **inbound_row.content,
+            "media": media_metadata,
+            "transcription": transcription,
+        }
+        self._db.commit()
+        return result.text.strip()
 
     def _route_to_active_task(
         self,

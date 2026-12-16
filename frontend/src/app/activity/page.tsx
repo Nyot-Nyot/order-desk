@@ -19,7 +19,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api, ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { formatDateTime, humanizeSnakeCase } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import type { ActivityItem } from "@/types/api";
 
 const ENTITY_LABELS: Record<string, string> = {
@@ -128,7 +128,7 @@ export default function ActivityLogsPage() {
             aria-label="Tabel riwayat aktivitas"
             isStriped
             classNames={{
-              wrapper: "border border-divider bg-content1 rounded-xl",
+              wrapper: "border border-divider bg-content1 rounded-md",
               th: "bg-default-50 text-default-500 text-xs font-semibold",
             }}
           >
@@ -150,7 +150,7 @@ export default function ActivityLogsPage() {
                     <StatusBadge status={log.actor_type} label={log.actor_type} />
                   </TableCell>
                   <TableCell className="text-sm font-medium text-slate-900">
-                    {ACTION_LABELS[log.action] ?? humanizeSnakeCase(log.action)}
+                    {ACTION_LABELS[log.action] ?? log.action}
                   </TableCell>
                   <TableCell className="font-mono text-xs text-slate-600">
                     {log.entity_type}:{log.entity_id.slice(0, 18)}

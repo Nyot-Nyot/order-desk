@@ -32,6 +32,13 @@ const ACTION_LABELS: Record<string, string> = {
   reject_discount: "Tolak diskon",
 };
 
+const STATUS_LABELS: Record<string, string> = {
+  pending: "Menunggu",
+  approved: "Disetujui",
+  rejected: "Ditolak",
+  all: "Semua",
+};
+
 export default function ApprovalsPage() {
   const { token, user } = useAuth();
   const canApprove = hasPermission(user?.role, "approve_restricted_actions");
@@ -101,7 +108,7 @@ export default function ApprovalsPage() {
   return (
     <AppShell
       title="Antrean Persetujuan"
-      subtitle="Persetujuan manajer atau pemilik untuk pesaran bernilai besar dan pelanggan baru"
+      subtitle="Persetujuan manajer atau pemilik untuk pesanan bernilai besar dan pelanggan baru"
       actions={
         <Button
           size="sm"
@@ -153,7 +160,7 @@ export default function ApprovalsPage() {
                     key={item.id}
                     type="button"
                     onClick={() => setSelectedId(item.id)}
-                    className={`w-full rounded-xl border p-4 text-left ${
+                    className={`w-full rounded-md border p-4 text-left ${
                       active
                         ? "border-divider bg-default-50"
                         : "border-divider bg-content1 hover:border-divider hover:bg-default-50"
@@ -179,7 +186,7 @@ export default function ApprovalsPage() {
             </div>
 
             {/* Detail */}
-            <Card className="border border-divider bg-content1 rounded-xl lg:col-span-7">
+            <Card className="border border-divider bg-content1 rounded-md lg:col-span-7">
               {selected ? (
                 <>
                   <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-3">

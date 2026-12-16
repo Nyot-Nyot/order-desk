@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   CardBody,
+  CardHeader,
   Tab,
   Tabs,
 } from "@heroui/react";
@@ -53,7 +54,7 @@ export default function ExceptionsPage() {
       const res = await api.getDashboardExceptions(token, 100, 0);
       setItems(res.items);
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "Failed to load exceptions");
+      setError(err instanceof ApiClientError ? err.message : "Gagal memuat daftar kendala");
     } finally {
       setLoading(false);
     }
@@ -74,7 +75,7 @@ export default function ExceptionsPage() {
         <Button
           size="sm"
           variant="bordered"
-          startContent={<RefreshCw className="h-3.5 w-3.5" />}
+          startContent={<RefreshCw className="h-4 w-4" />}
           onPress={loadExceptions}
           isLoading={loading}
         >
@@ -108,7 +109,7 @@ export default function ExceptionsPage() {
         ) : (
           <div className="space-y-3">
             {filtered.map((item) => (
-              <Card key={item.order_task_id} className="border border-divider bg-content1 rounded-xl">
+              <Card key={item.order_task_id} className="border border-divider bg-content1 rounded-md">
                 <CardBody className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="space-y-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -119,8 +120,7 @@ export default function ExceptionsPage() {
                       >
                         {item.customer_name ?? "Pelanggan baru (belum terdaftar)"}
                       </Link>
-                      <StatusBadge status={item.workflow_state} />
-                      <StatusBadge status={item.validation_status} />
+                      <StatusBadge status={item.workflow_status ?? item.validation_status} />
                     </div>
                     <p className="text-xs text-slate-600">
                       {item.attention_reason || "Membutuhkan verifikasi dari admin."}

@@ -22,6 +22,37 @@ import { useAuth } from "@/lib/auth";
 import { formatDateTime, humanizeSnakeCase } from "@/lib/format";
 import type { ActivityItem } from "@/types/api";
 
+const ENTITY_LABELS: Record<string, string> = {
+  all: "Semua entitas",
+  order_task: "Tugas pesanan",
+  quotation: "Penawaran",
+  approval: "Persetujuan",
+  sales_order: "Pesanan penjualan",
+  conversation: "Percakapan",
+  message: "Pesan",
+};
+
+const ACTION_LABELS: Record<string, string> = {
+  order_created: "Pesanan dibuat",
+  order_updated: "Pesanan diperbarui",
+  quotation_created: "Penawaran dibuat",
+  quotation_confirmed: "Penawaran disetujui pelanggan",
+  quotation_rejected: "Penawaran ditolak pelanggan",
+  sales_order_created: "Pesanan penjualan dibuat",
+  approval_requested: "Persetujuan diminta",
+  approval_granted: "Persetujuan diberikan",
+  approval_rejected: "Persetujuan ditolak",
+  customer_created: "Pelanggan dibuat",
+  customer_updated: "Pelanggan diperbarui",
+  product_created: "Produk dibuat",
+  product_updated: "Produk diperbarui",
+  conversation_created: "Percakapan dimulai",
+  message_received: "Pesan masuk",
+  message_sent: "Pesan keluar",
+  human_takeover: "Diambil alih admin",
+  release_to_ai: "Kembali ke asisten AI",
+};
+
 export default function ActivityLogsPage() {
   const { token } = useAuth();
   const [entityFilter, setEntityFilter] = useState("all");
@@ -40,7 +71,7 @@ export default function ActivityLogsPage() {
       });
       setLogs(res.items);
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "Failed to load audit logs");
+      setError(err instanceof ApiClientError ? err.message : "Gagal memuat riwayat aktivitas");
     } finally {
       setLoading(false);
     }
@@ -52,23 +83,23 @@ export default function ActivityLogsPage() {
 
   return (
     <AppShell
-      title="Activity & Audit Logs"
-      subtitle="Append-only traceability across AI interpretations, workflow events, and human approvals"
+      title="Riwayat Aktivitas"
+      subtitle="Catatan setiap tindakan AI, keputusan persetujuan, dan pembuatan pesanan penjualan"
       actions={
         <Button
           size="sm"
           variant="bordered"
-          startContent={<RefreshCw className="h-3.5 w-3.5" />}
+          startContent={<RefreshCw className="h-4 w-4" />}
           onPress={loadLogs}
           isLoading={loading}
         >
-          Refresh
+          Muat Ulang
         </Button>
       }
     >
       <div className="space-y-4">
         <Select
-          aria-label="Filter entity type"
+          aria-label="Filter jenis entitas"
           selectedKeys={[entityFilter]}
           onSelectionChange={(keys) => {
             const first = Array.from(keys)[0];
@@ -78,40 +109,36 @@ export default function ActivityLogsPage() {
           variant="bordered"
           className="max-w-xs"
         >
-          <SelectItem key="all">All Entities</SelectItem>
-          <SelectItem key="order_task">Order Task</SelectItem>
-          <SelectItem key="quotation">Quotation</SelectItem>
-          <SelectItem key="approval">Approval</SelectItem>
-          <SelectItem key="sales_order">Sales Order</SelectItem>
-          <SelectItem key="conversation">Conversation</SelectItem>
-          <SelectItem key="message">Message</SelectItem>
+          {Object.entries(ENTITY_LABELS).map(([key, label]) => (
+            <SelectItem key={key}>{label}</SelectItem>
+          ))}
         </Select>
 
         {loading && logs.length === 0 ? (
-          <LoadingState message="Loading audit logs…" />
+          <LoadingState message="Memuat riwayat aktivitas…" />
         ) : error ? (
           <ErrorState message={error} onRetry={loadLogs} />
         ) : logs.length === 0 ? (
           <EmptyState
-            title="No audit records yet"
-            description="Every workflow transition, approval decision, and sales order creation is appended here."
+            title="Belum ada catatan aktivitas"
+            description="Setiap transisi workflow, keputusan persetujuan, dan pembuatan pesanan penjualan dicatat di sini."
           />
         ) : (
           <Table
-            aria-label="Audit logs table"
+            aria-label="Tabel riwayat aktivitas"
             isStriped
             classNames={{
-              wrapper: "border border-divider shadow-sm bg-content1 rounded-2xl",
-              th: "bg-default-100/80 text-default-600 text-xs font-semibold",
+              wrapper: "border border-divider bg-content1 rounded-xl",
+              th: "bg-default-50 text-default-500 text-xs font-semibold",
             }}
           >
             <TableHeader>
-              <TableColumn>TIMESTAMP</TableColumn>
-              <TableColumn>ACTOR</TableColumn>
-              <TableColumn>ACTION</TableColumn>
-              <TableColumn>ENTITY</TableColumn>
-              <TableColumn>DETAILS</TableColumn>
-              <TableColumn align="end">ORDER</TableColumn>
+              <TableColumn>Waktu</TableColumn>
+              <TableColumn>Aktor</TableColumn>
+              <TableColumn>Aksi</TableColumn>
+              <TableColumn>Entitas</TableColumn>
+              <TableColumn>Detail</TableColumn>
+              <TableColumn align="end">Pesanan</TableColumn>
             </TableHeader>
             <TableBody>
               {logs.map((log) => (
@@ -120,10 +147,10 @@ export default function ActivityLogsPage() {
                     {formatDateTime(log.created_at)}
                   </TableCell>
                   <TableCell>
-                    <StatusBadge status={log.actor_type} label={log.actor_type.toUpperCase()} />
+                    <StatusBadge status={log.actor_type} label={log.actor_type} />
                   </TableCell>
                   <TableCell className="text-sm font-medium text-slate-900">
-                    {humanizeSnakeCase(log.action)}
+                    {ACTION_LABELS[log.action] ?? humanizeSnakeCase(log.action)}
                   </TableCell>
                   <TableCell className="font-mono text-xs text-slate-600">
                     {log.entity_type}:{log.entity_id.slice(0, 18)}
@@ -137,9 +164,9 @@ export default function ActivityLogsPage() {
                     {log.order_task_id ? (
                       <Link
                         href={`/orders/${log.order_task_id}`}
-                        className="text-xs font-medium text-[#0F4C81] hover:underline"
+                        className="text-xs font-medium text-default-600 hover:underline"
                       >
-                        Open
+                        Buka pesanan
                       </Link>
                     ) : (
                       <span className="text-xs text-slate-400">—</span>

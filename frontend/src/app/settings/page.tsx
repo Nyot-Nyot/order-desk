@@ -26,6 +26,7 @@ import {
 import { Edit, Plus, RefreshCw, Shield, Sliders, Trash2, XCircle } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
+import { WhatsAppLivePanel } from "@/components/WhatsAppLivePanel";
 import { api, API_BASE_URL, ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { hasPermission, type Permission } from "@/lib/rbac";
@@ -371,6 +372,23 @@ function SettingsContent() {
           </CardBody>
         </Card>
       </div>
+
+      {/* WhatsApp Langsung (Live Demo Bridge) */}
+      <Card shadow="sm" className="border border-divider bg-content1">
+        <CardHeader className="border-b border-divider px-5 py-4">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900">
+              WhatsApp Langsung (Live Demo Bridge)
+            </h2>
+            <p className="text-xs text-slate-500">
+              Hubungkan nomor WhatsApp nyata via QR Code agar pengunjung demo dapat langsung chat ke OrderDesk
+            </p>
+          </div>
+        </CardHeader>
+        <CardBody className="p-5">
+          <WhatsAppLivePanel />
+        </CardBody>
+      </Card>
 
       {canManagePolicies && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

@@ -10,12 +10,18 @@ import {
   CardHeader,
   Chip,
   Divider,
+  Input,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
   Select,
   SelectItem,
   Switch,
   Textarea,
 } from "@heroui/react";
-import { Bot, ExternalLink, Hand, MessageSquarePlus, RefreshCw, Send } from "lucide-react";
+import { Bot, ExternalLink, Hand, MessageSquarePlus, RefreshCw, Send, UserPlus } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ChatBubble } from "@/components/ChatBubble";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -25,12 +31,14 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { api, ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatCurrency, formatQuantity, formatRelativeTime } from "@/lib/format";
+import { hasPermission } from "@/lib/rbac";
 import type { ConversationDetail, ConversationSummary, OrderTask } from "@/types/api";
 
 function ConversationsContent() {
   const searchParams = useSearchParams();
   const initialId = searchParams.get("id");
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const canQuickRegister = hasPermission(user?.role, "manage_customers");
 
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
@@ -51,6 +59,10 @@ function ConversationsContent() {
   const [liveRefresh, setLiveRefresh] = useState(true);
   const [demoModalOpen, setDemoModalOpen] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [registerName, setRegisterName] = useState("");
+  const [registerAddress, setRegisterAddress] = useState("");
+  const [registering, setRegistering] = useState(false);
 
   const loadList = useCallback(async () => {
     if (!token) return;
@@ -419,6 +431,23 @@ function ConversationsContent() {
                   <p className="font-mono text-xs text-slate-500">
                     {activeConv.external_thread_id}
                   </p>
+                  {!activeConv.customer_id && canQuickRegister && (
+                    <div className="pt-2">
+                      <Button
+                        size="sm"
+                        color="primary"
+                        variant="flat"
+                        startContent={<UserPlus className="h-3.5 w-3.5" />}
+                        onPress={() => {
+                          setRegisterName("");
+                          setRegisterAddress("");
+                          setRegisterOpen(true);
+                        }}
+                      >
+                        Daftarkan &amp; Proses Order
+                      </Button>
+                    </div>
+                  )}
                 </div>
 
                 {activeOrder ? (
@@ -536,6 +565,78 @@ function ConversationsContent() {
           }
         }}
       />
+
+      <Modal isOpen={registerOpen} onClose={() => setRegisterOpen(false)} size="md">
+        <ModalContent>
+          <ModalHeader className="border-b border-divider">
+            <div>
+              <h3 className="text-base font-semibold text-foreground">
+                Daftarkan Pelanggan &amp; Proses Order
+              </h3>
+              <p className="text-xs font-normal text-default-500">
+                Nomor {activeConv?.external_thread_id} akan disimpan lalu pesanan terakhir langsung diproses ke penawaran harga.
+              </p>
+            </div>
+          </ModalHeader>
+          <ModalBody className="space-y-3 py-4">
+            <Input
+              label="Nama Toko / Pelanggan"
+              labelPlacement="outside"
+              placeholder="Contoh: Toko Sumber Baru"
+              value={registerName}
+              onValueChange={setRegisterName}
+              size="sm"
+              variant="bordered"
+              isRequired
+            />
+            <Input
+              label="Alamat Pengiriman (opsional)"
+              labelPlacement="outside"
+              placeholder="Contoh: Jl. Sudirman No. 12"
+              value={registerAddress}
+              onValueChange={setRegisterAddress}
+              size="sm"
+              variant="bordered"
+            />
+          </ModalBody>
+          <ModalFooter className="border-t border-divider">
+            <Button size="sm" variant="light" onPress={() => setRegisterOpen(false)}>
+              Batal
+            </Button>
+            <Button
+              size="sm"
+              color="primary"
+              isDisabled={registerName.trim().length < 2}
+              isLoading={registering}
+              onPress={async () => {
+                if (!token || !activeConv || registerName.trim().length < 2) return;
+                setRegistering(true);
+                setActionMsg(null);
+                try {
+                  const updated = await api.quickRegisterConversationCustomer(token, activeConv.id, {
+                    name: registerName.trim(),
+                    delivery_address: registerAddress.trim() || null,
+                    reprocess_last_order: true,
+                  });
+                  setActiveConv(updated);
+                  setRegisterOpen(false);
+                  setActionMsg(`Pelanggan "${registerName.trim()}" didaftarkan dan pesanan diproses ulang.`);
+                  await loadList();
+                  await loadDetail(updated.id);
+                } catch (err) {
+                  setActionMsg(
+                    err instanceof ApiClientError ? err.message : "Gagal mendaftarkan pelanggan.",
+                  );
+                } finally {
+                  setRegistering(false);
+                }
+              }}
+            >
+              Simpan &amp; Kirim Penawaran
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </AppShell>
   );
 }

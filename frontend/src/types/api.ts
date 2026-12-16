@@ -462,3 +462,31 @@ export interface DemoResetOut {
   customers: number;
   order_tasks: number;
 }
+
+export interface WhatsAppLiveOut {
+  app_env: string;
+  whatsapp_mode: string;
+  runtime_override_allowed: boolean;
+  bridge_url: string | null;
+  has_bridge_secret: boolean;
+  bridge_reachable: boolean;
+  bridge_status: string;
+  connected: boolean;
+  connected_phone: string | null;
+  wa_me_url: string | null;
+  qr_data_url: string | null;
+  last_error: string | null;
+  webhook_path: string;
+}
+
+export interface WhatsAppLiveUpdateRequest {
+  whatsapp_mode: "mock" | "web_bridge" | "cloud";
+  bridge_url?: string | null;
+  bridge_secret?: string | null;
+}
+
+export interface QuickRegisterCustomerRequest {
+  name: string;
+  delivery_address?: string | null;
+  reprocess_last_order?: boolean;
+}

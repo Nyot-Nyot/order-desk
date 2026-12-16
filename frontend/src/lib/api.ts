@@ -22,6 +22,7 @@ import type {
   ProductImportResult,
   ProductRecord,
   ProductSearchResult,
+  QuickRegisterCustomerRequest,
   Quotation,
   Role,
   SalesOrder,
@@ -38,6 +39,8 @@ import type {
   UpdateUserRoleResponse,
   UserOut,
   UserProfile,
+  WhatsAppLiveOut,
+  WhatsAppLiveUpdateRequest,
 } from "@/types/api";
 
 export const API_BASE_URL =
@@ -329,6 +332,17 @@ export const api = {
       body,
     }),
 
+  quickRegisterConversationCustomer: (
+    token: string,
+    conversationId: string,
+    body: QuickRegisterCustomerRequest,
+  ) =>
+    request<ConversationDetail>(`/conversations/${conversationId}/quick-register`, {
+      method: "POST",
+      token,
+      body,
+    }),
+
   listApprovals: (token: string, params: { status?: string; limit?: number } = {}) => {
     const qs = new URLSearchParams();
     if (params.status) qs.set("status", params.status);
@@ -492,4 +506,17 @@ export const api = {
 
   resetDemoData: (token: string) =>
     request<DemoResetOut>("/dashboard/demo/reset", { method: "POST", token, body: {} }),
+
+  getWhatsAppLiveStatus: (token: string) =>
+    request<WhatsAppLiveOut>("/dashboard/whatsapp-live", { token }),
+
+  updateWhatsAppLiveConfig: (token: string, body: WhatsAppLiveUpdateRequest) =>
+    request<WhatsAppLiveOut>("/dashboard/whatsapp-live", { method: "PUT", token, body }),
+
+  relinkWhatsAppBridge: (token: string) =>
+    request<WhatsAppLiveOut>("/dashboard/whatsapp-live/relink", {
+      method: "POST",
+      token,
+      body: {},
+    }),
 };

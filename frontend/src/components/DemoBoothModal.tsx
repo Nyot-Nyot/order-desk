@@ -13,10 +13,13 @@ import {
   ModalHeader,
   Select,
   SelectItem,
+  Tab,
+  Tabs,
   Textarea,
 } from "@heroui/react";
 import { Bot, ExternalLink, MessageSquarePlus, RotateCcw, Send, Sparkles } from "lucide-react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { WhatsAppLivePanel } from "@/components/WhatsAppLivePanel";
 import { api, ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
@@ -74,6 +77,7 @@ export function DemoBoothModal({
   const [result, setResult] = useState<SimulateDemoMessageOut | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"simulasi" | "whatsapp_nyata">("simulasi");
 
   const handleSimulate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,6 +151,21 @@ export function DemoBoothModal({
           </ModalHeader>
 
           <ModalBody className="space-y-4 py-4">
+            <Tabs
+              selectedKey={activeTab}
+              onSelectionChange={(k) => setActiveTab(k === "whatsapp_nyata" ? "whatsapp_nyata" : "simulasi")}
+              size="sm"
+              color="primary"
+              variant="underlined"
+            >
+              <Tab key="simulasi" title="Simulasi Cepat" />
+              <Tab key="whatsapp_nyata" title="WhatsApp Nyata (HP)" />
+            </Tabs>
+
+            {activeTab === "whatsapp_nyata" ? (
+              <WhatsAppLivePanel compact />
+            ) : (
+              <>
             <div className="space-y-1.5">
               <p className="text-xs font-semibold text-default-600">Skenario Cepat</p>
               <div className="flex flex-wrap gap-2">
@@ -237,6 +256,8 @@ export function DemoBoothModal({
                 ))}
               </div>
             )}
+              </>
+            )}
           </ModalBody>
 
           <ModalFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-divider">
@@ -257,17 +278,19 @@ export function DemoBoothModal({
               <Button size="sm" variant="light" onPress={onClose}>
                 Tutup
               </Button>
-              <Button
-                type="submit"
-                form="demo-booth-form"
-                size="sm"
-                color="primary"
-                isDisabled={!messageText.trim()}
-                isLoading={sending}
-                startContent={<Send className="h-3.5 w-3.5" />}
-              >
-                Kirim Simulasi WhatsApp
-              </Button>
+              {activeTab === "simulasi" && (
+                <Button
+                  type="submit"
+                  form="demo-booth-form"
+                  size="sm"
+                  color="primary"
+                  isDisabled={!messageText.trim()}
+                  isLoading={sending}
+                  startContent={<Send className="h-3.5 w-3.5" />}
+                >
+                  Kirim Simulasi WhatsApp
+                </Button>
+              )}
             </div>
           </ModalFooter>
         </ModalContent>

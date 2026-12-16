@@ -1,10 +1,10 @@
-"""Pydantic response schemas for Dashboard endpoints."""
+"""Pydantic schemas for Dashboard and Demo Booth endpoints."""
 
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class DashboardSummaryOut(BaseModel):
@@ -47,3 +47,39 @@ class ActivityItemOut(BaseModel):
     entity_id: str
     details: dict[str, object]
     created_at: datetime
+
+
+class SystemStatusOut(BaseModel):
+    """Sanitized operational readiness indicators for dashboard and demo booth."""
+
+    app_env: str
+    database: str
+    ai_provider: str
+    whatsapp_mode: str
+    whatsapp_bridge: str
+    demo_booth_enabled: bool
+
+
+class SimulateDemoMessageRequest(BaseModel):
+    """Payload for triggering a simulated inbound WhatsApp message from Demo Booth."""
+
+    sender_number: str = Field(default="6281234567890", min_length=6, max_length=32)
+    text: str = Field(min_length=1, max_length=2000)
+
+
+class SimulateDemoMessageOut(BaseModel):
+    """Result of processing a simulated inbound WhatsApp demo message."""
+
+    processed_messages: int
+    order_task_ids: list[str]
+    conversation_id: UUID | None
+    reply_texts: list[str]
+
+
+class DemoResetOut(BaseModel):
+    """Summary returned after resetting and re-seeding demo workflow transactions."""
+
+    users: int
+    products: int
+    customers: int
+    order_tasks: int

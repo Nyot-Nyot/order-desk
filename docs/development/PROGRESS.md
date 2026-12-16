@@ -24,7 +24,7 @@
   Sembunyikan SKU/UUID/ORD-TASK dari tampilan utama; pindah ke detail teknis yang bisa dibuka.
 - [x] Task 5: Peta status internal → label manusia (mis. "Menunggu balasan pelanggan",
   "Butuh persetujuan", "Ditangani admin") dengan warna/ikon konsisten.
-- [ ] Task 6: Tambah mode "Demo Booth" di dashboard: tombol simulasi pesan WhatsApp masuk,
+- [x] Task 6: Tambah mode "Demo Booth" di dashboard: tombol simulasi pesan WhatsApp masuk,
   reset data demo aman, dan indikator status sistem (API/worker/bridge).
 
 ### C. Public deployment (gratis, langsung dideploy ke URL publik)

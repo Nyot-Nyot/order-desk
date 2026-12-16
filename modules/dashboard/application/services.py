@@ -1,17 +1,42 @@
-"""Dashboard metrics, exception queue, and activity feed read service."""
+"""Dashboard metrics, exception queue, activity feed, and demo booth service."""
 
 from datetime import UTC, datetime
 from decimal import Decimal
+from uuid import UUID, uuid4
 
-from sqlalchemy import func, or_, select
+import httpx
+from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.orm import Session
 
+from modules.agent.application.ports import AIProvider
 from modules.approvals.infrastructure.models import ApprovalModel
+from modules.audit.application.services import AuditService
+from modules.audit.domain.enums import ActorType
 from modules.audit.infrastructure.models import AuditLogModel
-from modules.conversations.infrastructure.models import ConversationModel
+from modules.conversations.infrastructure.models import ConversationModel, MessageModel
+from modules.conversations.infrastructure.repositories import ConversationRepository
+from modules.customers.domain.rules import normalize_whatsapp_number
 from modules.customers.infrastructure.models import CustomerModel
+from modules.integrations.whatsapp.adapter import MockWhatsAppGateway
+from modules.messaging.application.services import MessageIntakeService
+from modules.orders.application.ports import SalesOrderGateway
 from modules.orders.domain.rules import WorkflowState
-from modules.orders.infrastructure.models import OrderDraftModel, OrderTaskModel, SalesOrderModel
+from modules.orders.infrastructure.models import (
+    OrderDraftModel,
+    OrderItemModel,
+    OrderTaskModel,
+    SalesOrderItemModel,
+    SalesOrderModel,
+)
+from modules.quotations.infrastructure.models import CustomerConfirmationModel, QuotationModel
+from modules.workflows.infrastructure.models import (
+    OutboxEventModel,
+    ToolExecutionModel,
+    WorkflowEventModel,
+)
+from scripts.seed_demo import seed_demo_data
+from shared.config import Settings
+from shared.exceptions.errors import AuthorizationError, ValidationAppError
 
 ATTENTION_STATES = (
     WorkflowState.HUMAN_REQUIRED.value,
@@ -88,7 +113,7 @@ class DashboardService:
         open_conversations = int(
             self._db.scalar(
                 select(func.count(ConversationModel.id)).where(
-                    ConversationModel.status.in_(("open", "human_takeover"))
+                    ConversationModel.status.in_(("open", "human_takeover", "waiting_customer"))
                 )
             )
             or 0
@@ -166,3 +191,164 @@ class DashboardService:
             )
         )
         return rows, total
+
+    def get_system_status(self, settings: Settings) -> dict[str, object]:
+        """Return sanitized system health and demo mode indicators."""
+        db_status = "ok"
+        try:
+            self._db.execute(text("SELECT 1"))
+        except Exception:  # pragma: no cover - defensive runtime check
+            db_status = "error"
+
+        wa_mode = settings.whatsapp_mode.strip().lower()
+        bridge_status = "simulated"
+        if wa_mode == "cloud":
+            bridge_status = "configured"
+        elif wa_mode == "web_bridge":
+            bridge_status = "offline"
+            bridge_url = settings.whatsapp_bridge_url.rstrip("/")
+            if bridge_url:
+                try:
+                    resp = httpx.get(f"{bridge_url}/health", timeout=1.5)
+                    if resp.status_code < 400:
+                        bridge_status = "online"
+                except httpx.HTTPError:
+                    bridge_status = "offline"
+
+        return {
+            "app_env": settings.app_env,
+            "database": db_status,
+            "ai_provider": settings.ai_provider,
+            "whatsapp_mode": settings.whatsapp_mode,
+            "whatsapp_bridge": bridge_status,
+            "demo_booth_enabled": settings.app_env.strip().lower() != "production",
+        }
+
+    def simulate_whatsapp_message(
+        self,
+        *,
+        sender_number: str,
+        text_body: str,
+        settings: Settings,
+        ai_provider: AIProvider,
+        sales_order_gateway: SalesOrderGateway,
+        actor_id: UUID,
+    ) -> dict[str, object]:
+        """Simulate an inbound WhatsApp message safely through MessageIntakeService."""
+        if settings.app_env.strip().lower() == "production":
+            raise AuthorizationError(
+                code="DEMO_DISABLED_IN_PRODUCTION",
+                message="Demo simulator is disabled in production environments",
+            )
+
+        try:
+            normalized_sender = normalize_whatsapp_number(sender_number)
+        except ValidationAppError:
+            normalized_sender = sender_number.strip()
+
+        digits = normalized_sender.lstrip("+")
+        mock_wa = MockWhatsAppGateway()
+        intake = MessageIntakeService(
+            self._db,
+            whatsapp=mock_wa,
+            ai_provider=ai_provider,
+            sales_order_gateway=sales_order_gateway,
+            inventory_max_age_minutes=settings.inventory_max_age_minutes,
+            quotation_validity_hours=settings.quotation_validity_hours,
+            auto_approve_max_total=settings.auto_approve_max_total,
+        )
+        payload: dict[str, object] = {
+            "object": "whatsapp_business_account",
+            "entry": [
+                {
+                    "id": "demo-booth",
+                    "changes": [
+                        {
+                            "field": "messages",
+                            "value": {
+                                "messaging_product": "whatsapp",
+                                "messages": [
+                                    {
+                                        "id": f"wamid.booth.{uuid4().hex[:12]}",
+                                        "from": digits,
+                                        "timestamp": str(int(datetime.now(UTC).timestamp())),
+                                        "type": "text",
+                                        "text": {"body": text_body.strip()},
+                                    }
+                                ],
+                            },
+                        }
+                    ],
+                }
+            ],
+        }
+        result = intake.process_webhook(payload)
+        conv = ConversationRepository(self._db).get_by_thread(
+            channel="whatsapp",
+            external_thread_id=normalized_sender,
+        )
+        AuditService(self._db).record(
+            actor_type=ActorType.USER,
+            actor_id=str(actor_id),
+            action="demo.message_simulated",
+            entity_type="conversation",
+            entity_id=str(conv.id) if conv is not None else normalized_sender,
+            details={"sender": normalized_sender, "text": text_body.strip()[:120]},
+        )
+        self._db.commit()
+        return {
+            "processed_messages": result.processed_messages,
+            "order_task_ids": result.order_task_ids,
+            "conversation_id": conv.id if conv is not None else None,
+            "reply_texts": [str(item.get("text") or "") for item in mock_wa.store.sent_messages],
+        }
+
+    def reset_demo_transactions(
+        self,
+        *,
+        settings: Settings,
+        actor_id: UUID,
+    ) -> dict[str, int]:
+        """Clear transactional demo rows while preserving master data and re-seeding."""
+        if settings.app_env.strip().lower() == "production":
+            raise AuthorizationError(
+                code="DEMO_DISABLED_IN_PRODUCTION",
+                message="Demo reset is disabled in production environments",
+            )
+
+        # Detach optional FK before deleting order_tasks; preserve append-only audit history.
+        self._db.execute(update(AuditLogModel).values(order_task_id=None))
+        for model in (
+            SalesOrderItemModel,
+            SalesOrderModel,
+            ApprovalModel,
+            CustomerConfirmationModel,
+            QuotationModel,
+            MessageModel,
+            ConversationModel,
+            OutboxEventModel,
+            ToolExecutionModel,
+            WorkflowEventModel,
+            OrderItemModel,
+            OrderDraftModel,
+            OrderTaskModel,
+        ):
+            self._db.execute(delete(model))
+        self._db.commit()
+
+        summary = seed_demo_data(self._db)
+        AuditService(self._db).record(
+            actor_type=ActorType.USER,
+            actor_id=str(actor_id),
+            action="demo.reset_completed",
+            entity_type="system",
+            entity_id="demo_dataset",
+            details={"order_tasks": summary.order_tasks},
+        )
+        self._db.commit()
+        return {
+            "users": summary.users,
+            "products": summary.products,
+            "customers": summary.customers,
+            "order_tasks": summary.order_tasks,
+        }

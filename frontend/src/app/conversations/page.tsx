@@ -15,10 +15,11 @@ import {
   Switch,
   Textarea,
 } from "@heroui/react";
-import { Bot, ExternalLink, Hand, RefreshCw, Send } from "lucide-react";
+import { Bot, ExternalLink, Hand, MessageSquarePlus, RefreshCw, Send } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ChatBubble } from "@/components/ChatBubble";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { DemoBoothModal } from "@/components/DemoBoothModal";
 import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api, ApiClientError } from "@/lib/api";
@@ -48,6 +49,7 @@ function ConversationsContent() {
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [releasing, setReleasing] = useState(false);
   const [liveRefresh, setLiveRefresh] = useState(true);
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
   const loadList = useCallback(async () => {
@@ -191,6 +193,15 @@ function ConversationsContent() {
           >
             <span className="text-xs font-medium text-default-600">Otomatis 5 dtk</span>
           </Switch>
+          <Button
+            size="sm"
+            color="primary"
+            variant="flat"
+            startContent={<MessageSquarePlus className="h-3.5 w-3.5" />}
+            onPress={() => setDemoModalOpen(true)}
+          >
+            Simulasi Chat WA
+          </Button>
           <Button
             size="sm"
             variant="bordered"
@@ -512,6 +523,18 @@ function ConversationsContent() {
         confirmLabel="Aktifkan Kembali AI"
         confirmColor="primary"
         isLoading={releasing}
+      />
+
+      <DemoBoothModal
+        isOpen={demoModalOpen}
+        onClose={() => setDemoModalOpen(false)}
+        onCompleted={async (res) => {
+          await loadList();
+          if (res.conversation_id) {
+            setSelectedId(res.conversation_id);
+            await loadDetail(res.conversation_id);
+          }
+        }}
       />
     </AppShell>
   );

@@ -9,9 +9,11 @@ import {
   CheckCircle2,
   Clock,
   Inbox,
+  MessageSquarePlus,
   RefreshCw,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { DemoBoothModal } from "@/components/DemoBoothModal";
 import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api, ApiClientError } from "@/lib/api";
@@ -22,7 +24,13 @@ import {
   formatRelativeTime,
   humanizeSnakeCase,
 } from "@/lib/format";
-import type { ActivityItem, ApprovalItem, DashboardSummary, ExceptionItem } from "@/types/api";
+import type {
+  ActivityItem,
+  ApprovalItem,
+  DashboardSummary,
+  ExceptionItem,
+  SystemStatus,
+} from "@/types/api";
 
 export default function OverviewPage() {
   const { token } = useAuth();
@@ -30,6 +38,8 @@ export default function OverviewPage() {
   const [exceptions, setExceptions] = useState<ExceptionItem[]>([]);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [pendingApprovals, setPendingApprovals] = useState<ApprovalItem[]>([]);
+  const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null);
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,16 +48,18 @@ export default function OverviewPage() {
     setLoading(true);
     setError(null);
     try {
-      const [sumRes, excRes, actRes, aprRes] = await Promise.all([
+      const [sumRes, excRes, actRes, aprRes, sysRes] = await Promise.all([
         api.getDashboardSummary(token),
         api.getDashboardExceptions(token, 6, 0),
         api.getDashboardActivity(token, 10, 0),
         api.listApprovals(token, { status: "pending", limit: 5 }),
+        api.getSystemStatus(token).catch(() => null),
       ]);
       setSummary(sumRes);
       setExceptions(excRes.items);
       setActivity(actRes.items);
       setPendingApprovals(aprRes.items);
+      setSystemStatus(sysRes);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Failed to load dashboard overview");
     } finally {
@@ -76,15 +88,28 @@ export default function OverviewPage() {
       title="Ringkasan Operasional"
       subtitle="Pantau pesanan WhatsApp, persetujuan, dan tindak lanjut hari ini"
       actions={
-        <Button
-          size="sm"
-          variant="bordered"
-          startContent={<RefreshCw className="h-3.5 w-3.5" />}
-          onPress={loadOverview}
-          isLoading={loading}
-        >
-          Muat Ulang
-        </Button>
+        <div className="flex items-center gap-2">
+          {systemStatus?.demo_booth_enabled && (
+            <Button
+              size="sm"
+              color="primary"
+              variant="flat"
+              startContent={<MessageSquarePlus className="h-3.5 w-3.5" />}
+              onPress={() => setDemoModalOpen(true)}
+            >
+              Simulasi Chat WA
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="bordered"
+            startContent={<RefreshCw className="h-3.5 w-3.5" />}
+            onPress={loadOverview}
+            isLoading={loading}
+          >
+            Muat Ulang
+          </Button>
+        </div>
       }
     >
       {loading && !summary ? (
@@ -93,6 +118,32 @@ export default function OverviewPage() {
         <ErrorState message={error} onRetry={loadOverview} />
       ) : (
         <div className="space-y-6">
+          {systemStatus && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-divider bg-content1 px-4 py-2.5 text-xs shadow-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-foreground">Status Sistem:</span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-success-50 px-2.5 py-0.5 font-medium text-success">
+                  Database {systemStatus.database === "ok" ? "Terhubung" : "Gangguan"}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-0.5 font-medium text-primary">
+                  AI: {systemStatus.ai_provider === "nvidia_nim" ? "NVIDIA NIM" : "Simulasi Lokal"}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-default-100 px-2.5 py-0.5 font-medium text-default-700">
+                  WhatsApp: {systemStatus.whatsapp_bridge === "online" ? "Bridge Aktif" : systemStatus.whatsapp_mode === "cloud" ? "Cloud API" : "Simulasi Demo"}
+                </span>
+              </div>
+              {systemStatus.demo_booth_enabled && (
+                <button
+                  type="button"
+                  onClick={() => setDemoModalOpen(true)}
+                  className="font-medium text-primary hover:underline"
+                >
+                  Coba Simulasi Pesan Masuk &rarr;
+                </button>
+              )}
+            </div>
+          )}
+
           {/* KPI Summary Cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Link href="/orders" className="block group">
@@ -375,6 +426,12 @@ export default function OverviewPage() {
           </Card>
         </div>
       )}
+
+      <DemoBoothModal
+        isOpen={demoModalOpen}
+        onClose={() => setDemoModalOpen(false)}
+        onCompleted={loadOverview}
+      />
     </AppShell>
   );
 }

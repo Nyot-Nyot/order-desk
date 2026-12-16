@@ -1,14 +1,25 @@
-"""Dashboard API endpoints (/dashboard/summary, /exceptions, /activity)."""
+"""Dashboard API endpoints (/dashboard/summary, /exceptions, /activity, /system-status, /demo/*)."""
 
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from apps.api.dependencies import require_permission
-from modules.dashboard.api.schemas import ActivityItemOut, DashboardSummaryOut, ExceptionItemOut
+from apps.api.dependencies import get_ai_provider, get_sales_order_gateway, require_permission
+from modules.agent.application.ports import AIProvider
+from modules.dashboard.api.schemas import (
+    ActivityItemOut,
+    DashboardSummaryOut,
+    DemoResetOut,
+    ExceptionItemOut,
+    SimulateDemoMessageOut,
+    SimulateDemoMessageRequest,
+    SystemStatusOut,
+)
 from modules.dashboard.application.services import DashboardService
+from modules.orders.application.ports import SalesOrderGateway
 from modules.users.domain.entities import AuthenticatedUser
+from shared.config import Settings, get_settings
 from shared.database.session import get_db
 from shared.schemas.api import ApiResponse, PaginatedData, PaginatedMeta, ok
 from shared.security.rbac import Permission
@@ -58,3 +69,48 @@ def get_dashboard_activity(
             meta=PaginatedMeta(total=total, limit=limit, offset=offset),
         )
     )
+
+
+@router.get("/system-status", response_model=ApiResponse[SystemStatusOut])
+def get_system_status(
+    _user: Annotated[AuthenticatedUser, Depends(require_permission(Permission.VIEW_DASHBOARD))],
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> ApiResponse[SystemStatusOut]:
+    """Return sanitized runtime integration & demo booth status."""
+    status_data = DashboardService(db).get_system_status(settings)
+    return ok(SystemStatusOut.model_validate(status_data))
+
+
+@router.post("/demo/simulate-message", response_model=ApiResponse[SimulateDemoMessageOut])
+def simulate_demo_message(
+    body: SimulateDemoMessageRequest,
+    user: Annotated[AuthenticatedUser, Depends(require_permission(Permission.EDIT_ORDER_DRAFT))],
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    ai_provider: Annotated[AIProvider, Depends(get_ai_provider)],
+    sales_order_gateway: Annotated[SalesOrderGateway, Depends(get_sales_order_gateway)],
+) -> ApiResponse[SimulateDemoMessageOut]:
+    """Trigger an inbound WhatsApp message simulation for non-production booth demos."""
+    res = DashboardService(db).simulate_whatsapp_message(
+        sender_number=body.sender_number,
+        text_body=body.text,
+        settings=settings,
+        ai_provider=ai_provider,
+        sales_order_gateway=sales_order_gateway,
+        actor_id=user.id,
+    )
+    return ok(SimulateDemoMessageOut.model_validate(res))
+
+
+@router.post("/demo/reset", response_model=ApiResponse[DemoResetOut])
+def reset_demo_dataset(
+    user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.MANAGE_AUTOMATION_POLICIES))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> ApiResponse[DemoResetOut]:
+    """Reset transactional demo workflows and re-seed sample conversations/orders cleanly."""
+    res = DashboardService(db).reset_demo_transactions(settings=settings, actor_id=user.id)
+    return ok(DemoResetOut.model_validate(res))

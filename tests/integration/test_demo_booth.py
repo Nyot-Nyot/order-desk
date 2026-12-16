@@ -1,0 +1,96 @@
+"""Integration tests for Demo Booth endpoints (system status, simulator, safe reset)."""
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from shared.config import Settings, get_settings
+from shared.security.rbac import Role
+from tests.conftest import FakeAuthGateway, seed_user
+
+
+def test_demo_booth_system_status_simulate_message_and_reset(
+    client: TestClient,
+    db_session: Session,
+    fake_auth: FakeAuthGateway,
+) -> None:
+    """Dashboard exposes system status, simulates WA orders cleanly, and resets demo state."""
+    from scripts.seed_demo import seed_demo_data
+
+    seed_demo_data(db_session)
+    _, owner_token = seed_user(
+        db_session,
+        fake_auth,
+        email="booth-owner@orderdesk.test",
+        role=Role.OWNER,
+    )
+    _, staff_token = seed_user(
+        db_session,
+        fake_auth,
+        email="booth-staff@orderdesk.test",
+        role=Role.STAFF,
+    )
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    staff_headers = {"Authorization": f"Bearer {staff_token}"}
+
+    status_res = client.get("/api/v1/dashboard/system-status", headers=staff_headers)
+    assert status_res.status_code == 200
+    status_data = status_res.json()["data"]
+    assert status_data["database"] == "ok"
+    assert status_data["demo_booth_enabled"] is True
+
+    sim_res = client.post(
+        "/api/v1/dashboard/demo/simulate-message",
+        headers=staff_headers,
+        json={
+            "sender_number": "+6281234567890",
+            "text": "Pesan Beras Premium 5 kg 2 karung",
+        },
+    )
+    assert sim_res.status_code == 200
+    sim_data = sim_res.json()["data"]
+    assert sim_data["processed_messages"] == 1
+    assert len(sim_data["order_task_ids"]) == 1
+    assert sim_data["conversation_id"] is not None
+    assert len(sim_data["reply_texts"]) >= 1
+    assert "Beras Premium 5 kg" in sim_data["reply_texts"][0]
+
+    # Staff cannot run full demo reset (requires MANAGE_AUTOMATION_POLICIES)
+    staff_reset = client.post("/api/v1/dashboard/demo/reset", headers=staff_headers)
+    assert staff_reset.status_code == 403
+
+    owner_reset = client.post("/api/v1/dashboard/demo/reset", headers=owner_headers)
+    assert owner_reset.status_code == 200
+    reset_data = owner_reset.json()["data"]
+    assert reset_data["products"] == 100
+    assert reset_data["customers"] == 20
+    assert reset_data["order_tasks"] >= 1
+
+
+def test_demo_endpoints_blocked_in_production(
+    client: TestClient,
+    db_session: Session,
+    fake_auth: FakeAuthGateway,
+) -> None:
+    """Demo simulation and reset must return 403 when APP_ENV is production."""
+    _, owner_token = seed_user(
+        db_session,
+        fake_auth,
+        email="prod-owner@orderdesk.test",
+        role=Role.OWNER,
+    )
+    headers = {"Authorization": f"Bearer {owner_token}"}
+
+    prod_settings = Settings(app_env="production", database_url="sqlite:///./unused.db")
+    client.app.dependency_overrides[get_settings] = lambda: prod_settings  # type: ignore[attr-defined]
+    try:
+        sim_res = client.post(
+            "/api/v1/dashboard/demo/simulate-message",
+            headers=headers,
+            json={"sender_number": "+6281234567890", "text": "Pesan 1 karung beras"},
+        )
+        assert sim_res.status_code == 403
+
+        reset_res = client.post("/api/v1/dashboard/demo/reset", headers=headers)
+        assert reset_res.status_code == 403
+    finally:
+        client.app.dependency_overrides.pop(get_settings, None)  # type: ignore[attr-defined]

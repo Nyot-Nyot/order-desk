@@ -434,3 +434,31 @@ export interface CreateOrderDraftRequest {
   delivery_address?: string | null;
   items: OrderItemInput[];
 }
+
+export interface SystemStatus {
+  app_env: string;
+  database: string;
+  ai_provider: string;
+  whatsapp_mode: string;
+  whatsapp_bridge: string;
+  demo_booth_enabled: boolean;
+}
+
+export interface SimulateDemoMessageRequest {
+  sender_number: string;
+  text: string;
+}
+
+export interface SimulateDemoMessageOut {
+  processed_messages: number;
+  order_task_ids: string[];
+  conversation_id: string | null;
+  reply_texts: string[];
+}
+
+export interface DemoResetOut {
+  users: number;
+  products: number;
+  customers: number;
+  order_tasks: number;
+}

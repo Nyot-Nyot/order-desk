@@ -14,6 +14,7 @@ import type {
   CustomerImportResult,
   CustomerRecord,
   DashboardSummary,
+  DemoResetOut,
   ExceptionItem,
   LoginResponse,
   OrderTask,
@@ -24,7 +25,10 @@ import type {
   Quotation,
   Role,
   SalesOrder,
+  SimulateDemoMessageOut,
+  SimulateDemoMessageRequest,
   SyncUserAuthResponse,
+  SystemStatus,
   TimelineEntry,
   UnitConversionRecord,
   UpdateAutomationPolicyRequest,
@@ -475,4 +479,17 @@ export const api = {
       token,
       body: { default_role: defaultRole },
     }),
+
+  getSystemStatus: (token: string) =>
+    request<SystemStatus>("/dashboard/system-status", { token }),
+
+  simulateDemoMessage: (token: string, body: SimulateDemoMessageRequest) =>
+    request<SimulateDemoMessageOut>("/dashboard/demo/simulate-message", {
+      method: "POST",
+      token,
+      body,
+    }),
+
+  resetDemoData: (token: string) =>
+    request<DemoResetOut>("/dashboard/demo/reset", { method: "POST", token, body: {} }),
 };

@@ -106,7 +106,7 @@ function OrdersListContent() {
       setDeliveryAddress("");
       await loadOrders();
     } catch (err) {
-      setCreateError(err instanceof ApiClientError ? err.message : "Failed to create order draft");
+      setCreateError(err instanceof ApiClientError ? err.message : "Gagal membuat draft pesanan");
     } finally {
       setCreating(false);
     }
@@ -131,7 +131,7 @@ function OrdersListContent() {
       setOrders(res.items);
       setTotal(res.meta.total);
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "Failed to load orders");
+      setError(err instanceof ApiClientError ? err.message : "Gagal memuat pesanan");
     } finally {
       setLoading(false);
     }
@@ -168,7 +168,7 @@ function OrdersListContent() {
               size="sm"
               color="primary"
               variant="flat"
-              startContent={<Plus className="h-3.5 w-3.5" />}
+              startContent={<Plus className="h-4 w-4" />}
               onPress={() => setCreateOpen(true)}
             >
               Buat Pesanan
@@ -177,7 +177,7 @@ function OrdersListContent() {
           <Button
             size="sm"
             variant="bordered"
-            startContent={<RefreshCw className="h-3.5 w-3.5" />}
+            startContent={<RefreshCw className="h-4 w-4" />}
             onPress={loadOrders}
             isLoading={loading}
           >
@@ -189,11 +189,10 @@ function OrdersListContent() {
       <div className="space-y-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <Tabs
-            aria-label="Order workflow status filter"
+            aria-label="Filter status alur kerja pesanan"
             selectedKey={selectedTab}
             onSelectionChange={(k) => setSelectedTab(String(k))}
             variant="underlined"
-            color="primary"
             classNames={{ tabList: "flex-wrap" }}
           >
             {FILTER_TABS.map((tab) => (
@@ -215,42 +214,42 @@ function OrdersListContent() {
         </div>
 
         {loading && orders.length === 0 ? (
-          <LoadingState message="Loading live orders…" />
+          <LoadingState message="Memuat pesanan…" />
         ) : error ? (
           <ErrorState message={error} onRetry={loadOrders} />
         ) : orders.length === 0 ? (
           <EmptyState
-            title="No orders match this filter"
-            description="Adjust the workflow status filter or search query to inspect other order tasks."
+            title="Tidak ada pesanan yang cocok"
+            description="Atur filter status alur kerja atau kueri pencarian untuk meninjau tugas pesanan lain."
           />
         ) : (
           <Table
-            aria-label="Live orders table"
+            aria-label="Tabel pesanan masuk"
             isStriped
             classNames={{
-              wrapper: "border border-divider shadow-sm bg-content1 rounded-2xl",
-              th: "bg-default-100/80 text-default-600 font-semibold text-xs",
+              wrapper: "border border-divider bg-content1 rounded-xl",
+              th: "bg-default-50 text-default-500 text-xs font-semibold",
             }}
           >
             <TableHeader>
-              <TableColumn>PELANGGAN</TableColumn>
-              <TableColumn>REFERENSI</TableColumn>
-              <TableColumn>ITEM</TableColumn>
-              <TableColumn>TOTAL</TableColumn>
-              <TableColumn>WAKTU</TableColumn>
-              <TableColumn>STATUS</TableColumn>
-              <TableColumn align="end">AKSI</TableColumn>
+              <TableColumn>Pelanggan</TableColumn>
+              <TableColumn>Referensi</TableColumn>
+              <TableColumn>Item</TableColumn>
+              <TableColumn>Total</TableColumn>
+              <TableColumn>Waktu</TableColumn>
+              <TableColumn>Status</TableColumn>
+              <TableColumn align="end">Aksi</TableColumn>
             </TableHeader>
             <TableBody>
               {orders.map((order) => (
-                <TableRow key={order.id} className="hover:bg-slate-50/70">
+                <TableRow key={order.id}>
                   <TableCell>
                     <div>
                       <Link
                         href={`/orders/${order.id}`}
-                        className="text-sm font-semibold text-slate-900 hover:text-[#0F4C81] hover:underline"
+                        className="text-sm font-semibold text-slate-900 hover:underline"
                       >
-                        {order.customer_name ?? "Pelanggan Baru (Belum Terdaftar)"}
+                        {order.customer_name ?? "Pelanggan baru (belum terdaftar)"}
                       </Link>
                       {order.requires_attention && (
                         <Chip
@@ -259,7 +258,7 @@ function OrdersListContent() {
                           variant="dot"
                           className="ml-2 border-none text-[11px]"
                         >
-                          Perlu Tindakan
+                          Perlu tindakan
                         </Chip>
                       )}
                     </div>
@@ -284,7 +283,7 @@ function OrdersListContent() {
                       {order.attention_reason && (
                         <span
                           title={order.attention_reason}
-                          className="inline-flex items-center text-amber-600"
+                          className="inline-flex items-center text-default-500"
                         >
                           <AlertTriangle className="h-3.5 w-3.5" />
                         </span>
@@ -298,7 +297,7 @@ function OrdersListContent() {
                       size="sm"
                       variant="flat"
                       color="primary"
-                      endContent={<ExternalLink className="h-3.5 w-3.5" />}
+                      endContent={<ExternalLink className="h-4 w-4" />}
                     >
                       Detail
                     </Button>
@@ -311,7 +310,7 @@ function OrdersListContent() {
       </div>
 
       {createError && (
-        <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <div className="mb-3 rounded-lg border border-divider bg-content1 p-3 text-xs text-default-500">
           {createError}
         </div>
       )}
@@ -320,30 +319,30 @@ function OrdersListContent() {
         <ModalContent>
           <ModalHeader className="flex items-center justify-between">
             <div>
-              <p className="text-base font-semibold text-slate-900">Create Order Draft</p>
+              <p className="text-base font-semibold text-slate-900">Buat Draft Pesanan</p>
               <p className="text-xs text-slate-500">
-                Manually create and deterministically validate a new order draft.
+                Buat dan validasi secara deterministik draft pesanan baru.
               </p>
             </div>
           </ModalHeader>
-          <ModalBody className="space-y-4 p-5">
+          <ModalBody className="space-y-4 p-4">
             <form onSubmit={handleCreateDraft} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="col-span-3 sm:col-span-2">
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                    Customer (code, name, or WhatsApp)
+                  <label className="text-xs font-semibold text-slate-500 block mb-1.5">
+                    Pelanggan (kode, nama, atau WhatsApp)
                   </label>
                   <Input
                     value={customerIdentifier}
                     onValueChange={setCustomerIdentifier}
-                    placeholder="e.g. CUST-001 or +6281234567890"
+                    placeholder="Contoh: CUST-001 atau +6281234567890"
                     size="sm"
                     variant="bordered"
                   />
                 </div>
                 <div className="col-span-3 sm:col-span-1">
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                    WhatsApp Number
+                  <label className="text-xs font-semibold text-slate-500 block mb-1.5">
+                    Nomor WhatsApp
                   </label>
                   <Input
                     value={whatsappNumber}
@@ -354,8 +353,8 @@ function OrdersListContent() {
                   />
                 </div>
                 <div className="col-span-3">
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                    Delivery Address
+                  <label className="text-xs font-semibold text-slate-500 block mb-1.5">
+                    Alamat Pengiriman
                   </label>
                   <Input
                     value={deliveryAddress}
@@ -367,10 +366,10 @@ function OrdersListContent() {
                 </div>
               </div>
 
-              <div className="border-t border-slate-100 pt-3">
+              <div className="border-t border-divider pt-3">
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Draft Items ({draftItems.length})
+                  <p className="text-xs font-semibold text-slate-500">
+                    Item draft ({draftItems.length})
                   </p>
                   <Button
                     type="button"
@@ -380,12 +379,12 @@ function OrdersListContent() {
                     onPress={handleAddItem}
                     startContent={<Plus className="h-3 w-3" />}
                   >
-                    Add Item
+                    Tambah Item
                   </Button>
                 </div>
                 <div className="space-y-2">
                   {draftItems.map((item, idx) => (
-                    <div key={idx} className="rounded-lg border border-slate-200 p-2.5 space-y-2">
+                    <div key={idx} className="rounded-lg border border-divider p-3 space-y-2">
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-5 items-end">
                         <Input
                           value={item.product_query}
@@ -396,7 +395,7 @@ function OrdersListContent() {
                               )
                             )
                           }
-                          placeholder="Product name or SKU…"
+                          placeholder="Nama produk atau SKU…"
                           size="sm"
                           variant="bordered"
                         />
@@ -409,7 +408,7 @@ function OrdersListContent() {
                               )
                             )
                           }
-                          placeholder="SKU (optional)"
+                          placeholder="SKU (opsional)"
                           size="sm"
                           variant="bordered"
                         />
@@ -454,7 +453,7 @@ function OrdersListContent() {
                             onPress={() => handleRemoveItem(idx)}
                             isIconOnly
                           >
-                            <AlertTriangle className="h-3.5 w-3.5" />
+                            <AlertTriangle className="h-3 w-3" />
                           </Button>
                         )}
                       </div>
@@ -462,22 +461,21 @@ function OrdersListContent() {
                   ))}
                 </div>
               </div>
-
-              <ModalFooter className="pt-4">
-                <Button variant="light" onPress={() => setCreateOpen(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  color="primary"
-                  isLoading={creating}
-                  isDisabled={creating}
-                >
-                  Create &amp; Validate Draft
-                </Button>
-              </ModalFooter>
             </form>
           </ModalBody>
+          <ModalFooter className="pt-4">
+            <Button variant="light" onPress={() => setCreateOpen(false)}>
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              color="primary"
+              isLoading={creating}
+              isDisabled={creating}
+            >
+              Buat & Validasi Draft
+            </Button>
+          </ModalFooter>
         </ModalContent>
       </Modal>
     </AppShell>
@@ -486,7 +484,7 @@ function OrdersListContent() {
 
 export default function OrdersPage() {
   return (
-    <Suspense fallback={<LoadingState message="Loading orders…" />}>
+    <Suspense fallback={<LoadingState message="Memuat pesanan…" />}>
       <OrdersListContent />
     </Suspense>
   );

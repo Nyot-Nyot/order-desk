@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { Button, Input } from "@heroui/react";
-import { Print } from "lucide-react";
+import { Printer } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -54,7 +54,7 @@ function PrintQuotationContent() {
           size="sm"
           color="primary"
           variant="flat"
-          startContent={<Print className="h-4 w-4" />}
+          startContent={<Printer className="h-4 w-4" />}
           onPress={handlePrint}
           isLoading={loading}
         >

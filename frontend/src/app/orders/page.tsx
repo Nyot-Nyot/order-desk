@@ -81,8 +81,8 @@ function OrdersListContent() {
     setDraftItems(draftItems.filter((_, i) => i !== idx));
   };
 
-  const handleCreateDraft = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateDraft = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (!token) return;
     setCreating(true);
     setCreateError(null);
@@ -474,7 +474,7 @@ function OrdersListContent() {
               color="primary"
               isLoading={creating}
               isDisabled={creating}
-              onPress={handleCreateDraft}
+              onPress={() => void handleCreateDraft()}
             >
               Buat &amp; Validasi Draft
             </Button>

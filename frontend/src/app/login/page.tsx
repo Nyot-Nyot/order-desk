@@ -67,12 +67,12 @@ export default function LoginPage() {
           </CardHeader>
           <Divider />
           <CardBody className="p-6">
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-6">
               <Input
                 type="email"
-                label="Email Address"
+                label="Email"
                 labelPlacement="outside"
-                placeholder="operator@company.com"
+                placeholder="operator@orderdesk.demo"
                 value={email}
                 onValueChange={setEmail}
                 isRequired
@@ -82,9 +82,9 @@ export default function LoginPage() {
               />
               <Input
                 type={showPassword ? "text" : "password"}
-                label="Password"
+                label="Kata Sandi"
                 labelPlacement="outside"
-                placeholder="Enter your password"
+                placeholder="Masukkan kata sandi"
                 value={password}
                 onValueChange={setPassword}
                 isRequired

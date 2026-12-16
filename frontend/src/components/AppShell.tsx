@@ -141,7 +141,7 @@ export function AppShell({
         <Divider />
         <div className="flex items-center gap-2.5 rounded-xl bg-content2 px-2.5 py-2">
           <Avatar
-            name={user.full_name}
+            name={user.full_name.replace(/\s*\([^)]*\)/g, "").trim()}
             size="sm"
             color="primary"
             className="shrink-0 font-semibold"

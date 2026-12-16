@@ -185,6 +185,8 @@ class OrderInterpretationService:
         if task.validation_status in (
             ValidationStatus.REQUIRES_CLARIFICATION.value,
             ValidationStatus.PARTIALLY_AVAILABLE.value,
+            ValidationStatus.SOURCE_UNAVAILABLE.value,
+            ValidationStatus.INVALID.value,
         ):
             customer_issues = format_customer_clarification_issues(task, db=self._db)
             clar_context = AgentContext(

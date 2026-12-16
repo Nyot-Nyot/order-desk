@@ -66,6 +66,49 @@ def test_demo_booth_system_status_simulate_message_and_reset(
     assert reset_data["order_tasks"] >= 1
 
 
+def test_demo_reset_refreshes_stale_inventory_snapshots(
+    client: TestClient,
+    db_session: Session,
+    fake_auth: FakeAuthGateway,
+) -> None:
+    """Resetting demo data refreshes aged stock timestamps so happy-path quotes cleanly."""
+    from datetime import UTC, datetime, timedelta
+
+    from modules.inventory.infrastructure.models import InventoryRecordModel
+    from scripts.seed_demo import seed_demo_data
+
+    seed_demo_data(db_session)
+    db_session.query(InventoryRecordModel).update(
+        {"recorded_at": datetime.now(UTC) - timedelta(hours=72)}
+    )
+    db_session.commit()
+
+    _, owner_token = seed_user(
+        db_session,
+        fake_auth,
+        email="stale-reset@orderdesk.test",
+        role=Role.OWNER,
+    )
+    headers = {"Authorization": f"Bearer {owner_token}"}
+
+    reset_res = client.post("/api/v1/dashboard/demo/reset", headers=headers)
+    assert reset_res.status_code == 200
+
+    sim_res = client.post(
+        "/api/v1/dashboard/demo/simulate-message",
+        headers=headers,
+        json={
+            "sender_number": "+6281234567890",
+            "text": "Halo, pesan Beras Premium 5 kg 3 karung dan Minyak Goreng 1 L 2 dus",
+        },
+    )
+    assert sim_res.status_code == 200
+    replies = sim_res.json()["data"]["reply_texts"]
+    assert len(replies) == 1
+    assert "Rp " in replies[0]
+    assert "BR001" not in replies[0]
+
+
 def test_demo_endpoints_blocked_in_production(
     client: TestClient,
     db_session: Session,

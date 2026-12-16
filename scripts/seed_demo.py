@@ -440,22 +440,30 @@ def seed_demo_data(db: Session) -> DemoSeedSummary:
 
     inv_repo = InventoryRepository(db)
     inv = InventoryService(db, repo=inv_repo, product_service=product_svc)
+    existing_orders, total_orders = OrderDraftService(db).list_orders(limit=10)
+    stale_cutoff = now - timedelta(hours=12)
     for sku, prod in products_by_sku.items():
-        if inv_repo.get_record(product_id=prod.id) is None:
-            if sku == "GL001":
-                qty, rec_at = Decimal("6"), now
-            elif sku == "PK010":
-                qty, rec_at = Decimal("50"), now - timedelta(hours=72)
-            else:
-                qty, rec_at = Decimal("120"), now
+        if sku == "GL001":
+            qty, rec_at = Decimal("6"), now
+        elif sku == "PK010":
+            qty, rec_at = Decimal("50"), now - timedelta(hours=72)
+        else:
+            qty, rec_at = Decimal("120"), now
+
+        existing_rec = inv_repo.get_record(product_id=prod.id)
+        if existing_rec is None:
             inv.upsert_stock(
                 product_id=prod.id,
                 available_quantity=qty,
                 unit=prod.selling_unit,
                 recorded_at=rec_at,
             )
+        elif not existing_orders or (sku != "PK010" and existing_rec.recorded_at < stale_cutoff):
+            existing_rec.available_quantity = qty
+            if not existing_orders:
+                existing_rec.reserved_quantity = Decimal("0")
+            existing_rec.recorded_at = rec_at
 
-    existing_orders, total_orders = OrderDraftService(db).list_orders(limit=10)
     if not existing_orders:
         intake = MessageIntakeService(
             db,

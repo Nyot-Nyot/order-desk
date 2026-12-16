@@ -2,13 +2,58 @@
 
 ## Current Milestone
 
-- **Milestone:** Phase 13: Live Real WhatsApp Demo Readiness
-- **Status:** In Progress
-- **Live URLs:** Frontend [`https://orderdesk-web.vercel.app`](https://orderdesk-web.vercel.app) · Backend [`https://orderdesk-api-tau.vercel.app`](https://orderdesk-api-tau.vercel.app) (Vercel Hobby Free + Neon Postgres `orderdesk-db`)
-- **Analysis:** [`docs/development/PHASE13_ANALYSIS.md`](PHASE13_ANALYSIS.md)
-- **Runbooks:** [`docs/deployment/FREE_DEPLOYMENT.md`](../deployment/FREE_DEPLOYMENT.md) · [`docs/deployment/DEMO_GUIDE.md`](../deployment/DEMO_GUIDE.md)
+- **Milestone:** Phase 14: Dashboard UI/UX Polish (`unslop`)
+- **Status:** In Progress (analysis done, direction drafted — awaiting your approval before editing)
+- **Analysis:** [`docs/development/PHASE14_ANALYSIS.md`](PHASE14_ANALYSIS.md)
 
-## Phase 13 Task Checklist (Live Real WhatsApp Demo)
+### Phase 14 Task Checklist (Dashboard UI/UX Polish — `unslop`)
+
+All 12 locations go through the 9 passes in order (Spacing → Color → Icons → Copy → Type → Layout → Details → Visuals → Motion). Each pass finishes everywhere before the next pass starts.
+
+#### Pass 1 — Spacing (4px grid, grouping, alignment)
+- [ ] Task P1.1: Halaman `/` (Overview) — kartu KPI, jarak antar section, padding kartu
+- [ ] Task P1.2: Halaman `/approvals` — daftar persetujuan, spacing modal, tombol aksi
+- [ ] Task P1.3: Halaman `/conversations` — daftar chat, panel kanan, form balas
+- [ ] Task P1.4: Halaman `/customers` — tabel pelanggan, modal detail, tombol aksi
+- [ ] Task P1.5: Halaman `/exceptions` — daftar exception, card resolusi
+- [ ] Task P1.6: Halaman `/login` — kartu masuk, jarak input, tombol
+- [ ] Task P1.7: Halaman `/orders` — daftar pesanan, modal draft, tab filter
+- [ ] Task P1.8: Halaman `/orders/[id]` — detail pesanan, tabel item, sidebar
+- [ ] Task P1.9: Halaman `/products` — tabel produk, modal alias, import CSV
+- [ ] Task P1.10: Halaman `/quotations/[id]/print` — tata letak cetak penawaran
+- [ ] Task P1.11: Halaman `/settings` — tabel kebijakan, tabel pengguna, panel WhatsApp
+- [ ] Task P1.12: Komponen shared (AppShell, PageStates, StatusBadge, ConfirmDialog, DemoBoothModal, WhatsAppLivePanel)
+
+#### Pass 2 — Color (satu ramuan netral, satu aksen, tanpa gradasi/glow)
+- [ ] Task P2.1–P2.12: Sama seperti P1, untuk warna
+
+#### Pass 3 — Icons (satu set lucide, ukuran & stroke seragam, tidak ada ikon sendiri berwarna)
+- [ ] Task P3.1–P3.12: Sama seperti P1, untuk ikon
+
+#### Pass 4 — Copy (Bahasa Indonesia, judul yang hanya cocok untuk produk ini, tanpa seru, tanpa kata kido)
+- [ ] Task P4.1–P4.12: Sama seperti P1, untuk copy
+
+#### Pass 5 — Type (satu family, dua bobot, huruf pertama besar saja, tabular-nums)
+- [ ] Task P5.1–P5.12: Sama seperti P1, untuk tipografi
+
+#### Pass 6 — Layout (proporsi aplikasi, sidebar 240–280, konten fluid, satu aksi primer)
+- [ ] Task P6.1–P6.12: Sama seperti P1, untuk layout
+
+#### Pass 7 — Details (radius bersarang, teks hitungan netral, keycaps, tidak ada glows/pills)
+- [ ] Task P7.1–P7.12: Sama seperti P1, untuk detail
+
+#### Pass 8 — Visuals (dekorasi hilang, momen dari produk sendiri, tidak ada gambaran hias)
+- [ ] Task P8.1–P8.12: Sama seperti P1, untuk visual
+
+#### Pass 9 — Motion (hilangkan animasi loop, hover cepat, satu easing)
+- [ ] Task P9.1–P9.12: Sama seperti P1, untuk gerakan
+
+#### Paket akhir
+- [ ] Task P10: Uji `npm run test`, `npm run typecheck`, `npm run lint`, `npm run build` di frontend
+- [ ] Task P11: Verifikasi browser semua 12 halaman (0 error konsol, 0 request gagal)
+- [ ] Task P12: Commit semua perubahan, update `PROGRESS.md` & `REFLECTION.md`
+
+## Previous Milestone Checklist (Phase 13 — In Progress, one step remains)
 
 - [x] Task 1: Amankan `apps/whatsapp-bridge` (`POST /send`, `GET /media/:id`, `POST /relink`) dengan `X-Bridge-Secret` & sinkronkan `WhatsAppWebBridgeGateway`.
 - [x] Task 2: Tambah API status/QR pairing WhatsApp nyata & konfigurasi demo bridge aman di backend (`GET /api/v1/dashboard/whatsapp-live`, RBAC-guarded).

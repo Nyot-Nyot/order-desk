@@ -4,7 +4,7 @@ import React from "react";
 import { Button, Card, CardBody, Spinner } from "@heroui/react";
 import { AlertCircle, Inbox, RefreshCw } from "lucide-react";
 
-export function LoadingState({ message = "Loading data…" }: { message?: string }) {
+export function LoadingState({ message = "Memuat data…" }: { message?: string }) {
   return (
     <Card shadow="sm" className="border border-divider bg-content1">
       <CardBody className="flex flex-col items-center justify-center gap-3 py-14">
@@ -53,7 +53,7 @@ export function ErrorState({
         <div className="flex items-start gap-3">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
           <div>
-            <p className="text-sm font-semibold text-danger-800">Unable to load view</p>
+            <p className="text-sm font-semibold text-danger-800">Tidak dapat memuat tampilan</p>
             <p className="text-xs text-danger-700">{message}</p>
           </div>
         </div>
@@ -65,7 +65,7 @@ export function ErrorState({
             startContent={<RefreshCw className="h-3.5 w-3.5" />}
             onPress={onRetry}
           >
-            Retry
+            Muat Ulang
           </Button>
         )}
       </CardBody>

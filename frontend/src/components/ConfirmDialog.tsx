@@ -16,7 +16,7 @@ export function ConfirmDialog({
   onConfirm,
   title,
   description,
-  confirmLabel = "Confirm",
+  confirmLabel = "Ya",
   confirmColor = "danger",
   isLoading = false,
 }: {
@@ -38,7 +38,7 @@ export function ConfirmDialog({
         </ModalBody>
         <ModalFooter>
           <Button variant="light" onPress={onClose} isDisabled={isLoading}>
-            Cancel
+            Batal
           </Button>
           <Button color={confirmColor} onPress={onConfirm} isLoading={isLoading}>
             {confirmLabel}

@@ -311,19 +311,19 @@ export default function ProductsPage() {
         </div>
 
         {testResult && (
-          <Card shadow="sm" className="border border-primary-200 bg-primary-50/40">
+          <Card className="border border-divider bg-content1 rounded-xl">
             <CardBody className="space-y-2 p-4">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-slate-800">
-                  Match Preview for &ldquo;{testResult.query}&rdquo;
+                <p className="text-xs font-semibold text-slate-900">
+                  Pratinjau cocok untuk &ldquo;{testResult.query}&rdquo;
                 </p>
                 {testResult.is_ambiguous ? (
                   <Chip size="sm" color="warning" variant="flat">
-                    Ambiguous — Triggers Clarification
+                    Netra — Memicu Klarifikasi
                   </Chip>
                 ) : (
                   <Chip size="sm" color="success" variant="flat">
-                    Unambiguous
+                    Tidak Netra
                   </Chip>
                 )}
               </div>
@@ -356,17 +356,17 @@ export default function ProductsPage() {
             aria-label="Product catalog table"
             isStriped
             classNames={{
-              wrapper: "border border-divider shadow-sm bg-content1 rounded-2xl",
-              th: "bg-default-100/80 text-default-600 text-xs font-semibold",
+              wrapper: "border border-divider bg-content1 rounded-xl",
+              th: "bg-default-50 text-default-500 text-xs font-semibold",
             }}
           >
             <TableHeader>
               <TableColumn>SKU</TableColumn>
-              <TableColumn>PRODUCT NAME</TableColumn>
-              <TableColumn>UNITS</TableColumn>
-              <TableColumn>ALIASES</TableColumn>
-              <TableColumn>STATUS</TableColumn>
-              <TableColumn align="end">ACTION</TableColumn>
+              <TableColumn>Nama Produk</TableColumn>
+              <TableColumn>Satuan</TableColumn>
+              <TableColumn>Alias</TableColumn>
+              <TableColumn>Status</TableColumn>
+              <TableColumn align="end">Aksi</TableColumn>
             </TableHeader>
             <TableBody>
               {products.map((prod) => (
@@ -381,13 +381,13 @@ export default function ProductsPage() {
                     </div>
                   </TableCell>
                   <TableCell className="text-xs text-slate-600">
-                    Base: <strong>{prod.base_unit}</strong> &middot; Sell:{" "}
+                    Dasar: <strong>{prod.base_unit}</strong> &middot; Jual:{" "}
                     <strong>{prod.selling_unit}</strong>
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
                       {prod.aliases.length === 0 ? (
-                        <span className="text-xs text-slate-400">None</span>
+                        <span className="text-xs text-slate-400">Tidak ada</span>
                       ) : (
                         prod.aliases.slice(0, 3).map((a) => (
                           <Chip key={a.id} size="sm" variant="flat">
@@ -397,7 +397,7 @@ export default function ProductsPage() {
                       )}
                       {prod.aliases.length > 3 && (
                         <Chip size="sm" variant="bordered">
-                          +{prod.aliases.length - 3}
+                          +{prod.aliases.length - 3} lainnya
                         </Chip>
                       )}
                     </div>
@@ -526,11 +526,11 @@ export default function ProductsPage() {
       <Modal isOpen={importOpen} onClose={() => setImportOpen(false)} size="md">
         <ModalContent>
           <ModalHeader className="text-base font-semibold text-slate-900">
-            Import Products CSV
+            Impor CSV Produk
           </ModalHeader>
           <ModalBody className="space-y-3">
             <p className="text-xs text-slate-600">
-              Required columns: <code>sku</code>, <code>name</code>, <code>base_unit</code>,{" "}
+              Kolom yang diperlukan: <code>sku</code>, <code>name</code>, <code>base_unit</code>,{" "}
               <code>selling_unit</code>, optional <code>brand</code>, <code>description</code>,{" "}
               <code>status</code>, <code>aliases</code>.
             </p>
@@ -547,8 +547,8 @@ export default function ProductsPage() {
             )}
             {importResult && (
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-1">
-                <p>Created: {importResult.created}</p>
-                <p>Rejected: {importResult.rejected}</p>
+                <p>Dibuat: {importResult.created}</p>
+                <p>Ditolak: {importResult.rejected}</p>
               </div>
             )}
           </ModalBody>
@@ -562,7 +562,7 @@ export default function ProductsPage() {
               isLoading={importing}
               onPress={handleImport}
             >
-              Upload &amp; Import
+              Unggah &amp; Impor
             </Button>
           </ModalFooter>
         </ModalContent>
@@ -579,12 +579,12 @@ export default function ProductsPage() {
               <ModalHeader className="flex items-center justify-between">
                 <div>
                   <p className="text-base font-semibold text-slate-900">
-                    {productMode === "create" ? "Create Product" : "Edit Product"}
+                    {productMode === "create" ? "Buat Produk" : "Edit Produk"}
                   </p>
                   <p className="text-xs text-slate-500">
                     {productMode === "create"
-                      ? "Add a new SKU to the authoritative catalog manually."
-                      : "Update catalog product details."}
+                      ? "Tambah SKU baru ke katalog secara manual."
+                      : "Perbarui detail produk katalog."}
                   </p>
                 </div>
               </ModalHeader>
@@ -598,7 +598,7 @@ export default function ProductsPage() {
                       <Input
                         value={pcSku}
                         onValueChange={setPcSku}
-                        placeholder="e.g. SKU-001"
+                        placeholder="Contoh: SKU-001"
                         size="sm"
                         variant="bordered"
                         disabled={productMode === "edit"}
@@ -619,12 +619,12 @@ export default function ProductsPage() {
                   </div>
                   <div className="space-y-2">
                     <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                      Product Name
+                      Nama Produk
                     </label>
                     <Input
                       value={pcName}
                       onValueChange={setPcName}
-                      placeholder="e.g. Minyak Goreng 1 Liter"
+                      placeholder="Contoh: Minyak Goreng 1 Liter"
                       size="sm"
                       variant="bordered"
                     />
@@ -632,7 +632,7 @@ export default function ProductsPage() {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="col-span-2 sm:col-span-1">
                       <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                        Base Unit
+                        Satuan Dasar
                       </label>
                       <Input
                         value={pcBaseUnit}
@@ -644,7 +644,7 @@ export default function ProductsPage() {
                     </div>
                     <div className="col-span-2 sm:col-span-1">
                       <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                        Selling Unit
+                        Satuan Jual
                       </label>
                       <Input
                         value={pcSellingUnit}
@@ -657,24 +657,24 @@ export default function ProductsPage() {
                   </div>
                   <div className="space-y-2">
                     <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                      Brand
+                      Merek
                     </label>
                     <Input
                       value={pcBrand}
                       onValueChange={setPcBrand}
-                      placeholder="e.g. Bimoli"
+                      placeholder="Contoh: Bimoli"
                       size="sm"
                       variant="bordered"
                     />
                   </div>
                   <div className="space-y-2">
                     <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                      Description
+                      Deskripsi
                     </label>
                     <Input
                       value={pcDescription}
                       onValueChange={setPcDescription}
-                      placeholder="Optional product description"
+                      placeholder="Deskripsi produk (opsional)"
                       size="sm"
                       variant="bordered"
                     />
@@ -683,7 +683,7 @@ export default function ProductsPage() {
               </ModalBody>
               <ModalFooter className="pt-4">
                 <Button variant="light" onPress={() => setProductModalOpen(false)}>
-                  Cancel
+                  Batal
                 </Button>
                 <Button
                   type="submit"
@@ -692,7 +692,7 @@ export default function ProductsPage() {
                   isDisabled={savingProduct}
                   onPress={handleSaveProductSubmit}
                 >
-                  {productMode === "create" ? "Create Product" : "Save Changes"}
+                  {productMode === "create" ? "Buat Produk" : "Simpan Perubahan"}
                 </Button>
               </ModalFooter>
             </ModalContent>

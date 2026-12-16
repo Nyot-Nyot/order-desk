@@ -1,12 +1,39 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Card, CardBody, CardHeader, Chip } from "@heroui/react";
-import { CheckCircle2, Shield, XCircle } from "lucide-react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
+import {
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  Chip,
+  Input,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  Select,
+  SelectItem,
+  Switch,
+  Table,
+  TableBody,
+  TableCell,
+  TableColumn,
+  TableHeader,
+  TableRow,
+} from "@heroui/react";
+import { Edit, Plus, RefreshCw, Shield, Sliders, Trash2, XCircle } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { api, API_BASE_URL } from "@/lib/api";
+import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
+import { api, API_BASE_URL, ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { hasPermission, type Permission } from "@/lib/rbac";
+import type {
+  AutomationPolicyOut,
+  UpdateAutomationPolicyRequest,
+  UserOut,
+} from "@/types/api";
 
 const PERMISSIONS_LIST: Array<{ key: Permission; label: string }> = [
   { key: "view_dashboard", label: "View Operational Overview" },
@@ -21,8 +48,10 @@ const PERMISSIONS_LIST: Array<{ key: Permission; label: string }> = [
   { key: "view_audit_logs", label: "View Audit Logs" },
 ];
 
-export default function SettingsPage() {
-  const { user } = useAuth();
+function SettingsContent() {
+  const { user, token } = useAuth();
+  const canManagePolicies = hasPermission(user?.role, "manage_automation_policies");
+
   const [health, setHealth] = useState<{ status: string; service: string } | null>(null);
   const [healthErr, setHealthErr] = useState<string | null>(null);
 
@@ -39,13 +68,177 @@ export default function SettingsPage() {
       });
   }, []);
 
+  /* ---------- Automation Policies ---------- */
+  const [policies, setPolicies] = useState<AutomationPolicyOut[]>([]);
+  const [policiesLoading, setPoliciesLoading] = useState(true);
+  const [policiesError, setPoliciesError] = useState<string | null>(null);
+
+  const [policyModalOpen, setPolicyModalOpen] = useState(false);
+  const [policyMode, setPolicyMode] = useState<"create" | "edit">("create");
+  const [editingPolicy, setEditingPolicy] = useState<AutomationPolicyOut | null>(null);
+  const [savingPolicy, setSavingPolicy] = useState(false);
+  const [policyError, setPolicyError] = useState<string | null>(null);
+  const [ppKey, setPpKey] = useState("");
+  const [ppValue, setPpValue] = useState("{}");
+  const [ppDesc, setPpDesc] = useState("");
+  const [ppActive, setPpActive] = useState(true);
+
+  const loadPolicies = useCallback(async () => {
+    if (!token || !canManagePolicies) return;
+    setPoliciesLoading(true);
+    setPoliciesError(null);
+    try {
+      const res = await api.listAutomationPolicies(token);
+      setPolicies(res.items);
+    } catch (err) {
+      setPoliciesError(err instanceof ApiClientError ? err.message : "Failed to load policies");
+    } finally {
+      setPoliciesLoading(false);
+    }
+  }, [token, canManagePolicies]);
+
+  useEffect(() => {
+    void loadPolicies();
+  }, [loadPolicies]);
+
+  const openCreatePolicy = () => {
+    setPolicyMode("create");
+    setEditingPolicy(null);
+    setPolicyError(null);
+    setPpKey("");
+    setPpValue("{}");
+    setPpDesc("");
+    setPpActive(true);
+    setPolicyModalOpen(true);
+  };
+
+  const openEditPolicy = (p: AutomationPolicyOut) => {
+    setPolicyMode("edit");
+    setEditingPolicy(p);
+    setPolicyError(null);
+    setPpKey(p.policy_key);
+    setPpValue(JSON.stringify(p.policy_value, null, 2));
+    setPpDesc(p.description ?? "");
+    setPpActive(p.is_active);
+    setPolicyModalOpen(true);
+  };
+
+  const handleSavePolicySubmit = async () => {
+    if (!token) return;
+    setSavingPolicy(true);
+    setPolicyError(null);
+    let policyValue: Record<string, unknown> = {};
+    try {
+      policyValue = JSON.parse(ppValue || "{}");
+    } catch {
+      setPolicyError("policy_value must be valid JSON");
+      setSavingPolicy(false);
+      return;
+    }
+    try {
+      const body: UpdateAutomationPolicyRequest = {
+        policy_value: policyValue,
+        description: ppDesc.trim() || undefined,
+        is_active: ppActive,
+      };
+      if (policyMode === "create") {
+        await api.upsertAutomationPolicy(token, ppKey.trim(), body);
+      } else if (editingPolicy) {
+        await api.upsertAutomationPolicy(token, editingPolicy.policy_key, body);
+      }
+      setPolicyModalOpen(false);
+      await loadPolicies();
+    } catch (err) {
+      setPolicyError(err instanceof ApiClientError ? err.message : "Failed to save policy");
+    } finally {
+      setSavingPolicy(false);
+    }
+  };
+
+  const handleSavePolicy = (e: React.FormEvent) => {
+    e.preventDefault();
+    void handleSavePolicySubmit();
+  };
+
+  const handleDeletePolicy = async (key: string) => {
+    if (!token || !window.confirm(`Delete automation policy "${key}"?`)) return;
+    try {
+      await api.deleteAutomationPolicy(token, key);
+      await loadPolicies();
+    } catch (err) {
+      setPolicyError(err instanceof ApiClientError ? err.message : "Failed to delete policy");
+    }
+  };
+
+  const handleTogglePolicy = async (p: AutomationPolicyOut) => {
+    if (!token) return;
+    try {
+      await api.upsertAutomationPolicy(token, p.policy_key, {
+        policy_value: p.policy_value,
+        description: p.description,
+        is_active: !p.is_active,
+      });
+      await loadPolicies();
+    } catch (err) {
+      setPolicyError(err instanceof ApiClientError ? err.message : "Failed to toggle policy");
+    }
+  };
+
+  /* ---------- Users / Role Management ---------- */
+  const [users, setUsers] = useState<UserOut[]>([]);
+  const [usersLoading, setUsersLoading] = useState(true);
+  const [usersError, setUsersError] = useState<string | null>(null);
+
+  const [userModalOpen, setUserModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<UserOut | null>(null);
+  const [savingUser, setSavingUser] = useState(false);
+  const [userError, setUserError] = useState<string | null>(null);
+  const [urRole, setUrRole] = useState<"owner" | "manager" | "staff">("staff");
+
+  const loadUsers = useCallback(async () => {
+    if (!token || !canManagePolicies) return;
+    setUsersLoading(true);
+    setUsersError(null);
+    try {
+      const res = await api.listUsers(token);
+      setUsers(res.items);
+    } catch (err) {
+      setUsersError(err instanceof ApiClientError ? err.message : "Failed to load users");
+    } finally {
+      setUsersLoading(false);
+    }
+  }, [token, canManagePolicies]);
+
+  const openEditUser = (u: UserOut) => {
+    setEditingUser(u);
+    setUrRole(u.role as "owner" | "manager" | "staff");
+    setUserError(null);
+    setUserModalOpen(true);
+  };
+
+  const handleSaveUserRoleSubmit = async () => {
+    if (!token || !editingUser) return;
+    setSavingUser(true);
+    setUserError(null);
+    try {
+      await api.updateUserRole(token, editingUser.id, { role: urRole });
+      setUserModalOpen(false);
+      await loadUsers();
+    } catch (err) {
+      setUserError(err instanceof ApiClientError ? err.message : "Failed to update user role");
+    } finally {
+      setSavingUser(false);
+    }
+  };
+
   return (
     <AppShell
       title="Settings & System Status"
-      subtitle="Account role permissions, backend connectivity, and integration endpoints"
+      subtitle="Account role permissions, backend connectivity, automation policies, and user management"
     >
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card shadow="sm" className="border border-divider bg-content1">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Account & RBAC Profile */}
+        <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-2">
           <CardHeader className="border-b border-divider px-5 py-4">
             <div className="flex items-center gap-2">
               <Shield className="h-4 w-4 text-[#0F4C81]" />
@@ -82,7 +275,7 @@ export default function SettingsPage() {
                   return (
                     <div key={p.key} className="flex items-center gap-2 text-xs">
                       {allowed ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                        <CheckCircle2Icon className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                       ) : (
                         <XCircle className="h-3.5 w-3.5 shrink-0 text-slate-300" />
                       )}
@@ -97,7 +290,8 @@ export default function SettingsPage() {
           </CardBody>
         </Card>
 
-        <Card shadow="sm" className="border border-divider bg-content1">
+        {/* Backend & Integrations */}
+        <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-1">
           <CardHeader className="border-b border-divider px-5 py-4">
             <h2 className="text-sm font-semibold text-slate-900">Backend &amp; Integrations</h2>
           </CardHeader>
@@ -129,6 +323,380 @@ export default function SettingsPage() {
           </CardBody>
         </Card>
       </div>
+
+      {canManagePolicies && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {/* Automation Policies */}
+          <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-2">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-divider p-4">
+              <div className="flex items-center gap-2">
+                <Sliders className="h-4 w-4 text-[#0F4C81]" />
+                <h2 className="text-sm font-semibold text-slate-900">Automation Policies</h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  color="primary"
+                  variant="flat"
+                  startContent={<Plus className="h-3.5 w-3.5" />}
+                  onPress={openCreatePolicy}
+                  isLoading={policiesLoading}
+                >
+                  Add Policy
+                </Button>
+                <Button
+                  size="sm"
+                  variant="bordered"
+                  startContent={<RefreshCw className="h-3.5 w-3.5" />}
+                  onPress={loadPolicies}
+                  isLoading={policiesLoading}
+                >
+                  Refresh
+                </Button>
+              </div>
+            </CardHeader>
+            <CardBody className="p-0">
+              {policiesLoading && policies.length === 0 ? (
+                <LoadingState message="Loading policies…" />
+              ) : policiesError ? (
+                <ErrorState message={policiesError} onRetry={loadPolicies} />
+              ) : policies.length === 0 ? (
+                <EmptyState
+                  title="No automation policies"
+                  description="Add your first automation policy rule below."
+                />
+              ) : (
+                <Table
+                  aria-label="Automation policies"
+                  isStriped
+                  classNames={{
+                    wrapper: "border border-divider shadow-sm bg-content1",
+                    th: "bg-default-100/80 text-default-600 font-semibold text-xs",
+                  }}
+                >
+                  <TableHeader>
+                    <TableColumn>POLICY KEY</TableColumn>
+                    <TableColumn>VALUE</TableColumn>
+                    <TableColumn>DESCRIPTION</TableColumn>
+                    <TableColumn align="center">ACTIVE</TableColumn>
+                    <TableColumn align="end">ACTION</TableColumn>
+                  </TableHeader>
+                  <TableBody>
+                    {policies.map((p) => (
+                      <TableRow key={p.id} className="hover:bg-slate-50/70">
+                        <TableCell className="font-mono text-xs font-semibold text-slate-900">
+                          {p.policy_key}
+                        </TableCell>
+                        <TableCell className="text-xs text-slate-700 max-w-xs truncate">
+                          {JSON.stringify(p.policy_value)}
+                        </TableCell>
+                        <TableCell className="text-xs text-slate-600 max-w-sm truncate">
+                          {p.description ?? "—"}
+                        </TableCell>
+                        <TableCell align="center" className="text-xs">
+                          <Switch
+                            size="sm"
+                            isSelected={p.is_active}
+                            onValueChange={() => handleTogglePolicy(p)}
+                            color="primary"
+                          />
+                        </TableCell>
+                        <TableCell align="right" className="text-xs">
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="light"
+                              color="primary"
+                              startContent={<Edit className="h-3 w-3" />}
+                              onPress={() => openEditPolicy(p)}
+                              isLoading={savingPolicy}
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="light"
+                              color="danger"
+                              startContent={<Trash2 className="h-3 w-3" />}
+                              onPress={() => handleDeletePolicy(p.policy_key)}
+                              isLoading={savingPolicy}
+                            >
+                              Delete
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+              {policyError && (
+                <div className="p-4 rounded-lg border border-red-200 bg-red-50 text-xs text-red-700">
+                  {policyError}
+                </div>
+              )}
+            </CardBody>
+          </Card>
+
+          {/* User & Role Management */}
+          <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-1">
+            <CardHeader className="border-b border-divider px-4 py-3.5">
+              <h2 className="text-sm font-semibold text-slate-900">Users &amp; Roles</h2>
+            </CardHeader>
+            <CardBody className="space-y-4 p-4">
+              {usersLoading && users.length === 0 ? (
+                <LoadingState message="Loading users…" />
+              ) : usersError ? (
+                <ErrorState message={usersError} onRetry={loadUsers} />
+              ) : (
+                <>
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Dashboard Users ({users.length})
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="bordered"
+                      startContent={<RefreshCw className="h-3.5 w-3.5" />}
+                      onPress={loadUsers}
+                      isLoading={usersLoading}
+                    >
+                      Refresh
+                    </Button>
+                  </div>
+                  <div className="max-h-64 overflow-y-auto space-y-2">
+                    {users.map((u) => (
+                      <div
+                        key={u.id}
+                        className="rounded-lg border border-slate-200 p-2.5 text-xs flex items-center justify-between"
+                      >
+                        <div>
+                          <p className="font-medium text-slate-900 truncate">
+                            {u.full_name}
+                          </p>
+                          <p className="text-[10px] text-slate-500 font-mono truncate">
+                            {u.email}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Chip
+                            size="sm"
+                            variant="flat"
+                            color={
+                              u.role === "owner"
+                                ? "primary"
+                                : u.role === "manager"
+                                ? "warning"
+                                : "default"
+                            }
+                            className="capitalize text-[10px]"
+                          >
+                            {u.role}
+                          </Chip>
+                          <Button
+                            size="sm"
+                            variant="light"
+                            color="primary"
+                            onPress={() => openEditUser(u)}
+                            isDisabled={u.id === user?.id}
+                          >
+                            Edit
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                    {users.length === 0 && (
+                      <p className="text-xs text-slate-500">No users found.</p>
+                    )}
+                  </div>
+                  {userError && (
+                    <div className="rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700">
+                      {userError}
+                    </div>
+                  )}
+                </>
+              )}
+            </CardBody>
+          </Card>
+        </div>
+      )}
+
+      {/* Automation Policy Modal */}
+      <Modal isOpen={policyModalOpen} onClose={() => setPolicyModalOpen(false)} size="lg">
+        <ModalContent>
+          <ModalHeader className="flex items-center justify-between">
+            <div>
+              <p className="text-base font-semibold text-slate-900">
+                {policyMode === "create" ? "Add Automation Policy" : "Edit Automation Policy"}
+              </p>
+              <p className="text-xs text-slate-500">
+                {policyMode === "create"
+                  ? "Register a new operator-tunable automation rule."
+                  : "Update an existing automation rule."}
+              </p>
+            </div>
+          </ModalHeader>
+          <ModalBody className="space-y-4 p-5">
+            <form onSubmit={handleSavePolicy} className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                  Policy Key
+                </label>
+                <Input
+                  value={ppKey}
+                  onValueChange={setPpKey}
+                  placeholder="e.g. auto_approve_max_total"
+                  size="sm"
+                  variant="bordered"
+                  disabled={policyMode === "edit"}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                  Policy Value (JSON)
+                </label>
+                <Input
+                  value={ppValue}
+                  onValueChange={setPpValue}
+                  placeholder='{"key": "value"}'
+                  size="sm"
+                  variant="bordered"
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                  Description
+                </label>
+                <Input
+                  value={ppDesc}
+                  onValueChange={setPpDesc}
+                  placeholder="Human-readable description"
+                  size="sm"
+                  variant="bordered"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <Switch
+                  size="sm"
+                  isSelected={ppActive}
+                  onValueChange={setPpActive}
+                  color="primary"
+                />
+                <label className="text-xs text-slate-600">Is Active</label>
+              </div>
+            </form>
+          </ModalBody>
+          <ModalFooter className="pt-4">
+            <Button variant="light" onPress={() => setPolicyModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              color="primary"
+              isLoading={savingPolicy}
+              isDisabled={savingPolicy}
+              onPress={handleSavePolicySubmit}
+            >
+              {policyMode === "create" ? "Add Policy" : "Save Policy"}
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+
+      {/* User Role Modal */}
+      <Modal isOpen={userModalOpen} onClose={() => setUserModalOpen(false)} size="md">
+        <ModalContent>
+          <ModalHeader className="flex items-center justify-between">
+            <div>
+              <p className="text-base font-semibold text-slate-900">Change User Role</p>
+              <p className="text-xs text-slate-500">
+                Update the RBAC role of an existing dashboard user.
+              </p>
+            </div>
+          </ModalHeader>
+          <ModalBody className="space-y-4 p-5">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleSaveUserRoleSubmit();
+              }}
+              className="space-y-4"
+            >
+              {editingUser && (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                    User
+                  </p>
+                  <p className="text-sm font-medium text-slate-900">{editingUser.full_name}</p>
+                  <p className="text-[11px] text-slate-500 font-mono">{editingUser.email}</p>
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                      New Role
+                    </label>
+                    <Select
+                      selectedKeys={[urRole]}
+                      onSelectionChange={(keys) => {
+                        const first = Array.from(keys)[0];
+                        if (first) {
+                          setUrRole(first as "owner" | "manager" | "staff");
+                        }
+                      }}
+                      size="sm"
+                      variant="bordered"
+                    >
+                      <SelectItem key="owner">Owner</SelectItem>
+                      <SelectItem key="manager">Manager</SelectItem>
+                      <SelectItem key="staff">Staff</SelectItem>
+                    </Select>
+                  </div>
+                </div>
+              )}
+            </form>
+          </ModalBody>
+          <ModalFooter className="pt-4">
+            <Button variant="light" onPress={() => setUserModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              color="primary"
+              isLoading={savingUser}
+              isDisabled={savingUser}
+              onPress={handleSaveUserRoleSubmit}
+            >
+              Save Role
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </AppShell>
+  );
+}
+
+function CheckCircle2Icon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      {...props}
+    >
+      <polyline points="20 6 9 17 4 12"></polyline>
+    </svg>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={<LoadingState message="Loading settings…" />}>
+      <SettingsContent />
+    </Suspense>
   );
 }

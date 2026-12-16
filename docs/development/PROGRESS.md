@@ -7,11 +7,11 @@
 
 ### Phase 9 Task Checklist (Tahap 1 — UI Polish & Operator Completeness)
 
-- [ ] Task 1: Fix HeroUI + Tailwind theme compilation (`@heroui/theme` explicit dependency & `tailwind.config.ts` content glob), define consistent HeroUI design tokens/navigation in `AppShell`, and verify rendered styles in browser
-- [ ] Task 2: Polish visual hierarchy, spacing, tables, cards, modals, and responsive UX across all dashboard pages (`/login`, `/`, `/orders`, `/orders/[id]`, `/conversations`, `/approvals`, `/exceptions`, `/customers`, `/products`, `/activity`, `/settings`)
-- [ ] Task 3: Add `human_takeover` release-to-AI endpoint (`POST /api/v1/conversations/{id}/release`) and automatic live polling/refresh controls in Conversations & Live Orders
-- [ ] Task 4: Add manual Order Draft creation modal (`/orders` wired to `POST /api/v1/orders/drafts`) and single-record Customer/Product create & edit endpoints and UI forms
-- [ ] Task 5: Upgrade Settings & Governance console (persistent `automation_policies` table + `/api/v1/settings/policies`, user/role management `/api/v1/users`, Sales Order CSV export, and printable Quotation view)
+- [x] Task 1: Fix HeroUI + Tailwind theme compilation (`@heroui/theme` explicit dependency & `tailwind.config.ts` content glob), define consistent HeroUI design tokens/navigation in `AppShell`, and verify rendered styles in browser
+- [x] Task 2: Polish visual hierarchy, spacing, tables, cards, modals, and responsive UX across all dashboard pages (`/login`, `/`, `/orders`, `/orders/[id]`, `/conversations`, `/approvals`, `/exceptions`, `/customers`, `/products`, `/activity`, `/settings`)
+- [x] Task 3: Add `human_takeover` release-to-AI endpoint (`POST /api/v1/conversations/{id}/release`) and automatic live polling/refresh controls in Conversations & Live Orders
+- [x] Task 4: Add manual Order Draft creation modal (`/orders` wired to `POST /api/v1/orders/drafts`) and single-record Customer/Product create & edit endpoints and UI forms
+- [x] Task 5: Upgrade Settings & Governance console (persistent `automation_policies` table + `/api/v1/settings/policies`, user/role management `/api/v1/users`, Sales Order CSV export, and printable Quotation view)
 - [ ] Task 6: Run frontend (`test`, `typecheck`, `lint`, `build`), backend (`ruff`, `mypy`, `pytest`), and live browser verification, then record Phase 9 reflection
 
 ### Phase 10 Task Checklist (Tahap 2 — Production Readiness & Live Operations)

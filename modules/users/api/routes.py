@@ -1,0 +1,89 @@
+"""Users API endpoints (/api/v1/users) for user/role management."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from apps.api.dependencies import require_permission
+from modules.users.api.schemas import UpdateUserRoleRequest, UpdateUserRoleResponse, UserOut
+from modules.users.domain.entities import AuthenticatedUser
+from modules.users.infrastructure.models import RoleModel, UserModel
+from shared.database.session import get_db
+from shared.exceptions.errors import NotFoundError
+from shared.schemas.api import ApiResponse, PaginatedData, PaginatedMeta, ok
+from shared.security.rbac import Permission
+
+router = APIRouter(prefix="/users", tags=["users"])
+
+
+def _to_user_out(user: UserModel) -> UserOut:
+    return UserOut(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        role=user.role_id,  # type: ignore[arg-type]
+        is_active=user.is_active,
+        created_at=user.created_at,
+        updated_at=user.updated_at,
+    )
+
+
+@router.get("", response_model=ApiResponse[PaginatedData[UserOut]])
+def list_users(
+    _user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.MANAGE_AUTOMATION_POLICIES))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+) -> ApiResponse[PaginatedData[UserOut]]:
+    """List dashboard users with their RBAC roles (Owner and Manager only)."""
+    total = db.scalar(select(func.count(UserModel.id))) or 0
+    stmt = (
+        select(UserModel)
+        .order_by(UserModel.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+    )
+    items = list(db.scalars(stmt).all())
+    return ok(
+        PaginatedData(
+            items=[_to_user_out(u) for u in items],
+            meta=PaginatedMeta(total=total, limit=limit, offset=offset),
+        )
+    )
+
+
+@router.patch("/{user_id}/role", response_model=ApiResponse[UpdateUserRoleResponse])
+def update_user_role(
+    user_id: str,
+    payload: UpdateUserRoleRequest,
+    _user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.MANAGE_AUTOMATION_POLICIES))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+) -> ApiResponse[UpdateUserRoleResponse]:
+    """Update a user's RBAC role (Owner and Manager only)."""
+    try:
+        target_uuid = __import__("uuid").UUID(user_id)
+    except ValueError as exc:
+        raise NotFoundError(
+            code="USER_NOT_FOUND", message=f"User '{user_id}' was not found"
+        ) from exc
+
+    user = db.get(UserModel, target_uuid)
+    if user is None:
+        raise NotFoundError(code="USER_NOT_FOUND", message=f"User '{user_id}' was not found")
+
+    role = db.get(RoleModel, payload.role.value)
+    if role is None:
+        raise NotFoundError(
+            code="ROLE_NOT_FOUND", message=f"Role '{payload.role.value}' does not exist"
+        )
+
+    user.role_id = payload.role.value
+    db.commit()
+    db.refresh(user)
+    return ok(UpdateUserRoleResponse(user=_to_user_out(user)))

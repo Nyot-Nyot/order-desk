@@ -13,6 +13,8 @@ from modules.messaging.api.routes import router as webhooks_router
 from modules.orders.api.routes import router as orders_router
 from modules.products.api.routes import router as products_router
 from modules.quotations.api.routes import router as quotations_router
+from modules.settings.api.routes import router as settings_router
+from modules.users.api.routes import router as users_router
 from modules.workflows.api.routes import router as workflows_router
 
 api_v1_router = APIRouter()
@@ -25,6 +27,8 @@ api_v1_router.include_router(quotations_router)
 api_v1_router.include_router(approvals_router)
 api_v1_router.include_router(workflows_router)
 api_v1_router.include_router(audit_router)
+api_v1_router.include_router(settings_router)
+api_v1_router.include_router(users_router)
 api_v1_router.include_router(conversations_router)
 api_v1_router.include_router(dashboard_router)
 api_v1_router.include_router(webhooks_router)

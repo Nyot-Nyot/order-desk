@@ -1,11 +1,14 @@
 """Orders REST endpoints (/api/v1/orders/*)."""
 
+import csv
+import io
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import Response
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from apps.api.dependencies import get_sales_order_gateway, require_permission
 from modules.customers.infrastructure.models import CustomerModel
@@ -342,3 +345,65 @@ def reconcile_sales_order(
     existing = service.get_sales_order_for_task(order_id)
     reconciled = service.reconcile_sales_order(str(existing.id), actor_id=str(current_user.id))
     return ok(_to_sales_order_response(reconciled))
+
+
+@router.get("/sales-orders/export")
+def export_sales_orders_csv(
+    _current_user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.VIEW_ORDERS))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
+    """Export all finalized sales orders as a CSV file."""
+    stmt = (
+        select(SalesOrderModel)
+        .options(selectinload(SalesOrderModel.items))
+        .order_by(SalesOrderModel.created_at.desc())
+    )
+    sales_orders = list(db.scalars(stmt).all())
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "order_number",
+            "order_task_id",
+            "quotation_id",
+            "confirmation_id",
+            "customer_id",
+            "currency",
+            "subtotal_amount",
+            "discount_amount",
+            "tax_amount",
+            "total_amount",
+            "status",
+            "delivery_address",
+            "external_reference",
+            "created_at",
+        ]
+    )
+    for so in sales_orders:
+        writer.writerow(
+            [
+                so.order_number,
+                str(so.order_task_id),
+                str(so.quotation_id),
+                str(so.confirmation_id),
+                str(so.customer_id),
+                so.currency,
+                str(so.subtotal_amount),
+                str(so.discount_amount),
+                str(so.tax_amount),
+                str(so.total_amount),
+                so.status,
+                so.delivery_address or "",
+                so.external_reference or "",
+                so.created_at.isoformat(),
+            ]
+        )
+
+    return Response(
+        content=output.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="sales_orders.csv"'},
+    )

@@ -6,7 +6,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { signPayload, toMetaPayload } from '../src/payload.js';
+import {
+  phoneNumberFromMessageKey,
+  resolveSendJid,
+  signPayload,
+  toMetaPayload,
+} from '../src/payload.js';
 
 test('text messages become Meta Cloud API shaped payloads', () => {
   const payload = toMetaPayload(
@@ -63,6 +68,36 @@ test('Baileys lid JIDs fall back to remoteJidAlt phone numbers', () => {
   });
   assert.ok(payload);
   assert.equal(payload.entry[0].changes[0].value.messages[0].from, '6281234567890');
+});
+
+test('phone numbers resolve from lid and pn JIDs, groups excluded', () => {
+  assert.equal(
+    phoneNumberFromMessageKey({
+      remoteJid: '12345678901234@lid',
+      remoteJidAlt: '6281234567890:12@s.whatsapp.net',
+    }),
+    '6281234567890',
+  );
+  assert.equal(
+    phoneNumberFromMessageKey({ remoteJid: '6281234567890@s.whatsapp.net' }),
+    '6281234567890',
+  );
+  assert.equal(phoneNumberFromMessageKey({ remoteJid: '6281@g.us' }), null);
+  assert.equal(phoneNumberFromMessageKey({}), null);
+  assert.equal(phoneNumberFromMessageKey(null), null);
+});
+
+test('replies prefer the exact lid JID the peer messaged from', () => {
+  const jidByPhone = new Map([['6281234567890', '12345678901234@lid']]);
+  assert.equal(resolveSendJid('+6281234567890', jidByPhone), '12345678901234@lid');
+  assert.equal(
+    resolveSendJid('628999888777', jidByPhone),
+    '628999888777@s.whatsapp.net',
+  );
+  assert.equal(
+    resolveSendJid('+628111222333', new Map()),
+    '628111222333@s.whatsapp.net',
+  );
 });
 
 test('voice notes are forwarded as audio messages', () => {

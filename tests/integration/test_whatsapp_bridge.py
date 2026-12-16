@@ -120,6 +120,34 @@ def test_send_failure_returns_a_stable_error_code(monkeypatch: pytest.MonkeyPatc
     assert result.error_message
 
 
+def test_send_failure_preserves_bridge_error_detail(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The real Baileys error text must reach the operator, not a bare HTTP 502.
+
+    Regression (16 Dec 2026 live dry-run): the bridge returned
+    ``{"ok": false, "error": "No LID for user …"}`` but the dashboard only
+    showed ``WhatsApp delivery failed with HTTP 502`` because the Meta error
+    normalizer ignored string-shaped bridge errors.
+    """
+    def _fake_post(url: str, *, json: dict, headers: dict | None = None, timeout: float):  # noqa: A002
+        return httpx.Response(
+            502,
+            json={"ok": False, "error": "No LID for user 6281234567890@s.whatsapp.net"},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(httpx, "post", _fake_post)
+
+    gateway = WhatsAppWebBridgeGateway(_bridge_settings())
+    result = gateway.send_text("6281234567890", "halo")
+
+    assert result.status == "failed"
+    assert result.error_code == "WHATSAPP_BRIDGE_REJECTED"
+    assert result.error_message is not None
+    assert "No LID for user" in result.error_message
+
+
 def test_unreachable_bridge_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A dead bridge produces a clear failure instead of an exception."""
     def _fake_post(url: str, *, json: dict, headers: dict | None = None, timeout: float):  # noqa: A002

@@ -118,6 +118,14 @@ app.post('/send', requireBridgeSecret, async (request, response) => {
     const result = await sendText(socket, to, text);
     response.json({ ok: true, id: result.id });
   } catch (error) {
+    // eslint-disable-next-line no-console
+    console.log(
+      JSON.stringify({
+        event: 'send_failed',
+        to,
+        error: String(error?.message || error),
+      }),
+    );
     response.status(502).json({ ok: false, error: error.message });
   }
 });

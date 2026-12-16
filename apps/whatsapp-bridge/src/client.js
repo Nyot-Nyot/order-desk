@@ -16,9 +16,21 @@ import makeWASocket, {
 import QRCode from 'qrcode';
 
 import { config } from './config.js';
-import { signPayload, toMetaPayload } from './payload.js';
+import {
+  phoneNumberFromMessageKey,
+  resolveSendJid,
+  signPayload,
+  toMetaPayload,
+} from './payload.js';
 
 export { signPayload, toMetaPayload };
+
+/**
+ * Last exact JID (often `@lid`) each phone number messaged us from.
+ * Replies must go to that JID: constructing `<number>@s.whatsapp.net`
+ * fails in Baileys 7 for LID-addressed users.
+ */
+const jidByPhone = new Map();
 
 /** In-memory media store for inbound attachments (voice notes, images). */
 const mediaStore = new Map();
@@ -111,6 +123,10 @@ export async function startClient(handlers) {
     if (type && type !== 'notify') return;
     for (const message of messages) {
       try {
+        const senderPhone = phoneNumberFromMessageKey(message.key);
+        if (senderPhone && message.key?.remoteJid && !message.key.fromMe) {
+          jidByPhone.set(senderPhone, message.key.remoteJid);
+        }
         const payload = toMetaPayload(message, {
           pushName: message.pushName,
           phoneNumberId: config.phoneNumberId,
@@ -155,15 +171,40 @@ export function getMedia(id) {
 /**
  * Send a text message through the linked WhatsApp session.
  *
+ * Tries the exact JID the recipient last messaged from first (an `@lid`
+ * JID for most current users), then falls back to the constructed
+ * `<number>@s.whatsapp.net` JID. Every failure is logged as a JSON
+ * `send_failed` event so the presenter terminal (and the HTTP 502 body)
+ * carries the real Baileys error instead of an opaque status code.
+ *
  * @param {object} socket Baileys socket
  * @param {string} to recipient phone number (digits only)
  * @param {string} text message body
  * @returns {Promise<object>} send result
  */
 export async function sendText(socket, to, text) {
-  const jid = `${String(to).replace(/\D/g, '')}@s.whatsapp.net`;
-  const result = await socket.sendMessage(jid, { text: String(text) });
-  return { id: result?.key?.id || null };
+  const digits = String(to).replace(/\D/g, '');
+  const candidates = [
+    ...new Set([resolveSendJid(digits, jidByPhone), `${digits}@s.whatsapp.net`]),
+  ];
+  let lastError = null;
+  for (const jid of candidates) {
+    try {
+      const result = await socket.sendMessage(jid, { text: String(text) });
+      return { id: result?.key?.id || null };
+    } catch (error) {
+      lastError = error;
+      // eslint-disable-next-line no-console
+      console.log(
+        JSON.stringify({
+          event: 'send_failed',
+          jid,
+          error: String(error?.message || error),
+        }),
+      );
+    }
+  }
+  throw lastError || new Error('send_failed_without_error');
 }
 
 /**
@@ -181,4 +222,5 @@ export async function resetSession() {
   state.phone = null;
   state.qr = null;
   state.qrDataUrl = null;
+  jidByPhone.clear();
 }

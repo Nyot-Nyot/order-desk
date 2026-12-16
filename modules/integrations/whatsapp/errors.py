@@ -90,6 +90,10 @@ def normalize_meta_error(
 
     if isinstance(payload, dict):
         error = payload.get("error")
+        if isinstance(error, str) and error.strip():
+            # WhatsApp Web bridge shape: {"ok": false, "error": "<baileys message>"}.
+            # Preserve the real reason instead of collapsing to a bare HTTP status.
+            detail = error.strip()
         if isinstance(error, dict):
             raw_code = error.get("code")
             if isinstance(raw_code, int):
@@ -112,9 +116,14 @@ def normalize_meta_error(
         )
 
     if meta_code is None:
+        message = fallback or (
+            f"WhatsApp delivery failed with HTTP {http_status}: {detail}"
+            if detail
+            else f"WhatsApp delivery failed with HTTP {http_status}"
+        )
         return WhatsAppErrorInfo(
             code="WHATSAPP_DELIVERY_FAILED",
-            message=fallback or f"WhatsApp delivery failed with HTTP {http_status}",
+            message=message,
             http_status=http_status,
         )
 

@@ -28,25 +28,52 @@ export function signPayload(body, secret = '') {
  * @param {object} context helpers such as the contact display name
  * @returns {object|null} Meta shaped payload, or null when the message is ignored
  */
-export function toMetaPayload(message, context = {}) {
-  if (!message || !message.key) return null;
-  if (message.key.fromMe) return null; // ignore outbound echoes sent by the paired phone
-
-  const rawJid = message.key.remoteJid || '';
+/**
+ * Extract the phone-number digits for an inbound message key, resolving
+ * WhatsApp's newer `@lid` addressing through `remoteJidAlt`/`senderPn`.
+ * Returns null for group, broadcast, channel, and malformed JIDs.
+ */
+export function phoneNumberFromMessageKey(key) {
+  if (!key) return null;
+  const rawJid = key.remoteJid || '';
   if (
     !rawJid
     || rawJid.endsWith('@g.us')
     || rawJid.endsWith('@broadcast')
     || rawJid.endsWith('@newsletter')
   ) {
+    return null;
+  }
+  const effectiveJid =
+    rawJid.endsWith('@lid') && (key.remoteJidAlt || key.senderPn)
+      ? String(key.remoteJidAlt || key.senderPn)
+      : rawJid;
+  const digits = effectiveJid.split('@')[0].split(':')[0].replace(/\D/g, '');
+  return digits || null;
+}
+
+/**
+ * Resolve the JID to send to for a phone number.
+ *
+ * Baileys 7 / current WhatsApp address many users by `@lid` JIDs only.
+ * Replying to a constructed `<numbers>@s.whatsapp.net` JID can then fail
+ * inside Baileys ("No LID for user" during Signal session setup), so the
+ * exact JID the peer last messaged from wins when we have seen one.
+ */
+export function resolveSendJid(to, jidByPhone) {
+  const digits = String(to || '').replace(/\D/g, '');
+  const mapped = jidByPhone?.get?.(digits);
+  return mapped || `${digits}@s.whatsapp.net`;
+}
+
+export function toMetaPayload(message, context = {}) {
+  if (!message || !message.key) return null;
+  if (message.key.fromMe) return null; // ignore outbound echoes sent by the paired phone
+
+  const sender = phoneNumberFromMessageKey(message.key);
+  if (!sender) {
     return null; // ignore group chats, broadcasts, and channels
   }
-
-  const effectiveJid =
-    rawJid.endsWith('@lid') && (message.key.remoteJidAlt || message.key.senderPn)
-      ? String(message.key.remoteJidAlt || message.key.senderPn)
-      : rawJid;
-  const sender = effectiveJid.split('@')[0].split(':')[0];
   const externalId = message.key.id || crypto.randomUUID();
   const timestamp = Math.floor(
     (message.messageTimestamp?.toNumber?.() ?? message.messageTimestamp ?? Date.now() / 1000),

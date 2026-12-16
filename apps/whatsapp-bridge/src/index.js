@@ -3,7 +3,9 @@
  *
  * Endpoints:
  *   GET  /health   bridge status and linked phone number
- *   GET  /qr       pairing QR code (PNG data URL + terminal representation)
+ *   GET  /qr       pairing QR code (JSON with the raw code and a PNG data URL)
+ *   GET  /qr.png   pairing QR code as a PNG image (easy to scan from a browser)
+ *   GET  /pairing  a ready-made pairing page showing the QR code
  *   POST /send     send a text message to a WhatsApp number
  *   GET  /media/:id download an inbound media attachment (voice notes, images)
  *   POST /relink   clear the session so another phone number can be paired
@@ -40,6 +42,45 @@ app.get('/qr', (_request, response) => {
     return;
   }
   response.json({ qr: state.qr, data_url: state.qrDataUrl });
+});
+
+app.get('/qr.png', (_request, response) => {
+  if (!state.qrDataUrl) {
+    response.status(404).json({ error: 'no_active_qr', connected: state.connected });
+    return;
+  }
+  const base64 = state.qrDataUrl.replace(/^data:image\/png;base64,/, '');
+  response.setHeader('Content-Type', 'image/png');
+  response.setHeader('Cache-Control', 'no-store');
+  response.send(Buffer.from(base64, 'base64'));
+});
+
+app.get('/pairing', (_request, response) => {
+  response.type('html').send(`<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>OrderDesk — Pair WhatsApp</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 0; padding: 3rem 1rem;
+             background: #0b1120; color: #e2e8f0; text-align: center; }
+      img { width: 320px; height: 320px; background: #fff; padding: 16px; border-radius: 16px; }
+      h1 { font-size: 1.5rem; }
+      p { color: #94a3b8; }
+      code { color: #7dd3fc; }
+    </style>
+  </head>
+  <body>
+    <h1>Pair a phone with OrderDesk</h1>
+    <p>Open WhatsApp &rarr; Linked devices &rarr; Link a device, then scan this code.</p>
+    ${
+      state.qrDataUrl
+        ? `<img src="${state.qrDataUrl}" alt="WhatsApp pairing QR code" />`
+        : '<p>No QR code available yet — the bridge is starting or already paired.</p>'
+    }
+    <p>Status: <code>${state.connected ? 'connected' : 'awaiting pairing'}</code></p>
+  </body>
+</html>`);
 });
 
 app.post('/send', async (request, response) => {

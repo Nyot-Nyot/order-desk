@@ -185,10 +185,11 @@ live. It uses the open-source `whiskeysockets/baileys` library.
 # 1) Start the bridge
 docker compose --profile whatsapp-bridge up -d bridge
 
-# 2) Get the pairing QR code
-curl -s http://127.0.0.1:8787/qr | jq -r .data_url | base64 -d > qr.png
-# open qr.png locally (scp it to your laptop) and scan it with
-# WhatsApp → Linked devices → Link a device
+# 2) Open the pairing page in a browser and scan the QR code
+#    (locally: http://127.0.0.1:8787/pairing — on the server use an SSH tunnel
+#     or expose the bridge port)
+open http://127.0.0.1:8787/pairing
+# WhatsApp → Linked devices → Link a device → scan the code on the page
 
 # 3) Confirm the link
 curl -s http://127.0.0.1:8787/health | jq

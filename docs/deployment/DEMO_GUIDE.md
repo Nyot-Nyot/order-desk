@@ -31,15 +31,15 @@ Open <http://127.0.0.1:3000> in Chrome and sign in with
 ### 0.2 Pair the phone (optional but recommended)
 
 The offline mock already shows the full conversation flow in the dashboard.
-To demo with a **real phone**, start the bridge and scan the QR code:
+To demo with a **real phone**, start the bridge and open the pairing page:
 
 ```bash
 docker compose --profile whatsapp-bridge up -d bridge
-curl -s http://127.0.0.1:8787/qr | jq -r .data_url | base64 -d > qr.png
 ```
 
-Open `qr.png` on the phone → **WhatsApp → Linked devices → Link a device** →
-scan. Confirm the link:
+Open <http://127.0.0.1:8787/pairing> in a browser — it shows a scannable QR
+code — then on the phone go to **WhatsApp → Linked devices → Link a device** and
+scan it. Confirm the link:
 
 ```bash
 curl -s http://127.0.0.1:8787/health
@@ -197,6 +197,25 @@ State the three differentiators:
 | The API crashed | `./scripts/demo_up.sh` again (the SQLite demo data is idempotent). |
 | The database looks empty | `./scripts/demo_up.sh` re-seeds automatically. |
 | The frontend did not start | `cd frontend && npm install && npm run dev` — the API alone still serves the webhook. |
+
+### 2.1 Scripted fallback (no phone needed)
+
+Two helper scripts drive the very same webhook endpoint that the bridge uses, so
+the demo can be rehearsed without a phone:
+
+```bash
+# Act 1: a customer places an order
+uv run python scripts/send_demo_message.py "Pesan Beras Premium 5 kg 3 karung"
+
+# Act 2: the customer confirms
+uv run python scripts/send_demo_message.py "YA KONFIRMASI"
+
+# Inspect what the agent replied
+uv run python scripts/show_conversation.py 6281234567890
+```
+
+`send_demo_message.py` accepts the message text and (optionally) the sender
+number as the second argument, so you can act as several different customers.
 
 ---
 

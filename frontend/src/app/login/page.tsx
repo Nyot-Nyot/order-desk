@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, CardBody, CardHeader, Chip, Divider, Input } from "@heroui/react";
-import { Eye, EyeOff, Lock, Mail, ShieldCheck } from "lucide-react";
+import { Button, Card, CardBody, CardHeader, Input } from "@heroui/react";
+import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -33,7 +33,7 @@ export default function LoginPage() {
       if (err instanceof ApiClientError) {
         setError(err.message);
       } else {
-        setError("Unable to reach OrderDesk API. Check that the backend server is running.");
+        setError("Tidak dapat menghubungi server OrderDesk. Periksa kembali koneksi Anda.");
       }
     } finally {
       setSubmitting(false);
@@ -41,31 +41,29 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-background to-primary-50/40 px-4 py-12">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
       <div className="w-full max-w-md space-y-6">
         <div className="space-y-2 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-primary-foreground shadow-md">
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-default-100 text-lg font-semibold text-default-900">
             OD
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             OrderDesk
           </h1>
           <p className="text-sm text-default-500">
-            Asisten order WhatsApp untuk toko &amp; distributor — dari chat langsung jadi pesanan rapi.
+            Asisten order WhatsApp untuk toko & distributor — dari chat langsung jadi pesanan rapi.
           </p>
         </div>
 
-        <Card shadow="md" className="border border-divider bg-content1">
-          <CardHeader className="flex items-center justify-between px-6 pt-6 pb-2">
+        <Card className="border border-divider bg-content1 rounded-xl">
+          <CardHeader className="px-6 pt-6 pb-2">
             <div>
               <h2 className="text-base font-semibold text-foreground">Masuk ke Dashboard</h2>
-              <p className="text-xs text-default-500">Gunakan akun pengelola toko Anda</p>
+              <p className="text-xs text-default-500">
+                Gunakan akun pengelola toko Anda
+              </p>
             </div>
-            <Chip size="sm" variant="flat" color="primary" startContent={<ShieldCheck className="h-3.5 w-3.5" />}>
-              Aman
-            </Chip>
           </CardHeader>
-          <Divider />
           <CardBody className="p-6">
             <form onSubmit={handleSubmit} className="space-y-6">
               <Input
@@ -94,7 +92,7 @@ export default function LoginPage() {
                 endContent={
                   <button
                     type="button"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={showPassword ? "Sandi disembunyikan" : "Sandi ditampilkan"}
                     className="text-default-400 hover:text-default-600 focus:outline-none"
                     onClick={() => setShowPassword((prev) => !prev)}
                   >
@@ -104,7 +102,7 @@ export default function LoginPage() {
               />
 
               {error && (
-                <div className="rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-2.5 text-xs font-medium text-danger-700">
+                <div className="rounded-lg border border-divider bg-content1 px-3 py-2 text-xs text-default-500">
                   {error}
                 </div>
               )}
@@ -114,7 +112,7 @@ export default function LoginPage() {
                 color="primary"
                 radius="lg"
                 size="md"
-                className="w-full font-semibold shadow-sm"
+                className="w-full font-semibold"
                 isLoading={submitting}
               >
                 Masuk

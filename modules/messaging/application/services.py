@@ -94,6 +94,35 @@ def _parse_demo_onboarding_reply(text: str) -> tuple[str, str | None] | None:
     return store_name, (address[:200] if address else None)
 
 
+_ORDER_VERB_RE = re.compile(
+    r"\b(pesan|order|beli|kirim|tambah|minta|stok|harga)\b",
+    re.IGNORECASE,
+)
+_REGISTRATION_HINT_RE = re.compile(
+    r"\b(nama\s*(toko|perusahaan|outlet|pemesan)|toko|perusahaan|alamat)\s*[:=-]",
+    re.IGNORECASE,
+)
+
+
+def _looks_like_order_intent(text: str) -> bool:
+    """Decide whether a brand-new conversation should engage the order pipeline.
+
+    Random/personal chatter landing on a paired demo number (e.g. a presenter's
+    personal WhatsApp used for booth testing) must be silently ignored instead
+    of being turned into order drafts and auto-replies — the mock interpreter
+    otherwise treats any short phrase as a product-like item. Continuation
+    messages on active tasks never reach this gate. A message engages the
+    pipeline when it carries a quantity+unit, an order verb (incl. stock/price
+    inquiries), or an explicit store-registration pattern.
+    """
+    cleaned = text.strip()
+    if not cleaned:
+        return False
+    if _ORDER_HINT_RE.search(cleaned) or _ORDER_VERB_RE.search(cleaned):
+        return True
+    return _REGISTRATION_HINT_RE.search(cleaned) is not None
+
+
 @dataclass(frozen=True, slots=True)
 class WebhookProcessResult:
     """Summary of webhook message and status callback processing."""
@@ -258,16 +287,23 @@ class MessageIntakeService:
         if conv.status == "human_takeover":
             return None
 
+        active_task = self._conv_repo.find_active_order_task(conv.id)
+
         if msg.message_type == "audio":
             transcript = self._transcribe_audio(
                 msg=msg,
                 inbound_row=inbound_row,
                 recipient=normalized_sender,
+                reply_on_failure=active_task is not None,
             )
             if not transcript:
                 return None
             text = transcript
         elif not is_processable:
+            if active_task is None:
+                # Stickers/photos/etc. from casual chats on a paired number
+                # get no bot reply unless an order conversation is active.
+                return None
             self._send_agent_reply(
                 conv=conv,
                 recipient=normalized_sender,
@@ -284,7 +320,6 @@ class MessageIntakeService:
         if not text:
             return None
 
-        active_task = self._conv_repo.find_active_order_task(conv.id)
         if active_task is not None:
             return self._route_to_active_task(
                 conv=conv,
@@ -311,6 +346,11 @@ class MessageIntakeService:
                     trigger_message_id=inbound_row.id,
                     reprocess_last_order=True,
                 )
+
+        if not _looks_like_order_intent(text):
+            # Random/personal chatter with no active order: stay silent.
+            # No reply, no draft, no onboarding prompt.
+            return None
 
         return self._process_new_order_text(
             conv=conv,
@@ -532,6 +572,7 @@ class MessageIntakeService:
         msg: InternalMessageContract,
         inbound_row: MessageModel,
         recipient: str,
+        reply_on_failure: bool = True,
     ) -> str | None:
         """Transcribe an inbound voice note and persist its media metadata.
 
@@ -556,15 +597,16 @@ class MessageIntakeService:
             media_metadata["transcription_status"] = "unavailable"
             inbound_row.content = {**inbound_row.content, "media": media_metadata}
             self._db.commit()
-            self._send_agent_reply(
-                conv=inbound_row.conversation,
-                recipient=recipient,
-                text=(
-                    "Maaf, pesan suara belum dapat diproses. "
-                    "Silakan kirim detail pesanan Anda melalui teks."
-                ),
-                order_task_id=None,
-            )
+            if reply_on_failure:
+                self._send_agent_reply(
+                    conv=inbound_row.conversation,
+                    recipient=recipient,
+                    text=(
+                        "Maaf, pesan suara belum dapat diproses. "
+                        "Silakan kirim detail pesanan Anda melalui teks."
+                    ),
+                    order_task_id=None,
+                )
             return None
 
         try:
@@ -581,15 +623,16 @@ class MessageIntakeService:
             media_metadata["transcription_error"] = exc.message
             inbound_row.content = {**inbound_row.content, "media": media_metadata}
             self._db.commit()
-            self._send_agent_reply(
-                conv=inbound_row.conversation,
-                recipient=recipient,
-                text=(
-                    "Maaf, pesan suara Anda belum berhasil ditranskripsi. "
-                    "Silakan kirim detail pesanan Anda melalui teks."
-                ),
-                order_task_id=None,
-            )
+            if reply_on_failure:
+                self._send_agent_reply(
+                    conv=inbound_row.conversation,
+                    recipient=recipient,
+                    text=(
+                        "Maaf, pesan suara Anda belum berhasil ditranskripsi. "
+                        "Silakan kirim detail pesanan Anda melalui teks."
+                    ),
+                    order_task_id=None,
+                )
             return None
 
         transcription = {

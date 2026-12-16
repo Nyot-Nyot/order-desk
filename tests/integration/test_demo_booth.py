@@ -390,6 +390,72 @@ def test_unknown_visitor_self_onboarding_and_full_order_loop(
     assert "Nomor Pesanan:" in replies3[0]
 
 
+def test_random_chat_without_order_intent_gets_no_reply_or_draft(
+    client: TestClient,
+    db_session: Session,
+    fake_auth: FakeAuthGateway,
+) -> None:
+    """Casual/random messages on a paired number must be silently ignored.
+
+    Regression (16 Dec 2026 live dry-run): a single random word ("Pantek")
+    from an unknown number was turned into an order draft and answered with
+    an onboarding prompt, because the mock interpreter treats any short
+    phrase as a product-like item. Brand-new conversations now only engage
+    the order pipeline when the message looks like an order (quantity+unit,
+    order verb, stock/price inquiry, or a store-registration pattern).
+    """
+    from sqlalchemy import func, select
+
+    from modules.orders.infrastructure.models import OrderTaskModel
+    from scripts.seed_demo import seed_demo_data
+
+    seed_demo_data(db_session)
+    _, owner_token = seed_user(
+        db_session,
+        fake_auth,
+        email="gate-owner@orderdesk.test",
+        role=Role.OWNER,
+    )
+    headers = {"Authorization": f"Bearer {owner_token}"}
+
+    def _order_count() -> int:
+        return int(db_session.scalar(select(func.count()).select_from(OrderTaskModel)) or 0)
+
+    tasks_before = _order_count()
+
+    random = client.post(
+        "/api/v1/dashboard/demo/simulate-message",
+        headers=headers,
+        json={"sender_number": "+6287873377571", "text": "Pantek"},
+    )
+    assert random.status_code == 200, random.text
+    assert random.json()["data"]["reply_texts"] == []
+    assert random.json()["data"]["order_task_ids"] == []
+
+    casual = client.post(
+        "/api/v1/dashboard/demo/simulate-message",
+        headers=headers,
+        json={"sender_number": "+6287873377572", "text": "Halo, apa kabar? nanti malam jadi kan?"},
+    )
+    assert casual.status_code == 200, casual.text
+    assert casual.json()["data"]["reply_texts"] == []
+
+    assert _order_count() == tasks_before
+
+    # A real order from the same visitor still enters the onboarding flow.
+    legit = client.post(
+        "/api/v1/dashboard/demo/simulate-message",
+        headers=headers,
+        json={
+            "sender_number": "+6287873377571",
+            "text": "Halo, pesan Beras Premium 5 kg 2 karung",
+        },
+    )
+    assert legit.status_code == 200, legit.text
+    assert "Nama Toko" in legit.json()["data"]["reply_texts"][0]
+    assert _order_count() == tasks_before + 1
+
+
 def test_conversation_quick_register_reprocesses_order(
     client: TestClient,
     db_session: Session,

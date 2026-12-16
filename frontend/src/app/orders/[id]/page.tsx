@@ -689,10 +689,9 @@ export default function OrderDetailPage() {
                             </Button>
                           </div>
                         )}
-                      )}
                     </div>
-                  ))}
-                )}
+                  )))
+                }
               </CardBody>
             </Card>
 

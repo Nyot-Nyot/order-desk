@@ -305,8 +305,9 @@ function ConversationsContent() {
                     </div>
                   </button>
                 );
-              })}
-            )}
+              })
+            )
+            }
           </CardBody>
         </Card>
 

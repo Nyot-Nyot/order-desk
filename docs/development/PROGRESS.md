@@ -27,13 +27,10 @@
 - [ ] Task 6: Tambah mode "Demo Booth" di dashboard: tombol simulasi pesan WhatsApp masuk,
   reset data demo aman, dan indikator status sistem (API/worker/bridge).
 
-### C. Public deployment (gratis, bisa dibuka pengunjung)
-- [ ] Task 7: Siapkan profil deploy publik berbasis Docker Compose untuk Oracle Always Free VM
-  (Caddy + domain/IP publik + env production/demo yang aman) dan jalankan smoke test stack container.
-- [ ] Task 8: Deploy frontend ke Vercel (opsional, hanya UI) yang menunjuk ke API publik;
-  dokumentasikan batasannya (frontend-only). Pastikan CORS + `NEXT_PUBLIC_API_BASE_URL` benar.
-- [ ] Task 9: Verifikasi end-to-end di URL publik: login, dashboard, simulasi WhatsApp,
-  order → quotation → konfirmasi → sales order; (opsional) bridge pairing bila dipakai.
+### C. Public deployment (gratis, langsung dideploy ke URL publik)
+- [ ] Task 7: Siapkan konfigurasi deploy backend gratis untuk demo (`render.yaml` / Docker profile Render Free + Supabase Postgres pooler, serta profil Oracle Always Free Docker Compose), lalu **deploy Backend FastAPI ke hosting gratis** (Render Free tanpa kartu kredit atau VPS gratis) + set env vars & DB migration hingga `/health/ready` aktif di URL publik.
+- [ ] Task 8: Konfigurasikan dan **deploy Frontend Next.js + HeroUI ke Vercel Hobby Free (atau Netlify Free)** yang terhubung ke URL Backend publik (`NEXT_PUBLIC_API_BASE_URL` + `CORS_ORIGINS`), tanpa meminta user men-deploy manual.
+- [ ] Task 9: Verifikasi end-to-end di URL publik live (frontend + backend): login, dashboard, simulasi WhatsApp masuk, order → quotation → konfirmasi → sales order; (opsional) WhatsApp bridge pairing bila dijalankan di VPS.
 
 ### D. Demo packaging
 - [ ] Task 10: Kurasi seed/demo script "happy path" + skrip cadangan (ambigu/stok kurang)

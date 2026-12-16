@@ -16,7 +16,7 @@
 - [x] Task 4: Tambah panel **"WhatsApp Langsung"** di Dashboard (status koneksi, QR pairing admin, QR/tautan `wa.me` untuk pengunjung booth).
 - [x] Task 5: Siapkan skrip 1-perintah bridge + HTTPS tunnel gratis (`scripts/whatsapp_live.ps1` / `.sh`) atau panduan setup Meta Cloud API Sandbox agar tersambung ke `https://orderdesk-api-tau.vercel.app`.
 - [x] Task 6: Tambah automated tests untuk bridge auth, live status API, dan alur onboarding nomor baru.
-- [ ] Task 7: Verifikasi end-to-end dengan pesan WhatsApp nyata + update `DEMO_GUIDE.md`, `PROGRESS.md`, dan `REFLECTION.md`.
+- [ ] Task 7: Verifikasi end-to-end dengan pesan WhatsApp nyata + update `DEMO_GUIDE.md`, `PROGRESS.md`, dan `REFLECTION.md`. *(16 Dec 2026: all non-phone verification passed — backend `ruff`/`mypy` clean + `pytest` **186 passed**, frontend test/typecheck/lint/build clean, bridge unit tests 7 passed + local smoke (`/health` awaiting pairing, `/send` 401 without secret / 503 with secret-unpaired, `/qr.png` 401→200), live Vercel+Neon checks (login, `/health/ready`, RBAC 401 on `whatsapp-live`, Settings panel no console errors) and a live-deployed security fix masking `bridge_secret` in the policies API. **Remaining: presenter scans the pairing QR with a physical phone and sends a real WhatsApp order → quotation → `Setuju` → Sales Order** — see `DEMO_GUIDE.md` §0.5.)*
 
 ## Previous Milestone Checklist (Phase 12 — Completed)
 
@@ -66,14 +66,15 @@
 
 ## Pending Milestones
 
-- [ ] Phase 13: Live Real WhatsApp Demo Readiness — planned, see `docs/development/PHASE13_ANALYSIS.md`
+- [ ] Phase 13: Live Real WhatsApp Demo Readiness — in progress (Tasks 1–6 done; Task 7 pending real-phone scan), see `docs/development/PHASE13_ANALYSIS.md`
 - [ ] Phase 14: Dashboard UI/UX Polish (`unslop`) — planned after Phase 13 per user request
 
 ## Known Blockers
 
-- **WhatsApp real belum tervalidasi end-to-end.** Bridge butuh pairing HP nyata; Cloud API butuh kredensial Meta. Mode paling aman untuk booth: simulasi pesan WhatsApp (Demo Booth modal) di dashboard + (opsional) bridge.
+- **WhatsApp real belum tervalidasi end-to-end.** Bridge butuh pairing HP nyata; Cloud API butuh kredensial Meta. Mode paling aman untuk booth: simulasi pesan WhatsApp (Demo Booth modal) di dashboard + (opsional) bridge. Langkah satu-satunya yang tersisa untuk Phase 13 adalah scan QR pairing oleh presenter (`scripts/whatsapp_live.ps1 -AutoConfigure`) lalu kirim pesan uji dari HP kedua — lihat `docs/deployment/DEMO_GUIDE.md` §0.5.
+- **Secret bridge sempat terekspos di UI Settings (sudah diperbaiki & terdeploy 16 Dec 2026).** Tabel Automation Policies menampilkan `bridge_secret` mentah; sekarang API mengembalikannya sebagai `***` dan nilai tersimpan tidak tertimpa saat UI menyimpan ulang nilai yang sudah di-mask (`fix(settings)` + regression test). Karena akun demo Owner bersifat publik, presenter tetap harus menjalankan `whatsapp_live.ps1 -AutoConfigure` pada hari demo — skrip itu membuat secret baru secara otomatis sehingga secret lama tidak lagi berlaku. Jangan bagikan URL tunnel (`trycloudflare.com`): halaman `/pairing` pada URL tersebut menampilkan QR pairing.
 - Live external verification masih terbatas environment: Docker lokal, Redis, Meta Cloud API, dan NVIDIA NIM nyata belum diuji end-to-end di deploy demo (mode `mock` aktif untuk stabilitas demo booth); `supabase_mcp` ke `jznbhhajjsdprkgtyuih` mengalami connection timeout sehingga deploy live menggunakan Neon Postgres Free.
-- Commit Phase 12 masih berada di local `main` (belum di-push ke `origin/main` sebelum diminta eksplisit oleh user).
+- Commit Phase 12–13 masih berada di local `main` (belum di-push ke `origin/main` sebelum diminta eksplisit oleh user). Pengecualian: perbaikan masking `bridge_secret` sudah terdeploy ke backend Vercel live melalui Vercel CLI (`orderdesk-api`) dan terverifikasi di URL publik.
 
 ## Notes
 

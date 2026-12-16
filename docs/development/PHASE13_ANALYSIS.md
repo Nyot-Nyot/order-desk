@@ -1,6 +1,6 @@
 # Phase 13 — Live Real WhatsApp Demo Readiness (Analisis & Rencana)
 
-Status: Planning / Pending Ambiguity Confirmation
+Status: In Progress — Tasks 1–6 implemented & tested; Task 7 verification passed for all non-phone checks on 16 Dec 2026, real-phone pairing is the only remaining step (needs the presenter's physical phone).
 
 Tujuan phase ini: memungkinkan pengguna atau pengunjung booth **chat langsung dari aplikasi WhatsApp nyata di HP mereka** dan langsung mendapatkan balasan otomatis dari AI OrderDesk → quotation Rupiah → konfirmasi `"Setuju"` → Sales Order, dengan dashboard live di https://orderdesk-web.vercel.app memantau percakapan secara real-time.
 
@@ -31,10 +31,10 @@ Tujuan phase ini: memungkinkan pengguna atau pengunjung booth **chat langsung da
 
 ## 2. Daftar Task Phase 13 (Draft Awal)
 
-- [ ] Task 1: Amankan endpoint `apps/whatsapp-bridge` (`POST /send`, `GET /media/:id`, `POST /relink`) dengan shared secret `X-Bridge-Secret` & sinkronkan `WhatsAppWebBridgeGateway` (`modules/integrations/whatsapp/bridge.py`).
-- [ ] Task 2: Tambah endpoint dashboard/integrasi untuk cek status bridge real-time, QR pairing proxy (admin-only RBAC), konfigurasi runtime mode/URL bridge pada non-production demo, serta info nomor WA bot (`GET /api/v1/dashboard/whatsapp-live`).
-- [ ] Task 3: Permudah alur pengunjung baru (nomor WA belum terdaftar) sesuai opsi yang dipilih (auto-onboarding demo dari balasan nama toko / tombol 1-klik daftar & lanjutkan order di `/conversations`).
-- [ ] Task 4: Tambah panel **"WhatsApp Langsung (Live Demo)"** di Dashboard (`/settings` dan modal `Demo Booth` / `/conversations`): tampilkan status koneksi nyata, QR pairing untuk presenter, serta QR/link `wa.me` + contoh pesan untuk pengunjung booth.
-- [ ] Task 5: Buat skrip 1-perintah starter bridge + tunnel HTTPS gratis (`scripts/whatsapp_live.ps1` / `.sh` dengan `cloudflared` / Meta Cloud API setup) dan hubungkan ke `https://orderdesk-api-tau.vercel.app`.
-- [ ] Task 6: Tambah automated tests (unit & integration untuk authenticated bridge send/webhook forwarding, WhatsApp live status endpoint, dan quick-register visitor flow).
-- [ ] Task 7: Verifikasi end-to-end dengan HP/WhatsApp nyata (kirim pesan dari WhatsApp asli -> masuk dashboard & Neon Postgres -> quotation terkirim ke WA asli -> balas `"Setuju"` -> Sales Order `ORD-...`), update `DEMO_GUIDE.md`, `PROGRESS.md`, dan `REFLECTION.md`.
+- [x] Task 1: Amankan endpoint `apps/whatsapp-bridge` (`POST /send`, `GET /media/:id`, `POST /relink`) dengan shared secret `X-Bridge-Secret` & sinkronkan `WhatsAppWebBridgeGateway` (`modules/integrations/whatsapp/bridge.py`).
+- [x] Task 2: Tambah endpoint dashboard/integrasi untuk cek status bridge real-time, QR pairing proxy (admin-only RBAC), konfigurasi runtime mode/URL bridge pada non-production demo, serta info nomor WA bot (`GET /api/v1/dashboard/whatsapp-live`).
+- [x] Task 3: Permudah alur pengunjung baru (nomor WA belum terdaftar) sesuai opsi yang dipilih (auto-onboarding demo dari balasan nama toko / tombol 1-klik daftar & lanjutkan order di `/conversations`).
+- [x] Task 4: Tambah panel **"WhatsApp Langsung (Live Demo)"** di Dashboard (`/settings` dan modal `Demo Booth` / `/conversations`): tampilkan status koneksi nyata, QR pairing untuk presenter, serta QR/link `wa.me` + contoh pesan untuk pengunjung booth.
+- [x] Task 5: Buat skrip 1-perintah starter bridge + tunnel HTTPS gratis (`scripts/whatsapp_live.ps1` / `.sh` dengan `cloudflared` / Meta Cloud API setup) dan hubungkan ke `https://orderdesk-api-tau.vercel.app`.
+- [x] Task 6: Tambah automated tests (unit & integration untuk authenticated bridge send/webhook forwarding, WhatsApp live status endpoint, dan quick-register visitor flow).
+- [ ] Task 7 (in progress: automated & live checks passed 16 Dec 2026; pending presenter phone scan + real WhatsApp message): Verifikasi end-to-end dengan HP/WhatsApp nyata (kirim pesan dari WhatsApp asli -> masuk dashboard & Neon Postgres -> quotation terkirim ke WA asli -> balas `"Setuju"` -> Sales Order `ORD-...`), update `DEMO_GUIDE.md`, `PROGRESS.md`, dan `REFLECTION.md`.

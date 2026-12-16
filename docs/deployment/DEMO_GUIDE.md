@@ -83,6 +83,24 @@ Di dashboard live (<https://orderdesk-web.vercel.app>), presenter dapat memilih 
    - Pengunjung booth dapat langsung memindai / klik tautan `wa.me` dan mengirim pesan seperti:
      - `"Halo, pesan Beras Premium 5 kg 2 karung"` → jika nomor baru, balas `"Nama Toko: Toko Uji"` → penawaran Rupiah otomatis dikirim ke WhatsApp mereka → balas `"Setuju"` untuk langsung menerbitkan Sales Order.
    - Admin juga bisa mengklik **Daftarkan & Proses Order** langsung di panel kanan `/conversations` untuk mendaftarkan pengunjung baru dalam 1 klik.
+   - **Normal sebelum skrip dijalankan:** panel WhatsApp Langsung menampilkan status **offline / Connection refused** dan `bridge_url` masih `http://localhost:8787`. Itu wajar — Vercel (cloud) tidak bisa menjangkau `localhost` laptop Anda. Status baru berubah jadi **terhubung** setelah `whatsapp_live.ps1 -AutoConfigure` berjalan dan HP demo selesai di-scan.
+   - **Keamanan sesi demo:** setiap menjalankan skrip, secret bridge baru dibuat otomatis dan dikirim ke backend — secret lama (termasuk yang sempat tampil di tabel Settings sebelum diperbaiki) otomatis tidak berlaku lagi. Halaman Settings sekarang hanya menampilkan `bridge_secret: "***"`. **Jangan bagikan URL tunnel** (`trycloudflare.com`) ke publik: halaman `/pairing` di URL itu menampilkan QR yang bisa di-scan siapa pun yang tahu URL-nya.
+
+### 0.5 Status verifikasi terakhir (16 Desember 2026)
+
+Sudah terverifikasi otomatis & live (tanpa HP):
+
+- Backend: `ruff` bersih, `mypy` bersih (208 file), `pytest` **186 passed** (termasuk test masking secret bridge).
+- Frontend: `npm test` 7 passed, `typecheck` + `lint` + `build` bersih.
+- Bridge: `npm test` 7 passed; smoke-test lokal dengan secret aktif — `GET /health` → `awaiting_pairing` + QR tersedia, `POST /send` tanpa secret → **401**, dengan secret tapi belum pairing → **503**, `GET /qr.png` tanpa secret → **401**, dengan secret → **200 image/png**.
+- Live (Vercel + Neon): `/health/ready` → `database: ok`, login Owner di <https://orderdesk-web.vercel.app> berhasil, panel **WhatsApp Langsung** di `/settings` tampil tanpa error konsol, endpoint `whatsapp-live` menolak request tanpa login (**401**), dan **perbaikan masking secret sudah terdeploy** (`bridge_secret` tampil `***`, secret tersimpan tetap utuh).
+
+**Tersisa satu langkah yang hanya bisa dilakukan manusia** (butuh HP fisik Anda):
+
+1. Di laptop demo jalankan `.\scripts\whatsapp_live.ps1 -AutoConfigure`.
+2. Scan QR pairing dengan HP demo (WhatsApp → Perangkat Tertaut → Tautkan Perangkat), tunggu panel WhatsApp Langsung berubah jadi **terhubung**.
+3. Dari HP **lain** (nomor pengunjung), kirim `Pesan Beras Premium 5 kg 2 karung` ke nomor HP demo, balas `Nama Toko: Toko Uji` bila diminta, lalu balas `Setuju`.
+4. Pastikan quotation masuk ke WhatsApp pengunjung dan Sales Order muncul di `/orders`. Setelah itu Phase 13 Task 7 boleh ditandai selesai.
 
 ---
 
@@ -152,7 +170,7 @@ instead of silently editing the order.
 
 ```
 Baik, jumlah pesanan Beras Premium 5 kg diubah menjadi 5 karung.
-Total terbaru: IDR 1625000.00
+Total terbaru: Rp 1.625.000
 Balas 'Setuju' untuk mengonfirmasi perubahan ini.
 ```
 

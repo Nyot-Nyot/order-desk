@@ -408,7 +408,7 @@ function SettingsContent() {
                   onPress={openCreatePolicy}
                   isLoading={policiesLoading}
                 >
-                  Add Policy
+                  Tambah Kebijakan
                 </Button>
                 <Button
                   size="sm"
@@ -417,7 +417,7 @@ function SettingsContent() {
                   onPress={loadPolicies}
                   isLoading={policiesLoading}
                 >
-                  Refresh
+                  Muat Ulang
                 </Button>
               </div>
             </CardHeader>
@@ -428,8 +428,8 @@ function SettingsContent() {
                 <ErrorState message={policiesError} onRetry={loadPolicies} />
               ) : policies.length === 0 ? (
                 <EmptyState
-                  title="No automation policies"
-                  description="Add your first automation policy rule below."
+                  title="Tidak ada kebijakan otomatisasi"
+                  description="Tambah aturan kebijakan otomatisasi pertama di bawah ini."
                 />
               ) : (
                 <Table
@@ -441,11 +441,11 @@ function SettingsContent() {
                   }}
                 >
                   <TableHeader>
-                    <TableColumn>POLICY KEY</TableColumn>
-                    <TableColumn>VALUE</TableColumn>
-                    <TableColumn>DESCRIPTION</TableColumn>
-                    <TableColumn align="center">ACTIVE</TableColumn>
-                    <TableColumn align="end">ACTION</TableColumn>
+                    <TableColumn>Kunci Kebijakan</TableColumn>
+                    <TableColumn>Nilai</TableColumn>
+                    <TableColumn>Deskripsi</TableColumn>
+                    <TableColumn align="center">Aktif</TableColumn>
+                    <TableColumn align="end">Aksi</TableColumn>
                   </TableHeader>
                   <TableBody>
                     {policies.map((p) => (
@@ -487,7 +487,7 @@ function SettingsContent() {
                               onPress={() => handleDeletePolicy(p.policy_key)}
                               isLoading={savingPolicy}
                             >
-                              Delete
+                              Hapus
                             </Button>
                           </div>
                         </TableCell>

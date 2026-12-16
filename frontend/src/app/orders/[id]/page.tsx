@@ -180,7 +180,8 @@ export default function OrderDetailPage() {
       title={order ? `Pesanan ${order.task_number}` : "Detail Pesanan"}
       subtitle={order
         ? `${order.customer_name ?? "Pelanggan baru (belum terdaftar)"} · Dibuat ${formatDateTime(order.created_at)}`
-        : "Periksa validasi draft, penawaran, dan Timeline audit"}>
+        : "Periksa validasi draft, penawaran, dan Timeline audit"}
+    >
       {order ? (
         <>
           <div className="flex items-center gap-2">
@@ -219,7 +220,7 @@ export default function OrderDetailPage() {
           )}
 
           {order.requires_attention && (
-            <Card className="border border-divider bg-content1 rounded-xl">
+            <Card className="border border-divider bg-content1 rounded-md">
               <CardBody className="flex flex-row items-start gap-3 p-4">
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-default-500" />
                 <div className="space-y-1">
@@ -236,7 +237,7 @@ export default function OrderDetailPage() {
           )}
 
           {salesOrder && (
-            <Card className="border border-divider bg-content1 rounded-xl">
+            <Card className="border border-divider bg-content1 rounded-md">
               <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b border-divider px-4 py-3">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="h-5 w-5 text-default-600" />
@@ -294,7 +295,7 @@ export default function OrderDetailPage() {
           )}
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <Card className="border border-divider bg-content1 rounded-xl lg:col-span-2">
+            <Card className="border border-divider bg-content1 rounded-md lg:col-span-2">
               <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-3">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900">Informasi Pesanan</h2>
@@ -342,7 +343,7 @@ export default function OrderDetailPage() {
               </CardBody>
             </Card>
 
-            <Card className="border border-divider bg-content1 rounded-xl">
+            <Card className="border border-divider bg-content1 rounded-md">
               <CardHeader className="border-b border-divider px-4 py-3">
                 <h2 className="text-sm font-semibold text-slate-900">Tindakan Workflow</h2>
               </CardHeader>
@@ -453,7 +454,7 @@ export default function OrderDetailPage() {
             </Card>
           </div>
 
-          <Card className="border border-divider bg-content1 rounded-xl">
+          <Card className="border border-divider bg-content1 rounded-md">
             <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-3">
               <div>
                 <h2 className="text-sm font-semibold text-slate-900">
@@ -586,7 +587,7 @@ export default function OrderDetailPage() {
           </Card>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <Card className="border border-divider bg-content1 rounded-xl">
+            <Card className="border border-divider bg-content1 rounded-md">
               <CardHeader className="border-b border-divider px-4 py-3">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900">
@@ -688,12 +689,14 @@ export default function OrderDetailPage() {
                             </Button>
                           </div>
                         )}
+                      )}
                     </div>
-              )))}
+                  ))}
+                )}
               </CardBody>
             </Card>
 
-            <Card className="border border-divider bg-content1 rounded-xl">
+            <Card className="border border-divider bg-content1 rounded-md">
               <CardHeader className="border-b border-divider px-4 py-3">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900">

@@ -88,7 +88,6 @@ export default function ExceptionsPage() {
           selectedKey={filter}
           onSelectionChange={(k) => setFilter(String(k))}
           variant="underlined"
-          color="primary"
         >
           <Tab key="all" title={`Semua (${items.length})`} />
           <Tab key="human_required" title="Butuh Tinjauan Admin" />
@@ -109,16 +108,16 @@ export default function ExceptionsPage() {
         ) : (
           <div className="space-y-3">
             {filtered.map((item) => (
-              <Card key={item.order_task_id} shadow="sm" className="border border-divider bg-content1 transition hover:border-primary/40">
-                <CardBody className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <Card key={item.order_task_id} className="border border-divider bg-content1 rounded-xl">
+                <CardBody className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="space-y-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                      <AlertTriangle className="h-4 w-4 text-default-500 shrink-0" />
                       <Link
                         href={`/orders/${item.order_task_id}`}
-                        className="text-sm font-semibold text-slate-900 hover:text-[#0F4C81] hover:underline"
+                        className="text-sm font-semibold text-slate-900 hover:underline"
                       >
-                        {item.customer_name ?? "Pelanggan Baru (Belum Terdaftar)"}
+                        {item.customer_name ?? "Pelanggan baru (belum terdaftar)"}
                       </Link>
                       <StatusBadge status={item.workflow_state} />
                       <StatusBadge status={item.validation_status} />

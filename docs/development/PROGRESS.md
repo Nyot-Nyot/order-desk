@@ -2,8 +2,8 @@
 
 ## Current Milestone
 
-- **Milestone:** Phase 9: UI Polish & Operator Completeness (Tahap 1)
-- **Status:** Completed
+- **Milestone:** Phase 10: Production Readiness & Live Operations (Tahap 2)
+- **Status:** In progress
 
 ### Phase 9 Task Checklist (Tahap 1 — UI Polish & Operator Completeness)
 
@@ -16,8 +16,8 @@
 
 ### Phase 10 Task Checklist (Tahap 2 — Production Readiness & Live Operations)
 
-- [ ] Task 1: Replace no-op outbox publisher in `apps/worker/tasks/workflow_tasks.py` with real transactional outbox dispatcher routing through `WhatsAppGateway`
-- [ ] Task 2: Add deterministic inventory deduction/reservation on Sales Order creation and configurable external webhook/ERP `SalesOrderGateway` adapter
+- [x] Task 1: Replace no-op outbox publisher in `apps/worker/tasks/workflow_tasks.py` with real transactional outbox dispatcher routing through `WhatsAppGateway`
+- [x] Task 2: Add deterministic inventory deduction/reservation on Sales Order creation and configurable external webhook/ERP `SalesOrderGateway` adapter
 - [ ] Task 3: Implement auth refresh-token rotation (`/api/v1/auth/refresh` + automatic frontend retry on expiry) and user provisioning sync with Supabase Auth
 - [ ] Task 4: Add Speech-to-Text (`STTProvider`) port/adapter for WhatsApp audio/voice notes and media metadata persistence
 - [ ] Task 5: Add production Dockerfiles (`api`, `worker`, `frontend`), structured request/correlation logging, and `/health/ready` DB readiness probe

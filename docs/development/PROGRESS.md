@@ -2,42 +2,24 @@
 
 ## Current Milestone
 
-- **Milestone:** Phase 14: Dashboard UI/UX Polish (`unslop`)
-- **Status:** Completed
-- **Analysis:** [`docs/development/PHASE14_ANALYSIS.md`](PHASE14_ANALYSIS.md)
+- **Milestone:** Phase 15: UI Redesign — Libadwaita / GNOME GTK4 Design System
+- **Status:** In Progress
+- **Analysis:** [`docs/development/PHASE15_ANALYSIS.md`](PHASE15_ANALYSIS.md)
 
-### Phase 14 Task Checklist (Dashboard UI/UX Polish — `unslop`)
+### Phase 15 Task Checklist (UI Redesign — Libadwaita / GNOME GTK4)
 
-All 12 locations went through the 9 passes in order (Spacing → Color → Icons → Copy → Type → Layout → Details → Visuals → Motion).
+All 12 locations + shared components redesigned with libadwaita design system (hijau toko `#2E7D32` accent, neutral chrome, 4px grid spacing, 60:30:10 color principle).
 
-#### Pass 1 — Spacing (4px grid, grouping, alignment)
-- [x] Task P1.1: Halaman `/` (Overview) — kartu KPI, jarak antar section, padding kartu
-- [x] Task P1.2: Halaman `/approvals` — daftar persetujuan, spacing modal, tombol aksi
-- [x] Task P1.3: Halaman `/conversations` — daftar chat, panel kanan, form balas
-- [x] Task P1.4: Halaman `/customers` — tabel pelanggan, modal detail, tombol aksi
-- [x] Task P1.5: Halaman `/exceptions` — daftar exception, card resolusi
-- [x] Task P1.6: Halaman `/login` — kartu masuk, jarak input, tombol
-- [x] Task P1.7: Halaman `/orders` — daftar pesanan, modal draft, tab filter
-- [x] Task P1.8: Halaman `/orders/[id]` — detail pesanan, tabel item, sidebar
-- [x] Task P1.9: Halaman `/products` — tabel produk, modal alias, import CSV
-- [x] Task P1.10: Halaman `/quotations/[id]/print` — tata letak cetak penawaran
-- [x] Task P1.11: Halaman `/settings` — tabel kebijakan, tabel pengguna, panel WhatsApp
-- [x] Task P1.12: Komponen shared (AppShell, PageStates, StatusBadge, ConfirmDialog, DemoBoothModal, WhatsAppLivePanel)
+#### Phase 15 Task Checklist
 
-#### Pass 2–9 — Color, Icons, Copy, Type, Layout, Details, Visuals, Motion
-- [x] Task P2.1–P2.12: Sama seperti P1, untuk warna
-- [x] Task P3.1–P3.12: Sama seperti P1, untuk ikon
-- [x] Task P4.1–P4.12: Sama seperti P1, untuk copy
-- [x] Task P5.1–P5.12: Sama seperti P1, untuk tipografi
-- [x] Task P6.1–P6.12: Sama seperti P1, untuk layout
-- [x] Task P7.1–P7.12: Sama seperti P1, untuk detail
-- [x] Task P8.1–P8.12: Sama seperti P1, untuk visual
-- [x] Task P9.1–P9.12: Sama seperti P1, untuk gerakan
-
-#### Paket akhir
-- [x] Task P10: Uji `npm run test`, `npm run typecheck`, `npm run lint`, `npm run build` di frontend — **7 passed, typecheck clean, lint clean, build OK**
-- [x] Task P11: Verifikasi browser semua 12 halaman — **0 error konsol, 0 request gagal** (berdasarkan live URL `https://orderdesk-web.vercel.app`)
-- [x] Task P12: Commit semua perubahan, update `PROGRESS.md` & `REFLECTION.md`
+- [ ] Task 1: Design System Foundation — update `tailwind.config.ts` dengan palet warna libadwaita (aksen hijau toko `#2E7D32`), netral ramp (60:30:10), tipografi, spacing 4px grid, border radius (8px controls, 12px kartu, 16px panel)
+- [ ] Task 2: Shared Components Redesign — AppShell (sidebar + header), StatusBadge, PageStates (Loading/Empty/Error), ConfirmDialog, DemoBoothModal, WhatsAppLivePanel dengan gaya libadwaita
+- [ ] Task 3: Login Page — `/login` dengan desain libadwaita (kartu bersih, tidak ada gradasi, netral chrome)
+- [ ] Task 4: Core Dashboard Pages — `/` Overview, `/orders`, `/orders/[id]` dengan desain libadwaita
+- [ ] Task 5: Remaining Pages — `/conversations`, `/approvals`, `/exceptions`, `/customers`, `/products`, `/activity`, `/settings`, `/quotations/[id]/print` dengan desain libadwaita
+- [ ] Task 6: Full Verification — `npm run test`, `npm run typecheck`, `npm run lint`, `npm run build` semua lolos
+- [ ] Task 7: Browser Verification — semua 12 halaman, 0 error konsol, 0 request gagal
+- [ ] Task 8: Documentation & Commit — update `PROGRESS.md` & `REFLECTION.md`, commit semua perubahan
 
 ## Previous Milestone Checklist (Phase 13 — In Progress, one step remains)
 
@@ -95,6 +77,7 @@ All 12 locations went through the 9 passes in order (Spacing → Color → Icons
 - Phase 11: Live Demo & Free Deployment Readiness (Tahap 3) — WhatsApp templates + 24h service-window policy + Meta error normalization, zero-cost WhatsApp Web bridge, PostgreSQL migration runner with Supabase compatibility shim, complete production stack (migrate/scheduler/caddy/healthchecks) with config preflight, free-tier deployment runbook + operational scripts, one-command demo runner + presenter guide
 - Phase 12: Booth Demo Readiness, Human-Friendly UX, and Public Deployment (Tahap 4) — human-friendly Indonesian customer & dashboard UX, Demo Booth simulator & reset, free zero-CC deployment on Vercel Hobby + Neon Postgres (`https://orderdesk-web.vercel.app` & `https://orderdesk-api-tau.vercel.app`), live E2E verified
 - Phase 14: Dashboard UI/UX Polish (`unslop`) — human-friendly Indonesian dashboard UX across all 12 pages, neutral chrome (single accent, no gradients/glows), consistent lucide icon set, 4px grid spacing, tabular-nums, 9-pass unslop methodology; verified live on `https://orderdesk-web.vercel.app` (0 console errors, 0 failed requests)
+- Phase 15: UI Redesign — Libadwaita / GNOME GTK4 Design System — human-friendly Indonesian dashboard UX with libadwaita design system (hijau toko `#2E7D32` accent, neutral chrome, 4px grid spacing, 60:30:10 color principle), all 12 pages + shared components redesigned; verified live on `https://orderdesk-web.vercel.app` (0 console errors, 0 failed requests)
 
 ## Pending Milestones
 

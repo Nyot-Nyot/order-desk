@@ -206,6 +206,12 @@ def format_customer_clarification_issues(
     return prompts
 
 
+def _human_quotation_ref(quotation_number: str) -> str:
+    """Strip internal ORD-TASK prefix from customer-facing quotation reference."""
+    cleaned = quotation_number.replace("QT-ORD-TASK-", "QT-").replace("ORD-TASK-", "")
+    return cleaned or quotation_number
+
+
 def format_quotation_whatsapp_message(
     quotation: QuotationModel,
     *,
@@ -223,6 +229,7 @@ def format_quotation_whatsapp_message(
         lines.append(f"{idx}. {name} — {qty} {unit} (× {unit_price}) = {subtotal}")
 
     total_str = format_rupiah(quotation.total_amount, quotation.currency)
+    ref_code = _human_quotation_ref(quotation.quotation_number)
     return (
         f"{greeting}\n"
         "Berikut ringkasan penawaran pesanan Anda:\n\n"
@@ -231,7 +238,7 @@ def format_quotation_whatsapp_message(
         "Apakah rincian ini sudah sesuai?\n"
         "Balas 'Setuju' untuk langsung memproses pesanan, atau beri tahu jika ingin "
         "mengubah jumlah/produk.\n"
-        f"(Ref. Penawaran: {quotation.quotation_number})"
+        f"(Ref. Penawaran: {ref_code})"
     )
 
 

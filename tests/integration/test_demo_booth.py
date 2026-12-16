@@ -107,6 +107,7 @@ def test_demo_reset_refreshes_stale_inventory_snapshots(
     assert len(replies) == 1
     assert "Rp " in replies[0]
     assert "BR001" not in replies[0]
+    assert "ORD-TASK" not in replies[0]
 
 
 def test_seed_demo_handles_naive_sqlite_recorded_at(db_session: Session) -> None:

@@ -6,7 +6,6 @@ import {
   Button,
   Card,
   CardBody,
-  CardHeader,
   Tab,
   Tabs,
 } from "@heroui/react";
@@ -120,7 +119,7 @@ export default function ExceptionsPage() {
                       >
                         {item.customer_name ?? "Pelanggan baru (belum terdaftar)"}
                       </Link>
-                      <StatusBadge status={item.workflow_status ?? item.validation_status} />
+                      <StatusBadge status={item.workflow_state ?? item.validation_status} />
                     </div>
                     <p className="text-xs text-slate-600">
                       {item.attention_reason || "Membutuhkan verifikasi dari admin."}

@@ -32,13 +32,6 @@ const ACTION_LABELS: Record<string, string> = {
   reject_discount: "Tolak diskon",
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  pending: "Menunggu",
-  approved: "Disetujui",
-  rejected: "Ditolak",
-  all: "Semua",
-};
-
 export default function ApprovalsPage() {
   const { token, user } = useAuth();
   const canApprove = hasPermission(user?.role, "approve_restricted_actions");

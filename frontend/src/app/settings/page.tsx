@@ -23,7 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from "@heroui/react";
-import { Edit, Plus, RefreshCw, Shield, Sliders, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, Edit, Plus, RefreshCw, Shield, Sliders, Trash2, XCircle } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
 import { WhatsAppLivePanel } from "@/components/WhatsAppLivePanel";
@@ -308,7 +308,7 @@ function SettingsContent() {
                   <p className="font-mono text-xs text-slate-800">{user.email}</p>
                 </div>
               </div>
-            </div>
+            )}
 
             <div className="space-y-2 border-t border-divider pt-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -320,7 +320,7 @@ function SettingsContent() {
                   return (
                     <div key={p.key} className="flex items-center gap-2 text-xs">
                       {allowed ? (
-                        <CheckCircle2Icon className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                       ) : (
                         <XCircle className="h-3.5 w-3.5 shrink-0 text-slate-300" />
                       )}
@@ -593,14 +593,14 @@ function SettingsContent() {
                           {userError}
                         </div>
                       )}
+                    </div>
                     </>
                   )}
                 </CardBody>
               </Card>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
 
       {/* Automation Policy Modal */}
       <Modal isOpen={policyModalOpen} onClose={() => setPolicyModalOpen(false)} size="lg">
@@ -736,6 +736,7 @@ function SettingsContent() {
                     </Select>
                   </div>
                 </div>
+              )}
               </form>
             </ModalBody>
             <ModalFooter className="pt-4">
@@ -765,7 +766,7 @@ function SettingsContent() {
                   Buat akun pengguna OrderDesk baru dan berikan peran RBAC yang sesuai.
                 </p>
               </div>
-            </div>
+            </ModalHeader>
             <ModalBody className="space-y-4 p-4">
               <form
                 onSubmit={(e) => {
@@ -861,7 +862,6 @@ function SettingsContent() {
         </Modal>
       </AppShell>
     );
-  );
 }
 
 export default function SettingsPage() {

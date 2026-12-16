@@ -212,7 +212,7 @@ export default function ProductsPage() {
       if (refreshed) setSelected(refreshed);
       await loadProducts();
     } catch (err) {
-      setAliasError(err instanceof ApiClientError ? err.message : "Gagal menambah alias");
+      setAliasNotice(err instanceof ApiClientError ? err.message : "Gagal menambah alias");
     } finally {
       setSavingAlias(false);
     }

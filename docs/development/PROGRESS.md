@@ -2,13 +2,23 @@
 
 ## Current Milestone
 
-- **Milestone:** Phase 12: Booth Demo Readiness, Human-Friendly UX, and Public Deployment
-- **Status:** Completed
+- **Milestone:** Phase 13: Live Real WhatsApp Demo Readiness
+- **Status:** Planning (Menunggu konfirmasi keputusan Phase 13)
 - **Live URLs:** Frontend [`https://orderdesk-web.vercel.app`](https://orderdesk-web.vercel.app) · Backend [`https://orderdesk-api-tau.vercel.app`](https://orderdesk-api-tau.vercel.app) (Vercel Hobby Free + Neon Postgres `orderdesk-db`)
-- **Analysis:** [`docs/development/PHASE12_ANALYSIS.md`](PHASE12_ANALYSIS.md)
+- **Analysis:** [`docs/development/PHASE13_ANALYSIS.md`](PHASE13_ANALYSIS.md)
 - **Runbooks:** [`docs/deployment/FREE_DEPLOYMENT.md`](../deployment/FREE_DEPLOYMENT.md) · [`docs/deployment/DEMO_GUIDE.md`](../deployment/DEMO_GUIDE.md)
 
-## Phase 12 Task Checklist (Tahap 4 — Booth Demo / Public / Human-Friendly)
+## Phase 13 Task Checklist (Live Real WhatsApp Demo)
+
+- [ ] Task 1: Amankan `apps/whatsapp-bridge` (`POST /send`, `GET /media/:id`, `POST /relink`) dengan `X-Bridge-Secret` & sinkronkan `WhatsAppWebBridgeGateway`.
+- [ ] Task 2: Tambah API status/QR pairing WhatsApp nyata & konfigurasi demo bridge aman di backend (`GET /api/v1/dashboard/whatsapp-live`, RBAC-guarded).
+- [ ] Task 3: Perhalus onboarding nomor WA pengunjung baru saat demo (auto-onboarding / quick-register dari `/conversations` tanpa keluar halaman).
+- [ ] Task 4: Tambah panel **"WhatsApp Langsung"** di Dashboard (status koneksi, QR pairing admin, QR/tautan `wa.me` untuk pengunjung booth).
+- [ ] Task 5: Siapkan skrip 1-perintah bridge + HTTPS tunnel gratis (`scripts/whatsapp_live.ps1` / `.sh`) atau panduan setup Meta Cloud API Sandbox agar tersambung ke `https://orderdesk-api-tau.vercel.app`.
+- [ ] Task 6: Tambah automated tests untuk bridge auth, live status API, dan alur onboarding nomor baru.
+- [ ] Task 7: Verifikasi end-to-end dengan pesan WhatsApp nyata + update `DEMO_GUIDE.md`, `PROGRESS.md`, dan `REFLECTION.md`.
+
+## Previous Milestone Checklist (Phase 12 — Completed)
 
 ### A. Human-friendly conversation (inti)
 - [x] Task 1: Tambah layer "customer message formatter" — ubah alasan validasi teknis
@@ -54,9 +64,10 @@
 - Phase 11: Live Demo & Free Deployment Readiness (Tahap 3) — WhatsApp templates + 24h service-window policy + Meta error normalization, zero-cost WhatsApp Web bridge, PostgreSQL migration runner with Supabase compatibility shim, complete production stack (migrate/scheduler/caddy/healthchecks) with config preflight, free-tier deployment runbook + operational scripts, one-command demo runner + presenter guide
 - Phase 12: Booth Demo Readiness, Human-Friendly UX, and Public Deployment (Tahap 4) — human-friendly Indonesian customer & dashboard UX, Demo Booth simulator & reset, free zero-CC deployment on Vercel Hobby + Neon Postgres (`https://orderdesk-web.vercel.app` & `https://orderdesk-api-tau.vercel.app`), live E2E verified
 
-## Pending Milestones (from TDD Section 20 & Product Completeness Roadmap)
+## Pending Milestones
 
-- (All 12 planned milestones completed)
+- [ ] Phase 13: Live Real WhatsApp Demo Readiness — planned, see `docs/development/PHASE13_ANALYSIS.md`
+- [ ] Phase 14: Dashboard UI/UX Polish (`unslop`) — planned after Phase 13 per user request
 
 ## Known Blockers
 

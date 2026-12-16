@@ -315,6 +315,15 @@ class MessageIntakeService:
                 )
                 return str(task.id)
 
+            if intent_res.intent == MessageIntent.REQUEST_CHANGE:
+                self._quotations.record_confirmation(
+                    str(latest_qt.id),
+                    decision=ConfirmationDecision.CHANGE_REQUESTED,
+                    idempotency_key=f"wa-chg:{external_id}",
+                    raw_response=text,
+                    source_message_id=external_id,
+                )
+
         if task.workflow_state == WorkflowState.WAITING_FOR_CUSTOMER.value:
             resumed = self._workflows.handle_customer_reply(
                 str(task.id),

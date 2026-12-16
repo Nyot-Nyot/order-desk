@@ -284,7 +284,20 @@ class WorkflowService:
             for item in extracted.items
             if item.quantity is not None and item.unit is not None
         ]
-        merged_items = preserved_valid + new_complete
+        if extracted.intent == MessageIntent.REQUEST_CHANGE and new_complete:
+            # Update/replace matching valid items rather than duplicating them
+            if len(task.draft.items) == 1 and len(new_complete) == 1:
+                merged_items = new_complete
+            else:
+                updated_names = {it.product_query.strip().lower() for it in new_complete}
+                remaining_valid = [
+                    it
+                    for it in preserved_valid
+                    if it.product_query.strip().lower() not in updated_names
+                ]
+                merged_items = remaining_valid + new_complete
+        else:
+            merged_items = preserved_valid + new_complete
 
         if not merged_items:
             raise ConflictError(

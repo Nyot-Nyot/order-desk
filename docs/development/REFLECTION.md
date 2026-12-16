@@ -82,3 +82,29 @@ Status: Completed
 
 ### Follow-up
 - Phase 4 (Durable Workflow) will add `conversations`, `messages`, `workflow_events`, `tool_executions`, and `outbox_events` tables, workflow state machine transitions, Celery + Redis task stubs, retry/timeout handling, and multi-turn workflow resumption.
+
+---
+
+## Milestone: Phase 4 — Durable Workflow
+
+Status: Completed
+
+### Implemented
+- Supabase SQL migration (`supabase/migrations/20261208113800_phase4_durable_workflow.sql`) applied via MCP: extended `order_tasks` (`current_step`, `last_processed_event_id`, `retry_count`, `expires_at`) and added `workflow_events`, `tool_executions`, `outbox_events`, and append-only `audit_logs` with RLS enabled (`0` security lints).
+- `modules/audit`: append-only `AuditRepository`/`AuditService` (no update or delete endpoints) and `GET /api/v1/audit-logs`.
+- `modules/workflows/domain`: explicit `WorkflowStateMachine` (`validate_transition`) and transient-vs-permanent error classifier with exponential backoff.
+- `modules/workflows/application`: `WorkflowService` supporting atomic state transitions, idempotency key deduplication, stateless worker resumption from persisted DB drafts (`handle_customer_reply`), transactional outbox publishing (`publish_pending_outbox`), clarification timeout expiration (`expire_timed_out_workflows`), `GET /api/v1/orders/{id}/timeline`, and `POST /api/v1/orders/{id}/reply`.
+- `shared/queue`, `apps/worker`, `apps/scheduler`: Celery + Redis configuration and beat schedule for outbox publishing and timeout expiration.
+
+### Technical Decisions
+- Merged clarified items in `handle_customer_reply` while preserving previously `valid` draft items per PRD FR-CLAR-02 so valid items are never lost or needlessly re-extracted.
+- Stored all workflow states, events, retries, and outbox rows in PostgreSQL/Supabase rather than Celery/Redis memory so workflows survive worker restarts.
+
+### Discoveries
+- Separating `audit_logs` write policies (`SELECT` and `INSERT` only, no `UPDATE`/`DELETE` policies) enforces append-only auditability at both the application and RLS layers.
+
+### Problems and Limitations
+- Celery worker and Beat scheduler were verified structurally and via typechecks/imports, while live Redis broker execution is deferred because Docker/Redis is not installed on this workstation.
+
+### Follow-up
+- Phase 5 (Transaction Lifecycle) will build versioned `quotations`, `customer_confirmations`, policy-enforced `approvals`, idempotent `sales_orders` creation, and timeout reconciliation.

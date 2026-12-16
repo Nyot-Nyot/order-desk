@@ -282,7 +282,7 @@ export function WhatsAppLivePanel({
                 <Input
                   label="URL Publik Bridge (Tunnel HTTPS)"
                   labelPlacement="outside"
-                  placeholder="https://xxx.trycloudflare.com"
+                  placeholder="https://xxx.trycloudflare.com (atau URL tunnel publik lain)"
                   value={urlInput}
                   onValueChange={setUrlInput}
                   size="sm"
@@ -290,6 +290,19 @@ export function WhatsAppLivePanel({
                 />
               )}
             </div>
+
+            {modeInput === "web_bridge" &&
+              /(^|\/\/)(localhost|127\.0\.0\.1)(:|\/|$)/.test(urlInput.trim().toLowerCase()) && (
+                <div className="rounded-xl border border-warning-200 bg-warning-50 px-3.5 py-2.5 text-xs text-warning-800">
+                  URL ini masih <strong>localhost</strong> — itu hanya bisa dijangkau backend
+                  yang berjalan di komputer yang sama. Dashboard ini dilayani backend cloud,
+                  jadi isilah <strong>URL Tunnel HTTPS publik</strong> (mis.{" "}
+                  <code className="font-mono">https://…trycloudflare.com</code>) yang dicetak{" "}
+                  <code className="font-mono">whatsapp_live.ps1</code>, bukan localhost. Secret
+                  saja tidak cukup — URL dan secret harus dua-duanya terisi dari sesi skrip yang
+                  sama.
+                </div>
+              )}
 
             {modeInput === "web_bridge" && (
               <Input

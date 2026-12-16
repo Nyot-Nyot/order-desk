@@ -280,6 +280,67 @@ def test_whatsapp_live_status_update_and_qr_rbac(
     assert staff_get.json()["data"]["whatsapp_mode"] == "web_bridge"
 
 
+def test_whatsapp_live_status_friendly_bridge_errors(
+    client: TestClient,
+    db_session: Session,
+    fake_auth: FakeAuthGateway,
+    monkeypatch,  # type: ignore[no-untyped-def]
+) -> None:
+    """Unreachable bridge URLs surface actionable Indonesian messages, not raw errnos.
+
+    Regression (16 Dec 2026 booth dry-run): the public Vercel backend was left
+    with ``bridge_url=http://localhost:8787`` and the dashboard showed a raw
+    ``[Errno 111] Connection refused``; a dead trycloudflare hostname showed
+    ``[Errno 16]``. Both must explain the tunnel fix instead.
+    """
+    import httpx
+
+    _, owner_token = seed_user(
+        db_session,
+        fake_auth,
+        email="wa-friendly@orderdesk.test",
+        role=Role.OWNER,
+    )
+    headers = {"Authorization": f"Bearer {owner_token}"}
+    current_error: dict[str, str] = {"message": "[Errno 111] Connection refused"}
+
+    def _raising_get(url: str, *, headers: dict | None = None, timeout: float):
+        raise httpx.ConnectError(
+            current_error["message"],
+            request=httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(httpx, "get", _raising_get)
+
+    localhost_resp = client.put(
+        "/api/v1/dashboard/whatsapp-live",
+        headers=headers,
+        json={
+            "whatsapp_mode": "web_bridge",
+            "bridge_url": "http://localhost:8787",
+            "bridge_secret": "demo-secret",
+        },
+    )
+    assert localhost_resp.status_code == 200, localhost_resp.text
+    localhost_error = localhost_resp.json()["data"]["last_error"]
+    assert "localhost" in localhost_error
+    assert "Errno 111" not in localhost_error
+
+    current_error["message"] = "[Errno 16] Device or resource busy"
+    tunnel_resp = client.put(
+        "/api/v1/dashboard/whatsapp-live",
+        headers=headers,
+        json={
+            "whatsapp_mode": "web_bridge",
+            "bridge_url": "https://dead-tunnel.trycloudflare.com",
+        },
+    )
+    assert tunnel_resp.status_code == 200, tunnel_resp.text
+    tunnel_error = tunnel_resp.json()["data"]["last_error"]
+    assert "tidak ter-resolve" in tunnel_error
+    assert "Errno 16" not in tunnel_error
+
+
 def test_unknown_visitor_self_onboarding_and_full_order_loop(
     client: TestClient,
     db_session: Session,

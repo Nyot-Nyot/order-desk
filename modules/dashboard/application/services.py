@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 from decimal import Decimal
+from urllib.parse import urlparse
 from uuid import UUID, uuid4
 
 from sqlalchemy import delete, func, or_, select, text, update
@@ -41,6 +42,50 @@ from modules.workflows.infrastructure.models import (
 from scripts.seed_demo import seed_demo_data
 from shared.config import Settings
 from shared.exceptions.errors import AuthorizationError, ExternalServiceError, ValidationAppError
+
+_LOCAL_BRIDGE_HOSTS = {"localhost", "127.0.0.1", "::1"}
+_DNS_FAILURE_MARKERS = (
+    "errno -2",
+    "errno -3",
+    "name or service not known",
+    "temporary failure in name resolution",
+    "nodename nor servname",
+    "could not resolve",
+    "errno 16",
+)
+
+
+def friendly_bridge_error(bridge_url: str, raw_error: str | None) -> str | None:
+    """Translate raw bridge connection errors into presenter-friendly Indonesian.
+
+    The booth failure that motivated this mapping: the public (Vercel) backend
+    was configured with ``bridge_url=http://localhost:8787`` and surfaced a raw
+    ``[Errno 111] Connection refused``. From the presenter's seat that reads as
+    a crash; the actionable truth is "that URL points at the cloud host itself,
+    not at your laptop — use the public tunnel URL". Tunnel hostnames that no
+    longer resolve (NXDOMAIN after a tunnel restart) get an equally explicit
+    message instead of a socket errno.
+    """
+    if not raw_error:
+        return None
+    host = (urlparse(bridge_url).hostname or "").lower()
+    lowered = raw_error.lower()
+    if host in _LOCAL_BRIDGE_HOSTS:
+        return (
+            "URL bridge masih menunjuk ke localhost — alamat itu hanya bisa "
+            "dijangkau backend yang berjalan di komputer yang sama. Untuk "
+            "dashboard cloud, isi URL Tunnel HTTPS publik (hasil "
+            "whatsapp_live.ps1) pada kolom URL Publik Bridge, bukan localhost."
+        )
+    if any(marker in lowered for marker in _DNS_FAILURE_MARKERS):
+        return (
+            "Hostname tunnel bridge tidak ter-resolve (tunnel kemungkinan mati "
+            "atau URL-nya sudah berganti). Jalankan ulang "
+            "scripts/whatsapp_live.ps1, biarkan jendelanya tetap terbuka, lalu "
+            "samakan URL Publik Bridge di Settings dengan URL tunnel terbaru."
+        )
+    return raw_error
+
 
 ATTENTION_STATES = (
     WorkflowState.HUMAN_REQUIRED.value,
@@ -268,6 +313,10 @@ class DashboardService:
                 last_error = (
                     str(health["last_error"]) if health.get("last_error") else None
                 )
+                if not bridge_reachable and last_error:
+                    last_error = friendly_bridge_error(
+                        effective.whatsapp_bridge_url, last_error
+                    )
                 raw_phone = str(health.get("phone") or "").strip()
                 digits = "".join(ch for ch in raw_phone if ch.isdigit())
                 if digits:

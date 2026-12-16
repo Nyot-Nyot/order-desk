@@ -37,17 +37,17 @@ import type {
 } from "@/types/api";
 
 const PERMISSIONS_LIST: Array<{ key: Permission; label: string }> = [
-  { key: "view_dashboard", label: "View Operational Overview" },
-  { key: "view_orders", label: "View Live Orders & Details" },
-  { key: "view_conversations", label: "View & Reply to Conversations" },
-  { key: "edit_order_draft", label: "Edit Order Drafts & Quotations" },
-  { key: "approve_restricted_actions", label: "Approve / Reject Restricted Actions" },
-  { key: "manage_products", label: "Manage Products & Aliases" },
-  { key: "manage_customers", label: "Manage Customer Master Data" },
-  { key: "manage_automation_policies", label: "Manage Automation Policies" },
-  { key: "manage_integrations", label: "Manage Integrations" },
-  { key: "manage_users", label: "Manage Dashboard Users" },
-  { key: "view_audit_logs", label: "View Audit Logs" },
+  { key: "view_dashboard", label: "Lihat Ringkasan Operasional" },
+  { key: "view_orders", label: "Lihat Pesanan & Detail" },
+  { key: "view_conversations", label: "Lihat & Balas Percakapan" },
+  { key: "edit_order_draft", label: "Edit Draft Pesanan & Quotation" },
+  { key: "approve_restricted_actions", label: "Setujui / Tolak Tindakan Terbatas" },
+  { key: "manage_products", label: "Kelola Produk & Alias" },
+  { key: "manage_customers", label: "Kelola Data Pelanggan" },
+  { key: "manage_automation_policies", label: "Kelola Kebijakan Otomasi" },
+  { key: "manage_integrations", label: "Kelola Integrasi" },
+  { key: "manage_users", label: "Kelola Pengguna Dashboard" },
+  { key: "view_audit_logs", label: "Lihat Audit Logs" },
 ];
 
 function SettingsContent() {
@@ -66,7 +66,7 @@ function SettingsContent() {
       })
       .catch(() => {
         setHealth(null);
-        setHealthErr("Backend /health endpoint unreachable");
+        setHealthErr("Backend /health tidak dapat diakses");
       });
   }, []);
 
@@ -93,7 +93,7 @@ function SettingsContent() {
       const res = await api.listAutomationPolicies(token);
       setPolicies(res.items);
     } catch (err) {
-      setPoliciesError(err instanceof ApiClientError ? err.message : "Failed to load policies");
+      setPoliciesError(err instanceof ApiClientError ? err.message : "Gagal memuat kebijakan");
     } finally {
       setPoliciesLoading(false);
     }
@@ -133,7 +133,7 @@ function SettingsContent() {
     try {
       policyValue = JSON.parse(ppValue || "{}");
     } catch {
-      setPolicyError("policy_value must be valid JSON");
+      setPolicyError("policy_value harus berupa JSON yang valid");
       setSavingPolicy(false);
       return;
     }
@@ -151,7 +151,7 @@ function SettingsContent() {
       setPolicyModalOpen(false);
       await loadPolicies();
     } catch (err) {
-      setPolicyError(err instanceof ApiClientError ? err.message : "Failed to save policy");
+      setPolicyError(err instanceof ApiClientError ? err.message : "Gagal menyimpan kebijakan");
     } finally {
       setSavingPolicy(false);
     }
@@ -163,12 +163,12 @@ function SettingsContent() {
   };
 
   const handleDeletePolicy = async (key: string) => {
-    if (!token || !window.confirm(`Delete automation policy "${key}"?`)) return;
+    if (!token || !window.confirm(`Hapus kebijakan otomatisasi "${key}"?`)) return;
     try {
       await api.deleteAutomationPolicy(token, key);
       await loadPolicies();
     } catch (err) {
-      setPolicyError(err instanceof ApiClientError ? err.message : "Failed to delete policy");
+      setPolicyError(err instanceof ApiClientError ? err.message : "Gagal menghapus kebijakan");
     }
   };
 
@@ -182,7 +182,7 @@ function SettingsContent() {
       });
       await loadPolicies();
     } catch (err) {
-      setPolicyError(err instanceof ApiClientError ? err.message : "Failed to toggle policy");
+      setPolicyError(err instanceof ApiClientError ? err.message : "Gagal mengubah kebijakan");
     }
   };
 
@@ -218,7 +218,7 @@ function SettingsContent() {
       const res = await api.listUsers(token);
       setUsers(res.items);
     } catch (err) {
-      setUsersError(err instanceof ApiClientError ? err.message : "Failed to load users");
+      setUsersError(err instanceof ApiClientError ? err.message : "Gagal memuat pengguna");
     } finally {
       setUsersLoading(false);
     }
@@ -244,7 +244,7 @@ function SettingsContent() {
       setUserModalOpen(false);
       await loadUsers();
     } catch (err) {
-      setUserError(err instanceof ApiClientError ? err.message : "Failed to update user role");
+      setUserError(err instanceof ApiClientError ? err.message : "Gagal memperbarui peran pengguna");
     } finally {
       setSavingUser(false);
     }
@@ -272,9 +272,7 @@ function SettingsContent() {
       setTemporaryPassword(res.temporary_password);
       await loadUsers();
     } catch (err) {
-      setCreateUserError(
-        err instanceof ApiClientError ? err.message : "Failed to create dashboard user",
-      );
+      setCreateUserError(err instanceof ApiClientError ? err.message : "Gagal membuat pengguna");
     } finally {
       setCreatingUser(false);
     }
@@ -282,41 +280,39 @@ function SettingsContent() {
 
   return (
     <AppShell
-      title="Settings & System Status"
-      subtitle="Account role permissions, backend connectivity, automation policies, and user management"
+      title="Pengaturan & Kebijakan Otomasi"
+      subtitle="Kebijakan otomatisasi, RBAC, manajemen pengguna, dan integrasi WhatsApp"
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Account & RBAC Profile */}
         <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-2">
-          <CardHeader className="border-b border-divider px-5 py-4">
+          <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-divider p-4">
             <div className="flex items-center gap-2">
               <Shield className="h-4 w-4 text-[#0F4C81]" />
-              <h2 className="text-sm font-semibold text-slate-900">Account &amp; RBAC Profile</h2>
+              <h2 className="text-sm font-semibold text-slate-900">Profil Akun &amp; RBAC</h2>
             </div>
           </CardHeader>
-          <CardBody className="space-y-4 p-5">
+          <CardBody className="space-y-4 p-4">
             {user && (
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div>
-                  <p className="text-xs text-slate-500">Full Name</p>
+                  <p className="text-xs text-slate-500">Nama Lengkap</p>
                   <p className="font-medium text-slate-900">{user.full_name}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Role</p>
-                  <Chip size="sm" color="primary" variant="flat" className="capitalize mt-0.5">
-                    {user.role}
-                  </Chip>
+                  <p className="text-xs text-slate-500">Peran</p>
+                  <p className="font-medium text-slate-900">{user.role}</p>
                 </div>
                 <div className="col-span-2">
                   <p className="text-xs text-slate-500">Email</p>
                   <p className="font-mono text-xs text-slate-800">{user.email}</p>
                 </div>
               </div>
-            )}
+            </div>
 
-            <div className="space-y-2 border-t border-slate-100 pt-3">
+            <div className="space-y-2 border-t border-divider pt-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Granted Capabilities
+                Hak Akses yang Diberikan
               </p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {PERMISSIONS_LIST.map((p) => {
@@ -341,284 +337,291 @@ function SettingsContent() {
 
         {/* Backend & Integrations */}
         <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-1">
-          <CardHeader className="border-b border-divider px-5 py-4">
-            <h2 className="text-sm font-semibold text-slate-900">Backend &amp; Integrations</h2>
+          <CardHeader className="border-b border-divider px-4 py-4">
+            <div className="flex items-center gap-2">
+              <Shield className="h-4 w-4 text-[#0F4C81]" />
+              <h2 className="text-sm font-semibold text-slate-900">Backend &amp; Integrasi</h2>
+            </div>
           </CardHeader>
-          <CardBody className="space-y-4 p-5 text-sm">
+          <CardBody className="space-y-4 p-4 text-sm">
             <div>
-              <p className="text-xs text-slate-500">API Base URL</p>
+              <p className="text-xs text-slate-500">URL Dasar API</p>
               <p className="font-mono text-xs text-slate-800">{API_BASE_URL}</p>
             </div>
             <div>
-              <p className="text-xs text-slate-500">Backend Health</p>
+              <p className="text-xs text-slate-500">Kesehatan Backend</p>
               {health ? (
                 <div className="mt-1 flex items-center gap-2">
                   <Chip size="sm" color="success" variant="flat">
                     Online ({health.status})
                   </Chip>
-                  <span className="text-xs text-slate-600">{health.service}</span>
+                  <span className="text-xs text-slate-500">{health.service}</span>
                 </div>
               ) : (
-                <p className="mt-1 text-xs text-red-600">{healthErr || "Checking…"}</p>
+                <p className="mt-1 text-xs text-red-600">{healthErr || "Memeriksa…"}</p>
               )}
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600 space-y-1">
-              <p className="font-semibold text-slate-800">Authoritative Architecture Note</p>
+            <div className="rounded-xl border border-divider bg-default-50 p-3.5 text-xs text-slate-600 space-y-1">
+              <p className="font-semibold text-slate-800">Catatan Arsitektur Otoritatif</p>
               <p>
-                All pricing, unit conversion, inventory freshness, approval policies, and sales order
-                creation rules are enforced by the FastAPI backend and PostgreSQL constraints.
+                Semua aturan harga, konversi satuan, segarnya stok, kebijakan persetujuan, dan
+                pembuatan pesanan penjualan dipaksa oleh backend FastAPI dan batasan PostgreSQL.
               </p>
             </div>
           </CardBody>
         </Card>
-      </div>
 
-      {/* WhatsApp Langsung (Live Demo Bridge) */}
-      <Card shadow="sm" className="border border-divider bg-content1">
-        <CardHeader className="border-b border-divider px-5 py-4">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900">
-              WhatsApp Langsung (Live Demo Bridge)
-            </h2>
-            <p className="text-xs text-slate-500">
-              Hubungkan nomor WhatsApp nyata via QR Code agar pengunjung demo dapat langsung chat ke OrderDesk
-            </p>
-          </div>
-        </CardHeader>
-        <CardBody className="p-5">
-          <WhatsAppLivePanel />
-        </CardBody>
-      </Card>
+        {/* WhatsApp Langsung (Live Demo Bridge) */}
+        <Card shadow="sm" className="border border-divider bg-content1">
+          <CardHeader className="border-b border-divider px-4 py-4">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">
+                WhatsApp Langsung (Live Demo Bridge)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Hubungkan nomor WhatsApp nyata via QR Code agar pengunjung demo dapat langsung
+                chat ke OrderDesk
+              </p>
+            </div>
+          </CardHeader>
+          <CardBody className="p-5">
+            <WhatsAppLivePanel />
+          </CardBody>
+        </Card>
 
-      {canManagePolicies && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {/* Automation Policies */}
-          <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-2">
-            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-divider p-4">
-              <div className="flex items-center gap-2">
-                <Sliders className="h-4 w-4 text-[#0F4C81]" />
-                <h2 className="text-sm font-semibold text-slate-900">Automation Policies</h2>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  color="primary"
-                  variant="flat"
-                  startContent={<Plus className="h-3.5 w-3.5" />}
-                  onPress={openCreatePolicy}
-                  isLoading={policiesLoading}
-                >
-                  Tambah Kebijakan
-                </Button>
-                <Button
-                  size="sm"
-                  variant="bordered"
-                  startContent={<RefreshCw className="h-3.5 w-3.5" />}
-                  onPress={loadPolicies}
-                  isLoading={policiesLoading}
-                >
-                  Muat Ulang
-                </Button>
-              </div>
-            </CardHeader>
-            <CardBody className="p-0">
-              {policiesLoading && policies.length === 0 ? (
-                <LoadingState message="Loading policies…" />
-              ) : policiesError ? (
-                <ErrorState message={policiesError} onRetry={loadPolicies} />
-              ) : policies.length === 0 ? (
-                <EmptyState
-                  title="Tidak ada kebijakan otomatisasi"
-                  description="Tambah aturan kebijakan otomatisasi pertama di bawah ini."
-                />
-              ) : (
-                <Table
-                  aria-label="Automation policies"
-                  isStriped
-                  classNames={{
-                    wrapper: "border border-divider shadow-sm bg-content1",
-                    th: "bg-default-100/80 text-default-600 font-semibold text-xs",
-                  }}
-                >
-                  <TableHeader>
-                    <TableColumn>Kunci Kebijakan</TableColumn>
-                    <TableColumn>Nilai</TableColumn>
-                    <TableColumn>Deskripsi</TableColumn>
-                    <TableColumn align="center">Aktif</TableColumn>
-                    <TableColumn align="end">Aksi</TableColumn>
-                  </TableHeader>
-                  <TableBody>
-                    {policies.map((p) => (
-                      <TableRow key={p.id} className="hover:bg-slate-50/70">
-                        <TableCell className="font-mono text-xs font-semibold text-slate-900">
-                          {p.policy_key}
-                        </TableCell>
-                        <TableCell className="text-xs text-slate-700 max-w-xs truncate">
-                          {JSON.stringify(p.policy_value)}
-                        </TableCell>
-                        <TableCell className="text-xs text-slate-600 max-w-sm truncate">
-                          {p.description ?? "—"}
-                        </TableCell>
-                        <TableCell align="center" className="text-xs">
-                          <Switch
+        {canManagePolicies && (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            {/* Automation Policies */}
+            <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-2">
+              <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-divider p-4">
+                <div className="flex items-center gap-2">
+                  <Sliders className="h-4 w-4 text-[#0F4C81]" />
+                  <h2 className="text-sm font-semibold text-slate-900">Kebijakan Otomasi</h2>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    color="primary"
+                    variant="flat"
+                    startContent={<Plus className="h-3.5 w-3.5" />}
+                    onPress={openCreatePolicy}
+                    isLoading={policiesLoading}
+                  >
+                    Tambah Kebijakan
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="bordered"
+                    startContent={<RefreshCw className="h-3.5 w-3.5" />}
+                    onPress={loadPolicies}
+                    isLoading={policiesLoading}
+                  >
+                    Muat Ulang
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardBody className="p-0">
+                {policiesLoading && policies.length === 0 ? (
+                  <LoadingState message="Memuat kebijakan…" />
+                ) : policiesError ? (
+                  <ErrorState message={policiesError} onRetry={loadPolicies} />
+                ) : policies.length === 0 ? (
+                  <EmptyState
+                    title="Tidak ada kebijakan otomatisasi"
+                    description="Tambahkan aturan kebijakan otomatisasi pertama di bawah ini."
+                  />
+                ) : (
+                  <Table
+                    aria-label="Kebijakan Otomasi"
+                    isStriped
+                    classNames={{
+                      wrapper: "border border-divider shadow-sm bg-content1",
+                      th: "bg-default-100/80 text-default-600 font-semibold text-xs",
+                    }}
+                  >
+                    <TableHeader>
+                      <TableColumn>Kunci Kebijakan</TableColumn>
+                      <TableColumn>Nilai</TableColumn>
+                      <TableColumn>Deskripsi</TableColumn>
+                      <TableColumn align="center">Aktif</TableColumn>
+                      <TableColumn align="end">Aksi</TableColumn>
+                    </TableHeader>
+                    <TableBody>
+                      {policies.map((p) => (
+                        <TableRow key={p.id} className="hover:bg-slate-50/70">
+                          <TableCell className="font-mono text-xs font-semibold text-slate-900">
+                            {p.policy_key}
+                          </TableCell>
+                          <TableCell className="text-xs text-slate-700 max-w-xs truncate">
+                            {JSON.stringify(p.policy_value)}
+                          </TableCell>
+                          <TableCell className="text-xs text-slate-600 max-w-sm truncate">
+                            {p.description ?? "—"}
+                          </TableCell>
+                          <TableCell align="center" className="text-xs">
+                            <Switch
+                              size="sm"
+                              isSelected={p.is_active}
+                              onValueChange={() => handleTogglePolicy(p)}
+                              color="primary"
+                            />
+                          </TableCell>
+                          <TableCell align="right" className="text-xs">
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="light"
+                                color="primary"
+                                startContent={<Edit className="h-3 w-3" />}
+                                onPress={() => openEditPolicy(p)}
+                                isLoading={savingPolicy}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="light"
+                                color="danger"
+                                startContent={<Trash2 className="h-3 w-3" />}
+                                onPress={() => handleDeletePolicy(p.policy_key)}
+                                isLoading={savingPolicy}
+                              >
+                                Hapus
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+                {policyError && (
+                  <div className="rounded-lg border border-divider bg-content1 p-3 text-xs text-default-600">
+                    {policyError}
+                  </div>
+                )}
+              </CardBody>
+            </Card>
+
+            {/* Users & Roles */}
+            <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-1">
+              <CardHeader className="border-b border-divider px-4 py-3.5">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-semibold text-slate-900">Pengguna &amp; Peran</h2>
+                </div>
+              </CardHeader>
+              <CardBody className="space-y-4 p-4">
+                {usersLoading && users.length === 0 ? (
+                  <LoadingState message="Memuat pengguna…" />
+                ) : usersError ? (
+                  <ErrorState message={usersError} onRetry={loadUsers} />
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between mb-3">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        Pengguna Dashboard ({users.length})
+                      </p>
+                      <div className="flex items-center gap-2">
+                        {canManageUsers && (
+                          <Button
                             size="sm"
-                            isSelected={p.is_active}
-                            onValueChange={() => handleTogglePolicy(p)}
                             color="primary"
-                          />
-                        </TableCell>
-                        <TableCell align="right" className="text-xs">
-                          <div className="flex items-center gap-1.5">
+                            variant="flat"
+                            startContent={<Plus className="h-3.5 w-3.5" />}
+                            onPress={openCreateUser}
+                          >
+                            Tambah Pengguna
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="bordered"
+                          startContent={<RefreshCw className="h-3.5 w-3.5" />}
+                          onPress={loadUsers}
+                          isLoading={usersLoading}
+                        >
+                          Muat Ulang
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="max-h-64 overflow-y-auto space-y-2">
+                      {users.map((u) => (
+                        <div
+                          key={u.id}
+                          className="rounded-lg border border-divider p-2.5 text-xs flex items-center justify-between"
+                        >
+                          <div>
+                            <p className="font-medium text-slate-900 truncate">
+                              {u.full_name}
+                            </p>
+                            <p className="text-[10px] text-slate-500 font-mono truncate">
+                              {u.email}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Chip
+                              size="sm"
+                              variant="flat"
+                              color={
+                                u.role === "owner"
+                                  ? "primary"
+                                  : u.role === "manager"
+                                  ? "warning"
+                                  : "default"
+                              }
+                              className="text-[11px]"
+                            >
+                              {u.role}
+                            </Chip>
                             <Button
                               size="sm"
                               variant="light"
                               color="primary"
-                              startContent={<Edit className="h-3 w-3" />}
-                              onPress={() => openEditPolicy(p)}
-                              isLoading={savingPolicy}
+                              onPress={() => openEditUser(u)}
+                              isDisabled={u.id === user?.id}
                             >
                               Edit
                             </Button>
-                            <Button
-                              size="sm"
-                              variant="light"
-                              color="danger"
-                              startContent={<Trash2 className="h-3 w-3" />}
-                              onPress={() => handleDeletePolicy(p.policy_key)}
-                              isLoading={savingPolicy}
-                            >
-                              Hapus
-                            </Button>
                           </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-              {policyError && (
-                <div className="p-4 rounded-lg border border-red-200 bg-red-50 text-xs text-red-700">
-                  {policyError}
-                </div>
-              )}
-            </CardBody>
-          </Card>
-
-          {/* User & Role Management */}
-          <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-1">
-            <CardHeader className="border-b border-divider px-4 py-3.5">
-              <h2 className="text-sm font-semibold text-slate-900">Users &amp; Roles</h2>
-            </CardHeader>
-            <CardBody className="space-y-4 p-4">
-              {usersLoading && users.length === 0 ? (
-                <LoadingState message="Loading users…" />
-              ) : usersError ? (
-                <ErrorState message={usersError} onRetry={loadUsers} />
-              ) : (
-                <>
-                  <div className="flex items-center justify-between mb-3">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                      Dashboard Users ({users.length})
-                    </p>
-                    <div className="flex items-center gap-2">
-                      {canManageUsers && (
-                        <Button
-                          size="sm"
-                          color="primary"
-                          startContent={<Plus className="h-3.5 w-3.5" />}
-                          onPress={openCreateUser}
-                        >
-                          Add User
-                        </Button>
+                        </div>
+                      ))}
+                      {users.length === 0 && (
+                        <p className="text-xs text-slate-500">Tidak ada pengguna.</p>
                       )}
-                      <Button
-                        size="sm"
-                        variant="bordered"
-                        startContent={<RefreshCw className="h-3.5 w-3.5" />}
-                        onPress={loadUsers}
-                        isLoading={usersLoading}
-                      >
-                        Refresh
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="max-h-64 overflow-y-auto space-y-2">
-                    {users.map((u) => (
-                      <div
-                        key={u.id}
-                        className="rounded-lg border border-slate-200 p-2.5 text-xs flex items-center justify-between"
-                      >
-                        <div>
-                          <p className="font-medium text-slate-900 truncate">
-                            {u.full_name}
-                          </p>
-                          <p className="text-[10px] text-slate-500 font-mono truncate">
-                            {u.email}
-                          </p>
+                      {userError && (
+                        <div className="rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700">
+                          {userError}
                         </div>
-                        <div className="flex items-center gap-2">
-                          <Chip
-                            size="sm"
-                            variant="flat"
-                            color={
-                              u.role === "owner"
-                                ? "primary"
-                                : u.role === "manager"
-                                ? "warning"
-                                : "default"
-                            }
-                            className="capitalize text-[10px]"
-                          >
-                            {u.role}
-                          </Chip>
-                          <Button
-                            size="sm"
-                            variant="light"
-                            color="primary"
-                            onPress={() => openEditUser(u)}
-                            isDisabled={u.id === user?.id}
-                          >
-                            Edit
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                    {users.length === 0 && (
-                      <p className="text-xs text-slate-500">No users found.</p>
-                    )}
-                  </div>
-                  {userError && (
-                    <div className="rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700">
-                      {userError}
-                    </div>
+                      )}
+                    </>
                   )}
-                </>
-              )}
-            </CardBody>
-          </Card>
-        </div>
-      )}
+                </CardBody>
+              </Card>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Automation Policy Modal */}
       <Modal isOpen={policyModalOpen} onClose={() => setPolicyModalOpen(false)} size="lg">
         <ModalContent>
           <ModalHeader className="flex items-center justify-between">
             <div>
-              <p className="text-base font-semibold text-slate-900">
-                {policyMode === "create" ? "Add Automation Policy" : "Edit Automation Policy"}
+              <h2 className="text-base font-semibold text-slate-900">
+                {policyMode === "create" ? "Buat Kebijakan Otomasi" : "Edit Kebijakan Otomasi"}
               </p>
               <p className="text-xs text-slate-500">
                 {policyMode === "create"
-                  ? "Register a new operator-tunable automation rule."
-                  : "Update an existing automation rule."}
+                  ? "Tambahkan aturan otomatisasi baru."
+                  : "Perbarui aturan otomatisasi yang ada."}
               </p>
             </div>
           </ModalHeader>
-          <ModalBody className="space-y-4 p-5">
+          <ModalBody className="space-y-4 p-4">
             <form onSubmit={handleSavePolicy} className="space-y-4">
               <div className="space-y-2">
                 <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                  Policy Key
+                  Kunci Kebijakan
                 </label>
                 <Input
                   value={ppKey}
@@ -631,7 +634,7 @@ function SettingsContent() {
               </div>
               <div className="space-y-2">
                 <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                  Policy Value (JSON)
+                  Nilai Kebijakan (JSON)
                 </label>
                 <Input
                   value={ppValue}
@@ -644,12 +647,12 @@ function SettingsContent() {
               </div>
               <div className="space-y-2">
                 <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                  Description
+                  Deskripsi
                 </label>
                 <Input
                   value={ppDesc}
                   onValueChange={setPpDesc}
-                  placeholder="Human-readable description"
+                  placeholder="Deskripsi kebijakan otomatisasi"
                   size="sm"
                   variant="bordered"
                 />
@@ -661,13 +664,13 @@ function SettingsContent() {
                   onValueChange={setPpActive}
                   color="primary"
                 />
-                <label className="text-xs text-slate-600">Is Active</label>
+                <label className="text-xs text-slate-600">Aktif</label>
               </div>
             </form>
           </ModalBody>
           <ModalFooter className="pt-4">
             <Button variant="light" onPress={() => setPolicyModalOpen(false)}>
-              Cancel
+              Batal
             </Button>
             <Button
               type="submit"
@@ -676,7 +679,7 @@ function SettingsContent() {
               isDisabled={savingPolicy}
               onPress={handleSavePolicySubmit}
             >
-              {policyMode === "create" ? "Add Policy" : "Save Policy"}
+              {policyMode === "create" ? "Tambah Kebijakan" : "Simpan Perubahan"}
             </Button>
           </ModalFooter>
         </ModalContent>
@@ -687,13 +690,13 @@ function SettingsContent() {
         <ModalContent>
           <ModalHeader className="flex items-center justify-between">
             <div>
-              <p className="text-base font-semibold text-slate-900">Change User Role</p>
+              <h2 className="text-base font-semibold text-slate-900">Ubah Peran Pengguna</h2>
               <p className="text-xs text-slate-500">
-                Update the RBAC role of an existing dashboard user.
+                Perbarui peran RBAC dari pengguna OrderDesk yang ada.
               </p>
             </div>
           </ModalHeader>
-          <ModalBody className="space-y-4 p-5">
+          <ModalBody className="space-y-4 p-4">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -703,14 +706,18 @@ function SettingsContent() {
             >
               {editingUser && (
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                    User
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                    Pengguna
                   </p>
-                  <p className="text-sm font-medium text-slate-900">{editingUser.full_name}</p>
-                  <p className="text-[11px] text-slate-500 font-mono">{editingUser.email}</p>
+                  <p className="text-sm font-medium text-slate-900">
+                    {editingUser.full_name}
+                  </p>
+                  <p className="text-[11px] text-slate-500 font-mono truncate">
+                    {editingUser.email}
+                  </p>
                   <div className="space-y-2">
                     <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                      New Role
+                      Peran
                     </label>
                     <Select
                       selectedKeys={[urRole]}
@@ -729,48 +736,37 @@ function SettingsContent() {
                     </Select>
                   </div>
                 </div>
-              )}
-            </form>
-          </ModalBody>
-          <ModalFooter className="pt-4">
-            <Button variant="light" onPress={() => setUserModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              color="primary"
-              isLoading={savingUser}
-              isDisabled={savingUser}
-              onPress={handleSaveUserRoleSubmit}
-            >
-              Save Role
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
-      {/* Create User Modal */}
-      <Modal isOpen={createUserOpen} onClose={() => setCreateUserOpen(false)} size="md">
-        <ModalContent>
-          <ModalHeader className="flex items-center justify-between">
-            <div>
-              <p className="text-base font-semibold text-slate-900">Add Dashboard User</p>
-              <p className="text-xs text-slate-500">
-                Creates the OrderDesk profile and provisions the matching Supabase Auth account.
-              </p>
-            </div>
-          </ModalHeader>
-          <ModalBody className="space-y-4 p-5">
-            {temporaryPassword ? (
-              <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
-                <p className="text-xs font-semibold text-emerald-800">User created</p>
-                <p className="text-xs text-emerald-700">
-                  Share this temporary password with the new user. It is shown only once.
+              </form>
+            </ModalBody>
+            <ModalFooter className="pt-4">
+              <Button variant="light" onPress={() => setUserModalOpen(false)}>
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                color="primary"
+                isLoading={savingUser}
+                isDisabled={savingUser}
+                onPress={handleSaveUserRoleSubmit}
+              >
+                Simpan Perubahan
+              </Button>
+            </ModalFooter>
+          </ModalContent>
+        </Modal>
+
+        {/* Create User Modal */}
+        <Modal isOpen={createUserOpen} onClose={() => setCreateUserOpen(false)} size="md">
+          <ModalContent>
+            <ModalHeader className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">Buat Pengguna Dashboard</h2>
+                <p className="text-xs text-slate-500">
+                  Buat akun pengguna OrderDesk baru dan berikan peran RBAC yang sesuai.
                 </p>
-                <code className="block rounded bg-white px-2 py-1 font-mono text-xs text-slate-900">
-                  {temporaryPassword}
-                </code>
               </div>
-            ) : (
+            </div>
+            <ModalBody className="space-y-4 p-4">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -780,12 +776,12 @@ function SettingsContent() {
               >
                 <div className="space-y-2">
                   <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                    Full Name
+                    Nama Lengkap
                   </label>
                   <Input
                     value={newUserName}
                     onValueChange={setNewUserName}
-                    placeholder="e.g. Budi Santoso"
+                    placeholder="Contoh: Budi Santoso"
                     size="sm"
                     variant="bordered"
                     isRequired
@@ -807,7 +803,7 @@ function SettingsContent() {
                 </div>
                 <div className="space-y-2">
                   <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                    Role
+                    Peran
                   </label>
                   <Select
                     selectedKeys={[newUserRole]}
@@ -826,57 +822,51 @@ function SettingsContent() {
                   </Select>
                 </div>
               </form>
-            )}
-            {createUserError && (
-              <div className="rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700">
-                {createUserError}
-              </div>
-            )}
-          </ModalBody>
-          <ModalFooter className="pt-4">
-            <Button variant="light" onPress={() => setCreateUserOpen(false)}>
-              {temporaryPassword ? "Close" : "Cancel"}
-            </Button>
-            {!temporaryPassword && (
-              <Button
-                type="submit"
-                color="primary"
-                isLoading={creatingUser}
-                isDisabled={creatingUser || !newUserEmail.trim() || !newUserName.trim()}
-                onPress={handleCreateUserSubmit}
-              >
-                Create User
+              {createUserError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700">
+                  {createUserError}
+                </div>
+              )}
+            </ModalBody>
+            <ModalFooter className="pt-4">
+              <Button variant="light" onPress={() => setCreateUserOpen(false)}>
+                Batal
               </Button>
-            )}
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
-    </AppShell>
-  );
-}
-
-function CheckCircle2Icon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="3"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <polyline points="20 6 9 17 4 12"></polyline>
-    </svg>
+              {!temporaryPassword && (
+                <Button
+                  type="submit"
+                  color="primary"
+                  isLoading={creatingUser}
+                  isDisabled={
+                    creatingUser || !newUserEmail.trim() || !newUserName.trim()
+                  }
+                  onPress={handleCreateUserSubmit}
+                >
+                  Buat Pengguna
+                </Button>
+              )}
+              {temporaryPassword && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 space-y-2">
+                  <p className="font-semibold text-emerald-900">Sandi sementara</p>
+                  <p className="text-xs text-emerald-700">
+                    Beri sandi sementara ini kepada pengguna baru. Tidak dapat ditampilkan kembali.
+                  </p>
+                  <code className="block rounded bg-white px-2 py-1 font-mono text-xs text-slate-900">
+                    {temporaryPassword}
+                  </code>
+                </div>
+              )}
+            </ModalFooter>
+          </ModalContent>
+        </Modal>
+      </AppShell>
+    );
   );
 }
 
 export default function SettingsPage() {
   return (
-    <Suspense fallback={<LoadingState message="Loading settings…" />}>
+    <Suspense fallback={<LoadingState message="Memuat pengaturan…" />}>
       <SettingsContent />
     </Suspense>
   );

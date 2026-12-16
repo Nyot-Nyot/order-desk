@@ -161,7 +161,7 @@ function OrdersListContent() {
             onValueChange={setLiveRefresh}
             color="primary"
           >
-            <span className="text-xs font-medium text-default-600">Otomatis 5 dtk</span>
+            <span className="text-xs font-medium text-slate-600">Otomatis 5 detik</span>
           </Switch>
           {canCreateDraft && (
             <Button
@@ -227,7 +227,7 @@ function OrdersListContent() {
             aria-label="Tabel pesanan masuk"
             isStriped
             classNames={{
-              wrapper: "border border-divider bg-content1 rounded-xl",
+              wrapper: "border border-divider bg-content1 rounded-md",
               th: "bg-default-50 text-default-500 text-xs font-semibold",
             }}
           >
@@ -254,7 +254,7 @@ function OrdersListContent() {
                       {order.requires_attention && (
                         <Chip
                           size="sm"
-                          color="danger"
+                          color="warning"
                           variant="dot"
                           className="ml-2 border-none text-[11px]"
                         >
@@ -283,9 +283,12 @@ function OrdersListContent() {
                       {order.attention_reason && (
                         <span
                           title={order.attention_reason}
-                          className="inline-flex items-center text-default-500"
+                          className="flex items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900"
                         >
-                          <AlertTriangle className="h-3.5 w-3.5" />
+                          <AlertTriangle className="h-3 w-3" />
+                          {order.attention_reason.length > 20
+                            ? order.attention_reason.slice(0, 20) + "..."
+                            : order.attention_reason}
                         </span>
                       )}
                     </div>
@@ -341,7 +344,7 @@ function OrdersListContent() {
                   />
                 </div>
                 <div className="col-span-3 sm:col-span-1">
-                  <label className="text-xs font-semibold text-slate-500 block mb-1.5">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
                     Nomor WhatsApp
                   </label>
                   <Input
@@ -353,7 +356,7 @@ function OrdersListContent() {
                   />
                 </div>
                 <div className="col-span-3">
-                  <label className="text-xs font-semibold text-slate-500 block mb-1.5">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
                     Alamat Pengiriman
                   </label>
                   <Input
@@ -437,8 +440,7 @@ function OrdersListContent() {
                               draftItems.map((it, i) =>
                                 i === idx ? { ...it, unit: v || "pcs" } : it
                               )
-                            )
-                          }
+                            )}
                           placeholder="Unit"
                           size="sm"
                           variant="bordered"
@@ -472,8 +474,9 @@ function OrdersListContent() {
               color="primary"
               isLoading={creating}
               isDisabled={creating}
+              onPress={handleCreateDraft}
             >
-              Buat & Validasi Draft
+              Buat &amp; Validasi Draft
             </Button>
           </ModalFooter>
         </ModalContent>

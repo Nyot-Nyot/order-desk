@@ -100,6 +100,7 @@ async def receive_whatsapp_webhook(
         quotation_validity_hours=settings.quotation_validity_hours,
         auto_approve_max_total=settings.auto_approve_max_total,
         policy=MessagingPolicy.from_settings(settings),
+        allow_demo_self_onboarding=settings.app_env.strip().lower() != "production",
     )
     result = service.process_webhook(payload)
     return ok(

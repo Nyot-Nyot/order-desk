@@ -12,7 +12,7 @@
 
 - [x] Task 1: Amankan `apps/whatsapp-bridge` (`POST /send`, `GET /media/:id`, `POST /relink`) dengan `X-Bridge-Secret` & sinkronkan `WhatsAppWebBridgeGateway`.
 - [x] Task 2: Tambah API status/QR pairing WhatsApp nyata & konfigurasi demo bridge aman di backend (`GET /api/v1/dashboard/whatsapp-live`, RBAC-guarded).
-- [ ] Task 3: Perhalus onboarding nomor WA pengunjung baru saat demo (auto-onboarding / quick-register dari `/conversations` tanpa keluar halaman).
+- [x] Task 3: Perhalus onboarding nomor WA pengunjung baru saat demo (auto-onboarding / quick-register dari `/conversations` tanpa keluar halaman).
 - [ ] Task 4: Tambah panel **"WhatsApp Langsung"** di Dashboard (status koneksi, QR pairing admin, QR/tautan `wa.me` untuk pengunjung booth).
 - [ ] Task 5: Siapkan skrip 1-perintah bridge + HTTPS tunnel gratis (`scripts/whatsapp_live.ps1` / `.sh`) atau panduan setup Meta Cloud API Sandbox agar tersambung ke `https://orderdesk-api-tau.vercel.app`.
 - [ ] Task 6: Tambah automated tests untuk bridge auth, live status API, dan alur onboarding nomor baru.

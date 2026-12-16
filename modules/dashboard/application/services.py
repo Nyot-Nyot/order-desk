@@ -379,6 +379,7 @@ class DashboardService:
             inventory_max_age_minutes=settings.inventory_max_age_minutes,
             quotation_validity_hours=settings.quotation_validity_hours,
             auto_approve_max_total=settings.auto_approve_max_total,
+            allow_demo_self_onboarding=settings.app_env.strip().lower() != "production",
         )
         payload: dict[str, object] = {
             "object": "whatsapp_business_account",

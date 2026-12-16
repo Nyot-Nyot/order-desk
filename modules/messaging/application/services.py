@@ -1,17 +1,23 @@
 """Inbound WhatsApp message intake, deduplication, and workflow orchestration."""
 
+import re
 from dataclasses import dataclass
 from decimal import Decimal
+from uuid import UUID, uuid4
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from modules.agent.application.ports import AIProvider
 from modules.agent.application.services import OrderInterpretationService
 from modules.agent.domain.schemas import AgentContext, MessageIntent
+from modules.audit.application.services import AuditService
+from modules.audit.domain.enums import ActorType
 from modules.conversations.infrastructure.models import ConversationModel, MessageModel
 from modules.conversations.infrastructure.repositories import ConversationRepository
 from modules.customers.application.services import CustomerService
 from modules.customers.domain.rules import CustomerLookupStatus, normalize_whatsapp_number
+from modules.customers.infrastructure.models import CustomerModel
 from modules.integrations.stt.ports import STTProvider
 from modules.integrations.whatsapp.contracts import (
     InternalMessageContract,
@@ -36,6 +42,56 @@ from modules.quotations.infrastructure.repositories import QuotationRepository
 from modules.workflows.application.services import WorkflowService
 from shared.database.base import utc_now
 from shared.exceptions.errors import ConflictError, ExternalServiceError, ValidationAppError
+
+_ORDER_HINT_RE = re.compile(
+    r"\b\d+(?:[.,]\d+)?\s*(?:karung|dus|sak|kg|pcs|buah|botol|karton|box|pack|liter|l)\b",
+    re.IGNORECASE,
+)
+_NON_STORE_REPLIES = frozenset(
+    {"halo", "hai", "hi", "ok", "oke", "ya", "tidak", "setuju", "batal", "tes", "test"}
+)
+
+
+def _parse_demo_onboarding_reply(text: str) -> tuple[str, str | None] | None:
+    """Extract (store_name, delivery_address) from a visitor's onboarding WhatsApp reply."""
+    cleaned = text.strip()
+    if not cleaned or len(cleaned) > 220:
+        return None
+    if _ORDER_HINT_RE.search(cleaned):
+        return None
+    if cleaned.lower().strip("!.?, ") in _NON_STORE_REPLIES:
+        return None
+
+    store_match = re.search(
+        r"(?:nama\s*(?:toko|perusahaan|outlet|pemesan)?|toko)\s*[:=-]\s*([^\n;]+)",
+        cleaned,
+        re.IGNORECASE,
+    )
+    addr_match = re.search(
+        r"alamat(?:\s*pengiriman)?\s*[:=-]\s*([^\n]+)",
+        cleaned,
+        re.IGNORECASE,
+    )
+    address = addr_match.group(1).strip(" -–,;") if addr_match else None
+
+    if store_match:
+        raw_store = store_match.group(1)
+        if not addr_match and "alamat" in raw_store.lower():
+            raw_store = re.split(r",?\s*alamat\b", raw_store, flags=re.IGNORECASE)[0]
+        store_name = raw_store.strip(" -–*,;")
+    else:
+        if re.search(r"\b(?:pesan|order|mau beli|beli)\b", cleaned, re.IGNORECASE):
+            return None
+        lines = [ln.strip(" -–*,") for ln in cleaned.splitlines() if ln.strip(" -–*,")]
+        if not lines:
+            return None
+        store_name = lines[0]
+        if address is None and len(lines) > 1:
+            address = ", ".join(lines[1:])
+
+    if len(store_name) < 2 or len(store_name) > 120:
+        return None
+    return store_name, (address[:200] if address else None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +120,7 @@ class MessageIntakeService:
         quotation_validity_hours: int = 48,
         auto_approve_max_total: Decimal = Decimal("5000000.00"),
         policy: MessagingPolicy | None = None,
+        allow_demo_self_onboarding: bool = False,
     ) -> None:
         self._db = db
         self._whatsapp = whatsapp
@@ -107,6 +164,7 @@ class MessageIntakeService:
         self._qt_validity_hours = quotation_validity_hours
         self._auto_approve_max_total = auto_approve_max_total
         self._policy = policy or MessagingPolicy()
+        self._allow_demo_self_onboarding = allow_demo_self_onboarding
 
     def process_webhook(self, payload: dict[str, object]) -> WebhookProcessResult:
         """Process incoming Meta WhatsApp webhook messages and delivery statuses."""
@@ -237,16 +295,205 @@ class MessageIntakeService:
                 external_id=msg.external_id,
             )
 
-        # Start new order interpretation
+        if (
+            self._allow_demo_self_onboarding
+            and conv.customer_id is None
+            and conv.status == "waiting_customer"
+        ):
+            parsed = _parse_demo_onboarding_reply(text)
+            if parsed is not None:
+                store_name, delivery_address = parsed
+                return self._onboard_and_reprocess(
+                    conv=conv,
+                    sender=normalized_sender,
+                    store_name=store_name,
+                    delivery_address=delivery_address,
+                    trigger_message_id=inbound_row.id,
+                    reprocess_last_order=True,
+                )
+
+        return self._process_new_order_text(
+            conv=conv,
+            inbound_row=inbound_row,
+            sender=normalized_sender,
+            text=text,
+        )
+
+    def quick_register_customer(
+        self,
+        *,
+        conversation_id: UUID,
+        name: str,
+        delivery_address: str | None = None,
+        reprocess_last_order: bool = True,
+        actor_id: UUID | None = None,
+    ) -> ConversationModel:
+        """Register or link a customer for a conversation and optionally reprocess their order."""
+        conv = self._conv_repo.get_by_id(conversation_id)
+        if conv is None:
+            from shared.exceptions.errors import NotFoundError
+
+            raise NotFoundError(
+                code="CONVERSATION_NOT_FOUND",
+                message=f"Conversation '{conversation_id}' was not found",
+            )
+        sender = conv.external_thread_id
+        self._onboard_and_reprocess(
+            conv=conv,
+            sender=sender,
+            store_name=name.strip(),
+            delivery_address=delivery_address.strip() if delivery_address else None,
+            trigger_message_id=None,
+            reprocess_last_order=reprocess_last_order,
+            actor_id=actor_id,
+        )
+        self._db.expire(conv, ["messages"])
+        refreshed = self._conv_repo.get_by_id(conversation_id)
+        return refreshed or conv
+
+    def _onboard_and_reprocess(
+        self,
+        *,
+        conv: ConversationModel,
+        sender: str,
+        store_name: str,
+        delivery_address: str | None,
+        trigger_message_id: UUID | None,
+        reprocess_last_order: bool,
+        actor_id: UUID | None = None,
+    ) -> str | None:
+        customer = self._get_or_create_demo_customer(
+            whatsapp_number=sender,
+            store_name=store_name,
+            delivery_address=delivery_address,
+        )
+        conv.customer_id = customer.id
+        if conv.status == "human_takeover":
+            conv.status = "open"
+
+        AuditService(self._db).record(
+            actor_type=ActorType.USER if actor_id is not None else ActorType.SYSTEM,
+            actor_id=str(actor_id) if actor_id is not None else sender,
+            action="conversation.customer_quick_registered",
+            entity_type="customer",
+            entity_id=str(customer.id),
+            details={"conversation_id": str(conv.id), "name": customer.name},
+        )
+        self._db.commit()
+
+        pending_task = self._db.scalar(
+            select(OrderTaskModel)
+            .where(
+                OrderTaskModel.conversation_id == conv.id,
+                OrderTaskModel.workflow_state == WorkflowState.HUMAN_REQUIRED.value,
+            )
+            .order_by(OrderTaskModel.updated_at.desc())
+            .limit(1)
+        )
+        source_inbound: MessageModel | None = None
+        if reprocess_last_order:
+            source_inbound = self._find_pending_order_message(
+                conv_id=conv.id,
+                pending_task_id=pending_task.id if pending_task else None,
+                exclude_message_id=trigger_message_id,
+            )
+        if pending_task is not None and source_inbound is not None:
+            pending_task.workflow_state = WorkflowState.CANCELLED.value
+            self._db.commit()
+            pending_text = str(source_inbound.content.get("text") or "").strip()
+            if pending_text:
+                return self._process_new_order_text(
+                    conv=conv,
+                    inbound_row=source_inbound,
+                    sender=sender,
+                    text=pending_text,
+                )
+
+        conv.status = "open"
+        self._send_agent_reply(
+            conv=conv,
+            recipient=sender,
+            text=(
+                f"Terima kasih {customer.name}! Akun toko Anda sudah aktif. "
+                "Silakan kirim detail pesanan Anda (contoh: Beras Premium 5 kg 2 karung)."
+            ),
+            order_task_id=None,
+        )
+        return None
+
+    def _get_or_create_demo_customer(
+        self,
+        *,
+        whatsapp_number: str,
+        store_name: str,
+        delivery_address: str | None,
+    ) -> CustomerModel:
+        lookup = self._customers.identify_by_whatsapp(whatsapp_number)
+        if lookup.status == CustomerLookupStatus.FOUND and lookup.customer is not None:
+            return lookup.customer
+        code = f"DEMO-{uuid4().hex[:6].upper()}"
+        return self._customers.create_customer(
+            customer_code=code,
+            name=store_name,
+            whatsapp_number=whatsapp_number,
+            status="active",
+            default_delivery_address=delivery_address or "Alamat Demo Booth",
+        )
+
+    def _find_pending_order_message(
+        self,
+        *,
+        conv_id: UUID,
+        pending_task_id: UUID | None,
+        exclude_message_id: UUID | None,
+    ) -> MessageModel | None:
+        if pending_task_id is not None:
+            linked = self._db.scalar(
+                select(MessageModel)
+                .where(
+                    MessageModel.conversation_id == conv_id,
+                    MessageModel.direction == "inbound",
+                    MessageModel.order_task_id == pending_task_id,
+                )
+                .order_by(MessageModel.received_at.desc())
+                .limit(1)
+            )
+            if linked is not None and linked.id != exclude_message_id:
+                return linked
+        stmt = (
+            select(MessageModel)
+            .where(
+                MessageModel.conversation_id == conv_id,
+                MessageModel.direction == "inbound",
+            )
+            .order_by(MessageModel.received_at.desc())
+            .limit(5)
+        )
+        for msg in self._db.scalars(stmt):
+            if exclude_message_id is not None and msg.id == exclude_message_id:
+                continue
+            txt = str(msg.content.get("text") or "").strip()
+            if txt and _ORDER_HINT_RE.search(txt):
+                return msg
+        return None
+
+    def _process_new_order_text(
+        self,
+        *,
+        conv: ConversationModel,
+        inbound_row: MessageModel,
+        sender: str,
+        text: str,
+    ) -> str | None:
         interp = self._interpreter.interpret_message(
             message=text,
-            whatsapp_number=normalized_sender,
+            whatsapp_number=sender,
         )
         if interp.order_task is None:
             if interp.reply_text:
                 self._send_agent_reply(
                     conv=conv,
-                    recipient=normalized_sender,
+                    recipient=sender,
                     text=interp.reply_text,
                     order_task_id=None,
                 )
@@ -258,12 +505,12 @@ class MessageIntakeService:
         self._db.commit()
 
         if task.validation_status == ValidationStatus.VALID.value:
-            self._issue_and_send_quotation(conv=conv, task=task, sender=normalized_sender)
+            self._issue_and_send_quotation(conv=conv, task=task, sender=sender)
         elif task.validation_status == ValidationStatus.REQUIRES_HUMAN_REVIEW.value:
             conv.status = "waiting_customer"
             self._send_agent_reply(
                 conv=conv,
-                recipient=normalized_sender,
+                recipient=sender,
                 text=format_unknown_customer_message(reason=task.attention_reason),
                 order_task_id=task.id,
             )
@@ -271,7 +518,7 @@ class MessageIntakeService:
             conv.status = "waiting_customer"
             self._send_agent_reply(
                 conv=conv,
-                recipient=normalized_sender,
+                recipient=sender,
                 text=interp.reply_text,
                 order_task_id=task.id,
                 template_kind="clarification",

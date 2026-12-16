@@ -7,19 +7,32 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from apps.api.dependencies import get_whatsapp_gateway, require_permission
+from apps.api.dependencies import (
+    get_ai_provider,
+    get_sales_order_gateway,
+    get_stt_provider,
+    get_whatsapp_gateway,
+    require_permission,
+)
+from modules.agent.application.ports import AIProvider
 from modules.conversations.api.schemas import (
     ConversationDetailOut,
     ConversationSummaryOut,
     MessageOut,
+    QuickRegisterCustomerRequest,
     SendOperatorMessageRequest,
 )
 from modules.conversations.application.services import ConversationService
 from modules.conversations.infrastructure.models import ConversationModel
 from modules.customers.infrastructure.models import CustomerModel
+from modules.integrations.stt.ports import STTProvider
 from modules.integrations.whatsapp.contracts import WhatsAppGateway
+from modules.integrations.whatsapp.policy import MessagingPolicy
+from modules.messaging.application.services import MessageIntakeService
+from modules.orders.application.ports import SalesOrderGateway
 from modules.orders.infrastructure.models import OrderTaskModel
 from modules.users.domain.entities import AuthenticatedUser
+from shared.config import Settings, get_settings
 from shared.database.session import get_db
 from shared.schemas.api import ApiResponse, PaginatedData, PaginatedMeta, ok
 from shared.security.rbac import Permission
@@ -178,3 +191,38 @@ def send_operator_message(
         order_task_id=body.order_task_id,
     )
     return ok(MessageOut.model_validate(msg))
+
+
+@router.post("/{conversation_id}/quick-register", response_model=ApiResponse[ConversationDetailOut])
+def quick_register_conversation_customer(
+    conversation_id: UUID,
+    body: QuickRegisterCustomerRequest,
+    user: Annotated[AuthenticatedUser, Depends(require_permission(Permission.MANAGE_CUSTOMERS))],
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    whatsapp: Annotated[WhatsAppGateway, Depends(get_whatsapp_gateway)],
+    ai_provider: Annotated[AIProvider, Depends(get_ai_provider)],
+    sales_order_gateway: Annotated[SalesOrderGateway, Depends(get_sales_order_gateway)],
+    stt_provider: Annotated[STTProvider, Depends(get_stt_provider)],
+) -> ApiResponse[ConversationDetailOut]:
+    """Register an unknown WhatsApp visitor inline and reprocess their latest order."""
+    intake = MessageIntakeService(
+        db,
+        whatsapp=whatsapp,
+        ai_provider=ai_provider,
+        sales_order_gateway=sales_order_gateway,
+        stt_provider=stt_provider,
+        inventory_max_age_minutes=settings.inventory_max_age_minutes,
+        quotation_validity_hours=settings.quotation_validity_hours,
+        auto_approve_max_total=settings.auto_approve_max_total,
+        policy=MessagingPolicy.from_settings(settings),
+        allow_demo_self_onboarding=settings.app_env.strip().lower() != "production",
+    )
+    conv = intake.quick_register_customer(
+        conversation_id=conversation_id,
+        name=body.name,
+        delivery_address=body.delivery_address,
+        reprocess_last_order=body.reprocess_last_order,
+        actor_id=user.id,
+    )
+    return ok(_to_detail(db, conv))

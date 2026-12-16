@@ -278,3 +278,94 @@ def test_whatsapp_live_status_update_and_qr_rbac(
     assert staff_get.status_code == 200
     assert staff_get.json()["data"]["qr_data_url"] is None
     assert staff_get.json()["data"]["whatsapp_mode"] == "web_bridge"
+
+
+def test_unknown_visitor_self_onboarding_and_full_order_loop(
+    client: TestClient,
+    db_session: Session,
+    fake_auth: FakeAuthGateway,
+) -> None:
+    """New booth visitor replies store name on WhatsApp, gets quotation, and confirms order."""
+    from scripts.seed_demo import seed_demo_data
+
+    seed_demo_data(db_session)
+    _, owner_token = seed_user(
+        db_session,
+        fake_auth,
+        email="onboard-owner@orderdesk.test",
+        role=Role.OWNER,
+    )
+    headers = {"Authorization": f"Bearer {owner_token}"}
+    visitor = "+6287771112223"
+
+    step1 = client.post(
+        "/api/v1/dashboard/demo/simulate-message",
+        headers=headers,
+        json={"sender_number": visitor, "text": "Halo, pesan Beras Premium 5 kg 2 karung"},
+    )
+    assert step1.status_code == 200
+    assert "Nama Toko" in step1.json()["data"]["reply_texts"][0]
+
+    step2 = client.post(
+        "/api/v1/dashboard/demo/simulate-message",
+        headers=headers,
+        json={"sender_number": visitor, "text": "Nama Toko: Toko Booth Uji\nAlamat: Jl. Asia 9"},
+    )
+    assert step2.status_code == 200
+    replies2 = step2.json()["data"]["reply_texts"]
+    assert len(replies2) == 1
+    assert "Toko Booth Uji" in replies2[0]
+    assert "Rp " in replies2[0]
+    assert "Balas 'Setuju'" in replies2[0]
+
+    step3 = client.post(
+        "/api/v1/dashboard/demo/simulate-message",
+        headers=headers,
+        json={"sender_number": visitor, "text": "Setuju"},
+    )
+    assert step3.status_code == 200
+    replies3 = step3.json()["data"]["reply_texts"]
+    assert len(replies3) == 1
+    assert "Nomor Pesanan:" in replies3[0]
+
+
+def test_conversation_quick_register_reprocesses_order(
+    client: TestClient,
+    db_session: Session,
+    fake_auth: FakeAuthGateway,
+) -> None:
+    """Operator 1-click quick-register converts unknown visitor thread and issues quotation."""
+    from scripts.seed_demo import seed_demo_data
+
+    seed_demo_data(db_session)
+    _, owner_token = seed_user(
+        db_session,
+        fake_auth,
+        email="qr-owner@orderdesk.test",
+        role=Role.OWNER,
+    )
+    headers = {"Authorization": f"Bearer {owner_token}"}
+
+    sim = client.post(
+        "/api/v1/dashboard/demo/simulate-message",
+        headers=headers,
+        json={"sender_number": "+6285556667778", "text": "Pesan Minyak Goreng 1 L 2 dus"},
+    )
+    assert sim.status_code == 200
+    conv_id = sim.json()["data"]["conversation_id"]
+    assert conv_id is not None
+
+    reg = client.post(
+        f"/api/v1/conversations/{conv_id}/quick-register",
+        headers=headers,
+        json={
+            "name": "Warung Demo Cepat",
+            "delivery_address": "Jl. Pahlawan 10",
+            "reprocess_last_order": True,
+        },
+    )
+    assert reg.status_code == 200
+    reg_data = reg.json()["data"]
+    assert reg_data["customer_name"] == "Warung Demo Cepat"
+    assert reg_data["active_order_task_id"] is not None
+    assert any("Rp " in str(m["content"].get("text", "")) for m in reg_data["messages"])

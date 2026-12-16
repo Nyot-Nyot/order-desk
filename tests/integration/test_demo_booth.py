@@ -183,3 +183,18 @@ def test_auto_seed_demo_bootstraps_empty_sqlite(tmp_path) -> None:  # type: igno
             db_session_module._engine.dispose()
         db_session_module._engine = prev_engine
         db_session_module._session_factory = prev_factory
+
+
+def test_normalize_database_url_uses_psycopg_v3() -> None:
+    """postgres:// and postgresql:// URLs are normalized to psycopg3 SQLAlchemy driver."""
+    from shared.database.session import _normalize_database_url
+
+    assert (
+        _normalize_database_url("postgres://user:pass@host/db?sslmode=require")
+        == "postgresql+psycopg://user:pass@host/db?sslmode=require"
+    )
+    assert (
+        _normalize_database_url("postgresql://user:pass@host/db")
+        == "postgresql+psycopg://user:pass@host/db"
+    )
+    assert _normalize_database_url("sqlite:///./orderdesk.db") == "sqlite:///./orderdesk.db"

@@ -8,9 +8,18 @@ from sqlalchemy.orm import Session, sessionmaker
 from shared.config import Settings, get_settings
 
 
+def _normalize_database_url(url: str) -> str:
+    """Ensure Postgres URLs use the installed psycopg v3 driver."""
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://") :]
+    return url
+
+
 def create_db_engine(database_url: str | None = None) -> Engine:
     """Create SQLAlchemy engine with appropriate options for Postgres or SQLite."""
-    url = database_url or get_settings().database_url
+    url = _normalize_database_url(database_url or get_settings().database_url)
     connect_args: dict[str, object] = {}
     if url.startswith("sqlite"):
         connect_args["check_same_thread"] = False

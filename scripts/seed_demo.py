@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import NAMESPACE_DNS, uuid5
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from modules.agent.infrastructure.mock_provider import DeterministicMockAIProvider
@@ -289,9 +289,25 @@ def seed_demo_data(db: Session) -> DemoSeedSummary:
     ]
     for email, full_name, role_id in demo_users:
         if UserRepository(db).get_by_email(email) is None:
+            user_id = uuid5(NAMESPACE_DNS, f"orderdesk-demo:{email}")
+            if db.bind is not None and db.bind.dialect.name == "postgresql":
+                auth_row = db.execute(
+                    text("select id from auth.users where email = :email"),
+                    {"email": email},
+                ).first()
+                if auth_row is not None:
+                    user_id = auth_row[0]
+                else:
+                    db.execute(
+                        text(
+                            "insert into auth.users (id, email) values (:id, :email) "
+                            "on conflict (id) do nothing"
+                        ),
+                        {"id": user_id, "email": email},
+                    )
             db.add(
                 UserModel(
-                    id=uuid5(NAMESPACE_DNS, f"orderdesk-demo:{email}"),
+                    id=user_id,
                     email=email,
                     full_name=full_name,
                     role_id=role_id,

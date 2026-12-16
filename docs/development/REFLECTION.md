@@ -217,3 +217,32 @@ Status: Completed
 
 ### Follow-up
 - MVP implementation and Phase 1–8 verification are complete. Provision `.env` with Supabase Auth/Postgres, Redis, WhatsApp Cloud API, and NVIDIA NIM keys when deploying to staging/demo.
+
+---
+
+## Milestone: Phase 9 — UI Polish & Operator Completeness (Tahap 1)
+
+Status: Completed
+
+### Implemented
+- Task 1–3 (previously committed): HeroUI/Tailwind theme compilation fix, visual hierarchy polish across all dashboard pages, release-to-AI endpoint (`POST /api/v1/conversations/{id}/release`) and live 5s polling/refresh in Conversations & Live Orders.
+- Task 4: Manual Order Draft creation modal on `/orders` wired to `POST /api/v1/orders/drafts` with line-item builder; single-record Customer/Product create & edit endpoints (`POST/PATCH /api/v1/customers`, `POST/PATCH /api/v1/products`) with RBAC (owner/manager) and UI forms on `/customers` and `/products`.
+- Task 5: Settings & Governance console — persistent `automation_policies` table + migration, `GET/PUT/DELETE /api/v1/settings/policies`, user/role management `GET/PATCH /api/v1/users`, Sales Order CSV export `GET /api/v1/orders/sales-orders/export`, and printable Quotation view at `/quotations/[id]/print`.
+- Frontend: API client methods + TypeScript types for all new endpoints; automation policies panel and user/role management added to `/settings`.
+
+### Technical Decisions
+- Customer/Product create/update reuse existing deterministic services (normalized WhatsApp, SKU uniqueness, unit normalization) so single-record forms behave identically to CSV import.
+- Automation policies stored as `policy_key` + JSON `policy_value` so operators can tune arbitrary rules without schema changes; RLS restricted to owner/manager.
+- Users endpoint reuses the existing `users`/`roles` tables; role updates validated against seeded roles and protected by `MANAGE_AUTOMATION_POLICIES`.
+- Printable Quotation view uses `@media print` to hide chrome and render a clean receipt-style copy.
+
+### Discoveries
+- HeroUI `Button.onPress` expects `PressEvent` while form `onSubmit` passes `FormEvent`; split submit handlers into a submit wrapper and a press handler to satisfy TypeScript.
+- `TableColumn.align` accepts `start|center|end` while `TableCell.align` accepts `left|center|right|justify` in HeroUI.
+
+### Problems and Limitations
+- Live browser (Playwright) E2E against a running Next.js + FastAPI pair could not be executed locally (no browser/runtime provisioned); verification covered TypeScript typecheck, ESLint, production build, and backend `pytest`.
+- Live external services (NVIDIA NIM, WhatsApp Cloud, Redis/Celery, Supabase Auth/Postgres) remain deferred; tests run against SQLite + fakes/mocks.
+
+### Follow-up
+- Phase 10: replace no-op outbox publisher with real WhatsApp dispatcher, deterministic inventory reservation on SO creation, auth refresh-token rotation, STT provider, production Dockerfiles, `/health/ready` probe, and full live smoke verification.

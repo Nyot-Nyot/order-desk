@@ -1,9 +1,10 @@
-"""Products ORM models matching public.products and public.product_aliases."""
+"""Products ORM models matching products, product_aliases, and unit_conversions."""
 
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import ForeignKey, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import Boolean, ForeignKey, Numeric, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from shared.database.base import Base, utc_now
@@ -55,3 +56,27 @@ class ProductAliasModel(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now, nullable=False)
 
     product: Mapped[ProductModel] = relationship(back_populates="aliases")
+
+
+class UnitConversionModel(Base):
+    """Configured conversion factor: 1 from_unit = factor * to_unit."""
+
+    __tablename__ = "unit_conversions"
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    product_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("products.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    from_unit: Mapped[str] = mapped_column(String(50), nullable=False)
+    to_unit: Mapped[str] = mapped_column(String(50), nullable=False)
+    factor: Mapped[Decimal] = mapped_column(Numeric(18, 6), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        default=utc_now,
+        onupdate=utc_now,
+        nullable=False,
+    )

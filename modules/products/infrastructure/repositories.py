@@ -5,11 +5,15 @@ from uuid import UUID
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from modules.products.infrastructure.models import ProductAliasModel, ProductModel
+from modules.products.infrastructure.models import (
+    ProductAliasModel,
+    ProductModel,
+    UnitConversionModel,
+)
 
 
 class ProductRepository:
-    """Data access layer for products and product aliases."""
+    """Data access layer for products, aliases, and unit conversions."""
 
     def __init__(self, db: Session) -> None:
         self._db = db
@@ -112,3 +116,47 @@ class ProductRepository:
         if not include_inactive:
             stmt = stmt.where(ProductModel.status == "active")
         return list(self._db.scalars(stmt.order_by(ProductModel.sku.asc())).all())
+
+    def list_all_for_fuzzy(self, *, include_inactive: bool = False) -> list[ProductModel]:
+        """Load products with aliases for deterministic fuzzy fallback matching."""
+        stmt = select(ProductModel).options(selectinload(ProductModel.aliases))
+        if not include_inactive:
+            stmt = stmt.where(ProductModel.status == "active")
+        return list(self._db.scalars(stmt.order_by(ProductModel.sku.asc())).all())
+
+    def get_unit_conversion(
+        self,
+        *,
+        product_id: UUID | None,
+        from_unit: str,
+        to_unit: str,
+    ) -> UnitConversionModel | None:
+        """Look up an active conversion rule for a specific product or global scope."""
+        stmt = select(UnitConversionModel).where(
+            UnitConversionModel.from_unit == from_unit,
+            UnitConversionModel.to_unit == to_unit,
+            UnitConversionModel.is_active.is_(True),
+        )
+        if product_id is None:
+            stmt = stmt.where(UnitConversionModel.product_id.is_(None))
+        else:
+            stmt = stmt.where(UnitConversionModel.product_id == product_id)
+        return self._db.scalar(stmt)
+
+    def create_unit_conversion(self, conversion: UnitConversionModel) -> UnitConversionModel:
+        """Persist a unit conversion rule."""
+        self._db.add(conversion)
+        self._db.flush()
+        return conversion
+
+    def list_unit_conversions(self, product_id: UUID | None = None) -> list[UnitConversionModel]:
+        """List configured unit conversion rules."""
+        stmt = select(UnitConversionModel).where(UnitConversionModel.is_active.is_(True))
+        if product_id is not None:
+            stmt = stmt.where(
+                or_(
+                    UnitConversionModel.product_id == product_id,
+                    UnitConversionModel.product_id.is_(None),
+                )
+            )
+        return list(self._db.scalars(stmt.order_by(UnitConversionModel.from_unit.asc())).all())

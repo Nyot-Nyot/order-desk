@@ -1,8 +1,9 @@
-"""Products application services (catalog, CSV import, aliases, and search)."""
+"""Products application services (catalog, CSV import, aliases, search, unit conversions)."""
 
 import csv
 import io
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -10,15 +11,23 @@ from sqlalchemy.orm import Session
 from modules.products.domain.rules import (
     MatchType,
     ProductStatus,
+    fuzzy_similarity,
     normalize_product_text,
+    normalize_unit,
 )
-from modules.products.infrastructure.models import ProductAliasModel, ProductModel
+from modules.products.infrastructure.models import (
+    ProductAliasModel,
+    ProductModel,
+    UnitConversionModel,
+)
 from modules.products.infrastructure.repositories import ProductRepository
 from shared.exceptions.errors import ConflictError, NotFoundError, ValidationAppError
 
 REQUIRED_PRODUCT_COLUMNS = frozenset(
     {"sku", "product_name", "base_unit", "selling_unit", "product_status"}
 )
+FUZZY_MATCH_THRESHOLD = 0.72
+FUZZY_AMBIGUITY_MARGIN = 0.08
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +64,7 @@ class ProductSearchMatch:
     product: ProductModel
     match_type: MatchType
     matched_term: str
+    score: float = 1.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,8 +76,19 @@ class ProductSearchResult:
     candidates: list[ProductSearchMatch]
 
 
+@dataclass(frozen=True, slots=True)
+class UnitConversionResult:
+    """Converted quantity and unit metadata."""
+
+    original_quantity: Decimal
+    original_unit: str
+    normalized_quantity: Decimal
+    normalized_unit: str
+    factor: Decimal
+
+
 class ProductService:
-    """Business operations for the official product catalog and aliases."""
+    """Business operations for catalog, aliases, search, and unit conversions."""
 
     def __init__(self, db: Session, repo: ProductRepository | None = None) -> None:
         self._db = db
@@ -134,13 +155,129 @@ class ProductService:
             ambiguous_with_skus=other_skus,
         )
 
+    def register_unit_conversion(
+        self,
+        *,
+        from_unit: str,
+        to_unit: str,
+        factor: Decimal,
+        product_identifier: str | None = None,
+    ) -> UnitConversionModel:
+        """Register a product-specific or global unit conversion rule."""
+        norm_from = normalize_unit(from_unit)
+        norm_to = normalize_unit(to_unit)
+        if not norm_from or not norm_to or norm_from == norm_to:
+            raise ValidationAppError(
+                code="INVALID_UNIT_CONVERSION",
+                message="from_unit and to_unit must be distinct non-empty units",
+            )
+        if factor <= 0:
+            raise ValidationAppError(
+                code="INVALID_UNIT_CONVERSION",
+                message="Conversion factor must be positive",
+            )
+
+        product_id: UUID | None = None
+        if product_identifier:
+            product_id = self.get_product(product_identifier).id
+
+        if (
+            self._repo.get_unit_conversion(
+                product_id=product_id,
+                from_unit=norm_from,
+                to_unit=norm_to,
+            )
+            is not None
+        ):
+            raise ConflictError(
+                code="DUPLICATE_UNIT_CONVERSION",
+                message=f"Conversion '{norm_from}' -> '{norm_to}' already exists",
+            )
+
+        conversion = self._repo.create_unit_conversion(
+            UnitConversionModel(
+                product_id=product_id,
+                from_unit=norm_from,
+                to_unit=norm_to,
+                factor=factor,
+                is_active=True,
+            )
+        )
+        self._db.commit()
+        return conversion
+
+    def list_unit_conversions(
+        self, product_identifier: str | None = None
+    ) -> list[UnitConversionModel]:
+        """List active unit conversion rules."""
+        product_id = self.get_product(product_identifier).id if product_identifier else None
+        return self._repo.list_unit_conversions(product_id=product_id)
+
+    def convert_quantity(
+        self,
+        *,
+        product_id: UUID,
+        quantity: Decimal,
+        from_unit: str,
+        to_unit: str,
+    ) -> UnitConversionResult:
+        """Convert quantity using configured product-specific or global rules."""
+        if quantity <= 0:
+            raise ValidationAppError(
+                code="INVALID_QUANTITY",
+                message="Quantity must be greater than zero",
+            )
+        norm_from = normalize_unit(from_unit)
+        norm_to = normalize_unit(to_unit)
+        if not norm_from or not norm_to:
+            raise ValidationAppError(
+                code="UNKNOWN_UNIT",
+                message="Unit cannot be empty",
+            )
+
+        if norm_from == norm_to:
+            return UnitConversionResult(
+                original_quantity=quantity,
+                original_unit=norm_from,
+                normalized_quantity=quantity,
+                normalized_unit=norm_to,
+                factor=Decimal("1"),
+            )
+
+        rule = self._repo.get_unit_conversion(
+            product_id=product_id,
+            from_unit=norm_from,
+            to_unit=norm_to,
+        )
+        if rule is None:
+            rule = self._repo.get_unit_conversion(
+                product_id=None,
+                from_unit=norm_from,
+                to_unit=norm_to,
+            )
+        if rule is None:
+            raise ValidationAppError(
+                code="UNSUPPORTED_UNIT_CONVERSION",
+                message=f"No configured unit conversion from '{norm_from}' to '{norm_to}'",
+            )
+
+        factor = Decimal(rule.factor)
+        converted = (quantity * factor).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+        return UnitConversionResult(
+            original_quantity=quantity,
+            original_unit=norm_from,
+            normalized_quantity=converted,
+            normalized_unit=norm_to,
+            factor=factor,
+        )
+
     def search_products(
         self,
         query: str,
         *,
         include_inactive: bool = False,
     ) -> ProductSearchResult:
-        """Search products using exact SKU, exact name, alias, and partial matches."""
+        """Search products: exact SKU -> exact name -> exact alias -> partial -> fuzzy."""
         normalized_q = normalize_product_text(query)
         if not normalized_q:
             raise ValidationAppError(
@@ -190,28 +327,82 @@ class ProductService:
                             product=product,
                             match_type=MatchType.PARTIAL,
                             matched_term=product.name,
+                            score=0.9,
                         )
                     )
 
-        # Tiered resolution: never silently pick one when multiple SKUs match the same tier.
         if exact_sku_matches:
             selected = exact_sku_matches
-            is_ambiguous = len(selected) > 1
-        elif exact_name_matches:
+            return ProductSearchResult(
+                query=query.strip(),
+                is_ambiguous=len(selected) > 1,
+                candidates=selected,
+            )
+        if exact_name_matches:
             selected = exact_name_matches
-            is_ambiguous = len(selected) > 1
-        elif exact_alias_matches:
+            return ProductSearchResult(
+                query=query.strip(),
+                is_ambiguous=len(selected) > 1,
+                candidates=selected,
+            )
+        if exact_alias_matches:
             selected = exact_alias_matches
-            is_ambiguous = len(selected) > 1
-        else:
-            selected = partial_matches
-            is_ambiguous = len(selected) > 1
+            return ProductSearchResult(
+                query=query.strip(),
+                is_ambiguous=len(selected) > 1,
+                candidates=selected,
+            )
+        if partial_matches:
+            return ProductSearchResult(
+                query=query.strip(),
+                is_ambiguous=len(partial_matches) > 1,
+                candidates=partial_matches,
+            )
 
+        fuzzy_matches = self._fuzzy_fallback(normalized_q, include_inactive=include_inactive)
+        if not fuzzy_matches:
+            return ProductSearchResult(query=query.strip(), is_ambiguous=False, candidates=[])
+
+        top_score = fuzzy_matches[0].score
+        close_candidates = [
+            match for match in fuzzy_matches if (top_score - match.score) <= FUZZY_AMBIGUITY_MARGIN
+        ]
+        # Never hide ambiguity when multiple candidates score within margin or top score is modest.
+        is_ambiguous = len(close_candidates) > 1
         return ProductSearchResult(
             query=query.strip(),
             is_ambiguous=is_ambiguous,
-            candidates=selected,
+            candidates=fuzzy_matches[:5],
         )
+
+    def _fuzzy_fallback(
+        self,
+        normalized_q: str,
+        *,
+        include_inactive: bool,
+    ) -> list[ProductSearchMatch]:
+        all_products = self._repo.list_all_for_fuzzy(include_inactive=include_inactive)
+        scored: list[ProductSearchMatch] = []
+        for product in all_products:
+            terms = [product.name, *(a.alias for a in product.aliases)]
+            best_term = product.name
+            best_score = 0.0
+            for term in terms:
+                score = fuzzy_similarity(normalized_q, term)
+                if score > best_score:
+                    best_score = score
+                    best_term = term
+            if best_score >= FUZZY_MATCH_THRESHOLD:
+                scored.append(
+                    ProductSearchMatch(
+                        product=product,
+                        match_type=MatchType.FUZZY,
+                        matched_term=best_term,
+                        score=round(best_score, 4),
+                    )
+                )
+        scored.sort(key=lambda item: (-item.score, item.product.sku))
+        return scored
 
     def import_csv(self, content: str) -> ProductImportResult:
         """Import products from CSV, rejecting duplicate SKUs and invalid rows."""
@@ -276,8 +467,8 @@ class ProductService:
                 name=name,
                 brand=brand,
                 description=description,
-                base_unit=base_unit,
-                selling_unit=selling_unit,
+                base_unit=normalize_unit(base_unit),
+                selling_unit=normalize_unit(selling_unit),
                 status=status_val.value,
             )
             self._repo.create(product)

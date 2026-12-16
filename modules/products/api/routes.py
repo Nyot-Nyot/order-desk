@@ -9,15 +9,21 @@ from apps.api.dependencies import get_current_user, require_permission
 from modules.products.api.schemas import (
     CreateProductAliasRequest,
     CreateProductAliasResponse,
+    CreateUnitConversionRequest,
     ProductAliasResponse,
     ProductImportResponse,
     ProductImportRowErrorResponse,
     ProductResponse,
     ProductSearchCandidateResponse,
     ProductSearchResponse,
+    UnitConversionResponse,
 )
 from modules.products.application.services import ProductService
-from modules.products.infrastructure.models import ProductAliasModel, ProductModel
+from modules.products.infrastructure.models import (
+    ProductAliasModel,
+    ProductModel,
+    UnitConversionModel,
+)
 from modules.users.domain.entities import AuthenticatedUser
 from shared.database.session import get_db
 from shared.exceptions.errors import ValidationAppError
@@ -52,6 +58,18 @@ def _to_product_response(product: ProductModel) -> ProductResponse:
     )
 
 
+def _to_conversion_response(conv: UnitConversionModel) -> UnitConversionResponse:
+    return UnitConversionResponse(
+        id=conv.id,
+        product_id=conv.product_id,
+        from_unit=conv.from_unit,
+        to_unit=conv.to_unit,
+        factor=conv.factor,
+        is_active=conv.is_active,
+        created_at=conv.created_at,
+    )
+
+
 @router.get("", response_model=ApiResponse[PaginatedData[ProductResponse]])
 def list_products(
     _current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
@@ -83,7 +101,7 @@ def search_products(
     db: Annotated[Session, Depends(get_db)],
     include_inactive: Annotated[bool, Query()] = False,
 ) -> ApiResponse[ProductSearchResponse]:
-    """Search products by SKU, official name, or configured alias."""
+    """Search products by SKU, official name, configured alias, or fuzzy fallback."""
     result = ProductService(db).search_products(q, include_inactive=include_inactive)
     return ok(
         ProductSearchResponse(
@@ -94,11 +112,41 @@ def search_products(
                     product=_to_product_response(match.product),
                     match_type=match.match_type,
                     matched_term=match.matched_term,
+                    score=match.score,
                 )
                 for match in result.candidates
             ],
         )
     )
+
+
+@router.get("/unit-conversions", response_model=ApiResponse[list[UnitConversionResponse]])
+def list_unit_conversions(
+    _current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    product_identifier: Annotated[str | None, Query()] = None,
+) -> ApiResponse[list[UnitConversionResponse]]:
+    """List configured unit conversion rules."""
+    items = ProductService(db).list_unit_conversions(product_identifier=product_identifier)
+    return ok([_to_conversion_response(item) for item in items])
+
+
+@router.post("/unit-conversions", response_model=ApiResponse[UnitConversionResponse])
+def create_unit_conversion(
+    payload: CreateUnitConversionRequest,
+    _current_user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.MANAGE_PRODUCTS))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+) -> ApiResponse[UnitConversionResponse]:
+    """Register a unit conversion rule (Owner and Manager only)."""
+    conversion = ProductService(db).register_unit_conversion(
+        from_unit=payload.from_unit,
+        to_unit=payload.to_unit,
+        factor=payload.factor,
+        product_identifier=payload.product_identifier,
+    )
+    return ok(_to_conversion_response(conversion))
 
 
 @router.get("/{product_id}", response_model=ApiResponse[ProductResponse])

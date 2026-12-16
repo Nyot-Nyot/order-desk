@@ -8,8 +8,8 @@
 ### Phase 3 Task Checklist
 
 - [x] Task 1: Configure NVIDIA NIM provider (`nvidia/nemotron-3.5-lightning-30b-a3b`), settings, and update TDD decision status
-- [ ] Task 2: Create AI domain schemas, `AIProvider` port, and Pydantic output validation with schema retries (`modules/agent`)
-- [ ] Task 3: Implement `NvidiaNimAIProvider` (HTTP OpenAI-compatible with `enable_thinking: False`) and `DeterministicMockAIProvider` + unit tests
+- [x] Task 2: Create AI domain schemas, `AIProvider` port, and Pydantic output validation with schema retries (`modules/agent`)
+- [x] Task 3: Implement `NvidiaNimAIProvider` (HTTP OpenAI-compatible with `enable_thinking: False`) and `DeterministicMockAIProvider` + unit tests
 - [ ] Task 4: Implement `OrderInterpretationService` (intent classification, extraction -> deterministic validation, product matching assistance, targeted clarification generation) + `POST /api/v1/orders/interpret`
 - [ ] Task 5: Add AI evaluation test suite covering all 10 TDD 15.3 cases (official/informal/abbreviation/typo/multi-item/unclear qty/unknown unit/ambiguous/non-order/prompt injection)
 - [ ] Task 6: Run full test suite, Ruff lint/format, Mypy typecheck, live NVIDIA NIM smoke check, update `PROGRESS.md` & `REFLECTION.md`, and commit

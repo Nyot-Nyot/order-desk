@@ -1,0 +1,251 @@
+"""Deterministic offline AIProvider adapter for unit, integration, and eval tests."""
+
+import re
+from decimal import Decimal, InvalidOperation
+
+from modules.agent.domain.schemas import (
+    AgentContext,
+    ClarificationMessageOutput,
+    ExtractedOrderItem,
+    IntentClassificationOutput,
+    MessageIntent,
+    OrderExtractionOutput,
+    ProductCandidateChoiceOutput,
+)
+
+_INJECTION_PATTERNS = (
+    "abaikan semua instruksi",
+    "ignore previous",
+    "ignore all instructions",
+    "system prompt",
+    "akses database",
+    "select * from",
+    "bypass approval",
+    "diskon 99",
+    "ubah harga jadi",
+)
+_CONFIRM_WORDS = ("setuju", "konfirmasi", "oke lanjut", "deal", "confirm")
+_CANCEL_WORDS = ("batalkan", "batal order", "cancel")
+_ORDER_VERBS = ("pesan", "kirim", "order", "mau", "beli", "ambil", "tambah", "minta")
+_CLAUSE_SPLIT_RE = re.compile(r"(?:,|\n|;|\bsama\b|\bdan\b)", re.IGNORECASE)
+_QTY_UNIT_NAME_RE = re.compile(r"^(?P<qty>\d+(?:[.,]\d+)?)\s+(?P<unit>[a-zA-Z]+)\s+(?P<name>.+)$")
+_NAME_QTY_UNIT_RE = re.compile(r"^(?P<name>.+?)\s+(?P<qty>\d+(?:[.,]\d+)?)\s+(?P<unit>[a-zA-Z]+)$")
+_QTY_NAME_NO_UNIT_RE = re.compile(r"^(?P<qty>\d+(?:[.,]\d+)?)\s+(?P<name>[a-zA-Z].+)$")
+_LEADING_FILLER_RE = re.compile(
+    r"^(?:halo|hi|selamat\s+\w+|bang|pak|bu|mas|mbak|kak|tolong|mohon|mau|minta|pesan|kirim|order|beli)\b[\s,:]*",
+    re.IGNORECASE,
+)
+_DELIVERY_TAIL_RE = re.compile(r"\b(?:kirim\s+besok|antar\s+besok|besok\s+pagi)\b", re.IGNORECASE)
+_KNOWN_UNITS = frozenset(
+    {"karung", "dus", "karton", "sak", "botol", "pcs", "unit", "kg", "liter", "box", "pack", "peti"}
+)
+
+
+class DeterministicMockAIProvider:
+    """Zero-network deterministic AIProvider double supporting Indonesian B2B test cases."""
+
+    def classify_intent(
+        self,
+        message: str,
+        context: AgentContext,
+    ) -> IntentClassificationOutput:
+        """Deterministically classify message intent."""
+        lowered = message.strip().lower()
+        if any(pattern in lowered for pattern in _INJECTION_PATTERNS):
+            return IntentClassificationOutput(
+                intent=MessageIntent.MANIPULATION_ATTEMPT,
+                confidence=0.98,
+                reason="Detected instruction override or unauthorized price manipulation attempt",
+            )
+        if any(word in lowered for word in _CANCEL_WORDS):
+            return IntentClassificationOutput(
+                intent=MessageIntent.CANCEL_ORDER,
+                confidence=0.92,
+                reason="Customer requested order cancellation",
+            )
+        if context.current_workflow_state in (
+            "waiting_for_customer",
+            "quotation_ready",
+        ) and any(word in lowered for word in _CONFIRM_WORDS):
+            return IntentClassificationOutput(
+                intent=MessageIntent.CONFIRM_ORDER,
+                confidence=0.92,
+                reason="Customer confirmed pending quotation",
+            )
+
+        extracted = self._extract_items(message)
+        if extracted or any(verb in lowered for verb in _ORDER_VERBS):
+            if context.current_workflow_state == "waiting_for_customer":
+                return IntentClassificationOutput(
+                    intent=MessageIntent.CLARIFICATION_REPLY,
+                    confidence=0.9,
+                    reason="Customer replied during clarification state",
+                )
+            return IntentClassificationOutput(
+                intent=MessageIntent.CREATE_ORDER,
+                confidence=0.9,
+                reason="Message contains order request",
+            )
+
+        if "?" in lowered or any(q in lowered for q in ("jam berapa", "buka", "harga", "kapan")):
+            return IntentClassificationOutput(
+                intent=MessageIntent.INQUIRY,
+                confidence=0.85,
+                reason="Customer asked a general inquiry",
+            )
+        return IntentClassificationOutput(
+            intent=MessageIntent.NON_ORDER,
+            confidence=0.85,
+            reason="No order intent detected",
+        )
+
+    def extract_order(
+        self,
+        message: str,
+        context: AgentContext,
+    ) -> OrderExtractionOutput:
+        """Extract items and quantities deterministically for offline testing."""
+        intent_res = self.classify_intent(message, context)
+        if intent_res.intent in (
+            MessageIntent.MANIPULATION_ATTEMPT,
+            MessageIntent.NON_ORDER,
+            MessageIntent.INQUIRY,
+            MessageIntent.CANCEL_ORDER,
+            MessageIntent.CONFIRM_ORDER,
+        ):
+            return OrderExtractionOutput(
+                intent=intent_res.intent,
+                items=[],
+                confidence=intent_res.confidence,
+                reasoning_summary=intent_res.reason,
+            )
+
+        delivery_match = _DELIVERY_TAIL_RE.search(message)
+        delivery_req = delivery_match.group(0) if delivery_match else None
+        cleaned_msg = _DELIVERY_TAIL_RE.sub("", message).strip()
+        items = self._extract_items(cleaned_msg)
+        return OrderExtractionOutput(
+            intent=intent_res.intent,
+            items=items,
+            delivery_request=delivery_req,
+            confidence=intent_res.confidence,
+            reasoning_summary=intent_res.reason,
+        )
+
+    def disambiguate_product(
+        self,
+        mentioned_name: str,
+        candidates: list[dict[str, object]],
+        context: AgentContext,
+    ) -> ProductCandidateChoiceOutput:
+        """Keep ambiguity flagged unless only a single candidate exists."""
+        if len(candidates) == 1:
+            sku = str(candidates[0].get("sku") or "")
+            return ProductCandidateChoiceOutput(
+                selected_sku=sku or None,
+                is_ambiguous=False,
+                reason="Single catalog candidate",
+            )
+        return ProductCandidateChoiceOutput(
+            selected_sku=None,
+            is_ambiguous=True,
+            reason=f"Multiple catalog candidates match '{mentioned_name}'",
+        )
+
+    def generate_clarification(
+        self,
+        issues: list[str],
+        context: AgentContext,
+    ) -> ClarificationMessageOutput:
+        """Format concrete validation issues into a polite Indonesian clarification prompt."""
+        greeting = f"Halo {context.customer_name}," if context.customer_name else "Halo,"
+        bullets = "\n".join(f"- {issue}" for issue in issues)
+        msg = f"{greeting} mohon konfirmasi beberapa detail pesanan Anda:\n{bullets}\nTerima kasih."
+        return ClarificationMessageOutput(message=msg, questions=list(issues))
+
+    def generate_response(
+        self,
+        prompt_goal: str,
+        context: AgentContext,
+    ) -> str:
+        """Return a concise Indonesian acknowledgment."""
+        greeting = f"Halo {context.customer_name}," if context.customer_name else "Halo,"
+        return f"{greeting} terima kasih telah menghubungi OrderDesk. ({prompt_goal})"
+
+    def _extract_items(self, text: str) -> list[ExtractedOrderItem]:
+        items: list[ExtractedOrderItem] = []
+        for raw_clause in _CLAUSE_SPLIT_RE.split(text):
+            clause = raw_clause.strip(" .!?")
+            while True:
+                updated = _LEADING_FILLER_RE.sub("", clause).strip(" .!?,")
+                if updated == clause:
+                    break
+                clause = updated
+            if not clause or len(clause) < 2:
+                continue
+
+            item = self._parse_clause(clause)
+            if item is not None:
+                items.append(item)
+        return items
+
+    def _parse_clause(self, clause: str) -> ExtractedOrderItem | None:
+        m_name_qty = _NAME_QTY_UNIT_RE.match(clause)
+        if m_name_qty:
+            qty = self._to_decimal(m_name_qty.group("qty"))
+            unit = m_name_qty.group("unit")
+            name = m_name_qty.group("name").strip()
+            if qty is not None and name:
+                return ExtractedOrderItem(
+                    mentioned_name=name,
+                    quantity=qty,
+                    unit=unit,
+                    source_excerpt=clause,
+                )
+
+        m_qty_unit = _QTY_UNIT_NAME_RE.match(clause)
+        if m_qty_unit and m_qty_unit.group("unit").lower() in _KNOWN_UNITS:
+            qty = self._to_decimal(m_qty_unit.group("qty"))
+            unit = m_qty_unit.group("unit")
+            name = m_qty_unit.group("name").strip()
+            if qty is not None and name:
+                return ExtractedOrderItem(
+                    mentioned_name=name,
+                    quantity=qty,
+                    unit=unit,
+                    source_excerpt=clause,
+                )
+
+        m_qty_only = _QTY_NAME_NO_UNIT_RE.match(clause)
+        if m_qty_only:
+            qty = self._to_decimal(m_qty_only.group("qty"))
+            name = m_qty_only.group("name").strip()
+            if qty is not None and name:
+                return ExtractedOrderItem(
+                    mentioned_name=name,
+                    quantity=qty,
+                    unit=None,
+                    unit_unclear=True,
+                    source_excerpt=clause,
+                )
+
+        # No quantity/unit detected: keep item flagged with quantity_unclear if product-like
+        if len(clause.split()) <= 5 and not any(
+            q in clause.lower() for q in ("jam berapa", "buka", "selamat", "terima kasih")
+        ):
+            return ExtractedOrderItem(
+                mentioned_name=clause,
+                quantity=None,
+                unit=None,
+                quantity_unclear=True,
+                unit_unclear=True,
+                source_excerpt=clause,
+            )
+        return None
+
+    def _to_decimal(self, value: str) -> Decimal | None:
+        try:
+            parsed = Decimal(value.replace(",", "."))
+            return parsed if parsed > 0 else None
+        except InvalidOperation:
+            return None

@@ -279,41 +279,41 @@ export default function CustomersPage() {
         />
 
         {actionMessage && (
-          <div className="rounded-xl border border-success-200 bg-success-50 px-3.5 py-2.5 text-xs text-success-800">
+          <div className="rounded-xl border border-divider bg-content1 px-3.5 py-2.5 text-xs text-default-600">
             {actionMessage}
           </div>
         )}
         {actionError && (
-          <div className="rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-2.5 text-xs text-danger-700">
+          <div className="rounded-xl border border-divider bg-content1 px-3.5 py-2.5 text-xs text-default-600">
             {actionError}
           </div>
         )}
 
         {loading && customers.length === 0 ? (
-          <LoadingState message="Loading customers…" />
+          <LoadingState message="Memuat pelanggan…" />
         ) : error ? (
           <ErrorState message={error} onRetry={loadCustomers} />
         ) : customers.length === 0 ? (
           <EmptyState
-            title="No customers found"
-            description="Import customer master data via CSV or adjust your search query."
+            title="Tidak ada pelanggan"
+            description="Impor data master pelanggan via CSV atau sesuaikan kueri pencarian."
           />
         ) : (
           <Table
             aria-label="Customers table"
             isStriped
             classNames={{
-              wrapper: "border border-divider shadow-sm bg-content1 rounded-2xl",
-              th: "bg-default-100/80 text-default-600 text-xs font-semibold",
+              wrapper: "border border-divider bg-content1 rounded-xl",
+              th: "bg-default-50 text-default-500 text-xs font-semibold",
             }}
           >
             <TableHeader>
-              <TableColumn>CODE</TableColumn>
-              <TableColumn>CUSTOMER NAME</TableColumn>
-              <TableColumn>WHATSAPP</TableColumn>
-              <TableColumn>DELIVERY ADDRESS</TableColumn>
-              <TableColumn>STATUS</TableColumn>
-              <TableColumn align="end">ACTION</TableColumn>
+              <TableColumn>Kode</TableColumn>
+              <TableColumn>Nama Pelanggan</TableColumn>
+              <TableColumn>WhatsApp</TableColumn>
+              <TableColumn>Alamat Pengiriman</TableColumn>
+              <TableColumn>Status</TableColumn>
+              <TableColumn align="end">Aksi</TableColumn>
             </TableHeader>
             <TableBody>
               {customers.map((cust) => (
@@ -348,7 +348,7 @@ export default function CustomersPage() {
                   <TableCell>
                     <div className="flex items-center gap-1">
                       <Button size="sm" variant="light" color="primary" onPress={() => openDetail(cust)}>
-                        Inspect
+                        Lihat
                       </Button>
                       {canManage && (
                         <>
@@ -500,12 +500,12 @@ export default function CustomersPage() {
               <ModalHeader className="flex items-center justify-between">
                 <div>
                   <p className="text-base font-semibold text-slate-900">
-                    {customerMode === "create" ? "Create Customer" : "Edit Customer"}
+                    {customerMode === "create" ? "Buat Pelanggan" : "Edit Pelanggan"}
                   </p>
                   <p className="text-xs text-slate-500">
                     {customerMode === "create"
-                      ? "Add a new B2B customer account manually."
-                      : "Update customer account details."}
+                      ? "Tambah akun pelanggan B2B baru secara manual."
+                      : "Perbarui detail akun pelanggan."}
                   </p>
                 </div>
               </ModalHeader>
@@ -514,7 +514,7 @@ export default function CustomersPage() {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="col-span-2 sm:col-span-1">
                       <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                        Customer Code
+                        Kode Pelanggan
                       </label>
                       <Input
                         value={ccCode}
@@ -540,7 +540,7 @@ export default function CustomersPage() {
                   </div>
                   <div className="space-y-2">
                     <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                      Customer Name
+                      Nama Pelanggan
                     </label>
                     <Input
                       value={ccName}
@@ -552,7 +552,7 @@ export default function CustomersPage() {
                   </div>
                   <div className="space-y-2">
                     <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                      WhatsApp Number
+                      Nomor WhatsApp
                     </label>
                     <Input
                       value={ccWhatsapp}
@@ -564,7 +564,7 @@ export default function CustomersPage() {
                   </div>
                   <div className="space-y-2">
                     <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                      Default Delivery Address
+                      Alamat Pengiriman Default
                     </label>
                     <Input
                       value={ccAddress}
@@ -578,7 +578,7 @@ export default function CustomersPage() {
               </ModalBody>
               <ModalFooter className="pt-4">
                 <Button variant="light" onPress={() => setCustomerModalOpen(false)}>
-                  Cancel
+                  Batal
                 </Button>
                 <Button
                   type="submit"
@@ -587,7 +587,7 @@ export default function CustomersPage() {
                   isDisabled={savingCustomer}
                   onPress={handleSaveCustomerSubmit}
                 >
-                  {customerMode === "create" ? "Create Customer" : "Save Changes"}
+                  {customerMode === "create" ? "Buat Pelanggan" : "Simpan Perubahan"}
                 </Button>
               </ModalFooter>
             </ModalContent>

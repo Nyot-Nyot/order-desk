@@ -46,6 +46,21 @@ class Settings(BaseSettings):
     quotation_validity_hours: int = 48
     auto_approve_max_total: Decimal = Decimal("5000000.00")
 
+    # UI Design System (Libadwaita / GNOME GTK4 inspired)
+    # 60:30:10 color principle: 60% neutral, 30% secondary neutral, 10% accent (hijau toko)
+    ui_primary_color: str = "#2E7D32"  # Hijau toko - primary accent
+    ui_primary_light: str = "#E8F5E9"  # Light tint for backgrounds
+    ui_neutral_bg: str = "#FAFAFA"     # 60% - Primary background
+    ui_neutral_surface: str = "#FFFFFF"  # Card surface
+    ui_neutral_border: str = "#E5E5E5"   # 6-10% opacity border
+    ui_neutral_text: str = "#333333"     # Primary text
+    ui_neutral_text_secondary: str = "#7A7A7A"  # Secondary text
+    ui_neutral_text_muted: str = "#A8A8A8"  # Muted text
+    ui_border_radius_sm: str = "8px"     # Controls
+    ui_border_radius_md: str = "12px"    # Cards
+    ui_border_radius_lg: str = "16px"    # Panels
+    ui_spacing_unit: str = "4px"         # Base grid unit
+
     # Sales Order Gateway (internal database or external ERP webhook)
     sales_order_gateway_mode: str = "internal"  # "internal" | "webhook"
     sales_order_webhook_url: str = ""

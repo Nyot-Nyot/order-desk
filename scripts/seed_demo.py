@@ -458,7 +458,15 @@ def seed_demo_data(db: Session) -> DemoSeedSummary:
                 unit=prod.selling_unit,
                 recorded_at=rec_at,
             )
-        elif not existing_orders or (sku != "PK010" and existing_rec.recorded_at < stale_cutoff):
+        elif not existing_orders or (
+            sku != "PK010"
+            and (
+                existing_rec.recorded_at
+                if existing_rec.recorded_at.tzinfo is not None
+                else existing_rec.recorded_at.replace(tzinfo=UTC)
+            )
+            < stale_cutoff
+        ):
             existing_rec.available_quantity = qty
             if not existing_orders:
                 existing_rec.reserved_quantity = Decimal("0")

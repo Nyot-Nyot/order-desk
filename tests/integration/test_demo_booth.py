@@ -109,6 +109,22 @@ def test_demo_reset_refreshes_stale_inventory_snapshots(
     assert "BR001" not in replies[0]
 
 
+def test_seed_demo_handles_naive_sqlite_recorded_at(db_session: Session) -> None:
+    """Re-seeding handles naive datetime values returned by SQLite inventory rows."""
+    from datetime import UTC, datetime, timedelta
+
+    from modules.inventory.infrastructure.models import InventoryRecordModel
+    from scripts.seed_demo import seed_demo_data
+
+    seed_demo_data(db_session)
+    naive_old = (datetime.now(UTC) - timedelta(hours=72)).replace(tzinfo=None)
+    db_session.query(InventoryRecordModel).update({"recorded_at": naive_old})
+    db_session.commit()
+
+    summary = seed_demo_data(db_session)
+    assert summary.inventory_records == 100
+
+
 def test_demo_endpoints_blocked_in_production(
     client: TestClient,
     db_session: Session,

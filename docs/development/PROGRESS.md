@@ -3,7 +3,8 @@
 ## Current Milestone
 
 - **Milestone:** Phase 12: Booth Demo Readiness, Human-Friendly UX, and Public Deployment
-- **Status:** In Progress
+- **Status:** Completed
+- **Live URLs:** Frontend [`https://orderdesk-web.vercel.app`](https://orderdesk-web.vercel.app) · Backend [`https://orderdesk-api-tau.vercel.app`](https://orderdesk-api-tau.vercel.app) (Vercel Hobby Free + Neon Postgres `orderdesk-db`)
 - **Analysis:** [`docs/development/PHASE12_ANALYSIS.md`](PHASE12_ANALYSIS.md)
 - **Runbooks:** [`docs/deployment/FREE_DEPLOYMENT.md`](../deployment/FREE_DEPLOYMENT.md) · [`docs/deployment/DEMO_GUIDE.md`](../deployment/DEMO_GUIDE.md)
 
@@ -28,14 +29,14 @@
   reset data demo aman, dan indikator status sistem (API/worker/bridge).
 
 ### C. Public deployment (gratis, langsung dideploy ke URL publik)
-- [ ] Task 7: Siapkan konfigurasi deploy backend gratis untuk demo (`render.yaml` / Docker profile Render Free + Supabase Postgres pooler, serta profil Oracle Always Free Docker Compose), lalu **deploy Backend FastAPI ke hosting gratis** (Render Free tanpa kartu kredit atau VPS gratis) + set env vars & DB migration hingga `/health/ready` aktif di URL publik.
-- [ ] Task 8: Konfigurasikan dan **deploy Frontend Next.js + HeroUI ke Vercel Hobby Free (atau Netlify Free)** yang terhubung ke URL Backend publik (`NEXT_PUBLIC_API_BASE_URL` + `CORS_ORIGINS`), tanpa meminta user men-deploy manual.
-- [ ] Task 9: Verifikasi end-to-end di URL publik live (frontend + backend): login, dashboard, simulasi WhatsApp masuk, order → quotation → konfirmasi → sales order; (opsional) WhatsApp bridge pairing bila dijalankan di VPS.
+- [x] Task 7: Siapkan konfigurasi deploy backend gratis untuk demo (`render.yaml` / Docker profile Render Free + Supabase Postgres pooler, serta profil Oracle Always Free Docker Compose), lalu **deploy Backend FastAPI ke hosting gratis** (Render Free tanpa kartu kredit atau VPS gratis) + set env vars & DB migration hingga `/health/ready` aktif di URL publik. *(Dideploy langsung tanpa kartu kredit ke Vercel Hobby Functions `https://orderdesk-api-tau.vercel.app` + Neon Postgres Free `orderdesk-db` dengan 6 migrasi PostgreSQL terpasang & `/health/ready` `200 OK`; `render.yaml` juga siap sebagai jalur alternatif.)*
+- [x] Task 8: Konfigurasikan dan **deploy Frontend Next.js + HeroUI ke Vercel Hobby Free (atau Netlify Free)** yang terhubung ke URL Backend publik (`NEXT_PUBLIC_API_BASE_URL` + `CORS_ORIGINS`), tanpa meminta user men-deploy manual. *(Live di `https://orderdesk-web.vercel.app` terhubung ke `https://orderdesk-api-tau.vercel.app/api/v1`.)*
+- [x] Task 9: Verifikasi end-to-end di URL publik live (frontend + backend): login, dashboard, simulasi WhatsApp masuk, order → quotation → konfirmasi → sales order; (opsional) WhatsApp bridge pairing bila dijalankan di VPS. *(Lulus di browser: login Owner, `Reset Data Demo`, `Order Lancar` bebas SKU/ORD-TASK, `Konfirmasi Setuju` → Sales Order `ORD-187F79C3`, `/conversations`, `/orders`, dan `/orders/[id]` tanpa error 4xx/5xx/CORS.)*
 
 ### D. Demo packaging
 - [x] Task 10: Kurasi seed/demo script "happy path" + skrip cadangan (ambigu/stok kurang)
   dengan pesan yang sudah manusiawi; update `DEMO_GUIDE.md`.
-- [ ] Task 11: Final verification + update `PROGRESS.md` / `REFLECTION.md`.
+- [x] Task 11: Final verification + update `PROGRESS.md` / `REFLECTION.md`.
 
 ## Completed Milestones
 
@@ -51,18 +52,16 @@
 - Phase 9: UI Polish & Operator Completeness (Tahap 1) — HeroUI theme/rendering fixed, all dashboard pages visually polished and verified in browser, live conversation polling + human-takeover release, manual order-draft/customer/product CRUD, automation policy persistence, user provisioning/role management, quotation print view, sales-order CSV export
 - Phase 10: Production Readiness & Live Operations (Tahap 2) — transactional outbox dispatcher, deterministic inventory reservation + ERP webhook gateway, auth refresh rotation + user provisioning sync, STT voice-note transcription, production Dockerfiles, structured correlation logging, `/health/ready` probe
 - Phase 11: Live Demo & Free Deployment Readiness (Tahap 3) — WhatsApp templates + 24h service-window policy + Meta error normalization, zero-cost WhatsApp Web bridge, PostgreSQL migration runner with Supabase compatibility shim, complete production stack (migrate/scheduler/caddy/healthchecks) with config preflight, free-tier deployment runbook + operational scripts, one-command demo runner + presenter guide
+- Phase 12: Booth Demo Readiness, Human-Friendly UX, and Public Deployment (Tahap 4) — human-friendly Indonesian customer & dashboard UX, Demo Booth simulator & reset, free zero-CC deployment on Vercel Hobby + Neon Postgres (`https://orderdesk-web.vercel.app` & `https://orderdesk-api-tau.vercel.app`), live E2E verified
 
 ## Pending Milestones (from TDD Section 20 & Product Completeness Roadmap)
 
-- [ ] Phase 12: Booth Demo Readiness, Human-Friendly UX, and Public Deployment (Tahap 4) — planned, see `docs/development/PHASE12_ANALYSIS.md`
+- (All 12 planned milestones completed)
 
 ## Known Blockers
 
-- **Redeploy backend dengan Neon Postgres & verifikasi E2E publik (Tasks 7–9) sedang diselesaikan:**
-  - Frontend sudah live di `https://orderdesk-web.vercel.app` dan backend awal live di `https://orderdesk-api-tau.vercel.app` (Vercel Hobby Free).
-  - Database **Neon Postgres Free (`orderdesk-db`)** sudah ter-provision dan seluruh 6 migrasi `supabase/migrations/*.sql` berhasil diterapkan; saat ini men-deploy ulang `orderdesk-api` agar terkoneksi penuh ke Neon Postgres sebelum verifikasi E2E final.
 - **WhatsApp real belum tervalidasi end-to-end.** Bridge butuh pairing HP nyata; Cloud API butuh kredensial Meta. Mode paling aman untuk booth: simulasi pesan WhatsApp (Demo Booth modal) di dashboard + (opsional) bridge.
-- Live external verification masih terbatas environment: Docker tidak tersedia di workstation ini; Redis/Meta/NVIDIA NIM nyata belum diuji end-to-end.
+- Live external verification masih terbatas environment: Docker lokal, Redis, Meta Cloud API, dan NVIDIA NIM nyata belum diuji end-to-end di deploy demo (mode `mock` aktif untuk stabilitas demo booth); `supabase_mcp` ke `jznbhhajjsdprkgtyuih` mengalami connection timeout sehingga deploy live menggunakan Neon Postgres Free.
 - Commit Phase 12 masih berada di local `main` (belum di-push ke `origin/main` sebelum diminta eksplisit oleh user).
 
 ## Notes

@@ -323,3 +323,36 @@ Status: Completed
 - Provision the free-tier accounts (Oracle Always Free VM, optional Supabase, optional Meta Business) and run `./deploy/bootstrap.sh` to validate the compose stack and the migration runner against a real PostgreSQL instance.
 - Pair a real phone with the bridge and run the full demo script from `docs/deployment/DEMO_GUIDE.md` once, to confirm the WhatsApp Web delivery path end-to-end.
 - Replace the WhatsApp Web bridge with the Meta Cloud API before inviting real customers; keep `WHATSAPP_TEMPLATE_*` configured so replies after the 24-hour window still go out.
+
+---
+
+## Milestone: Phase 12 — Booth Demo Readiness, Human-Friendly UX, and Public Deployment (Tahap 4)
+
+Status: Completed
+
+### Implemented
+- Tasks 1–3 (`modules/messaging/domain/customer_formatter.py`): Customer-facing Indonesian message formatter that removes internal `SKU` codes, `ORD-TASK-` quotation reference prefixes, and prompt-goal leaks; produces natural product-option clarifications, Rupiah quotations, sales-order confirmations, manager-approval acknowledgments, and warm onboarding prompts for unknown/conflicted numbers.
+- Tasks 4–5 (`frontend/src/`): Human-friendly Indonesian dashboard UX across login, overview, orders, order detail (with collapsible `"Detail Teknis"` toggle for SKUs/UUIDs/task codes), conversations, exceptions, approvals, customers, and products, backed by semantic HeroUI `StatusBadge` icons/labels and cleaned avatar initials (`BS`).
+- Task 6 (`modules/dashboard/`, `frontend/src/components/DemoBoothModal.tsx`): Demo Booth simulator modal with 4 preset scenarios (`Order Lancar`, `Produk Ambigu`, `Stok Sebagian`, `Konfirmasi Setuju`), safe `demo/reset` endpoint (403-guarded in `production`), and live System Status bar.
+- Tasks 7–8 (`pyproject.toml`, `.vercelignore`, `apps/api/main.py`, `shared/database/session.py`, `scripts/seed_demo.py`, `render.yaml`, `frontend/vercel.json`): Zero-credit-card live deployment of **both** FastAPI Backend (`https://orderdesk-api-tau.vercel.app`) and Next.js + HeroUI Frontend (`https://orderdesk-web.vercel.app`) on Vercel Hobby Free backed by shared **Neon Postgres Free** (`orderdesk-db`) with all 6 `supabase/migrations/*.sql` schemas + compatibility shim applied, `postgres://`/`postgresql://` -> `postgresql+psycopg://` driver normalization, `auth.users` FK shim seeding, and serverless cold-start auto-seed guard. Render Free (`render.yaml`) and Oracle Always Free profiles remain ready as documented alternatives.
+- Tasks 9–10 (`docs/deployment/DEMO_GUIDE.md`, `docs/deployment/FREE_DEPLOYMENT.md`): Updated presenter guide & free deployment docs; verified live E2E public flow on `https://orderdesk-web.vercel.app` (Owner login, `Reset Data Demo`, `Order Lancar` IDR quotation, `Konfirmasi Setuju` -> Sales Order `ORD-187F79C3`, `/conversations` polling, `/orders` & `/orders/[id]`) with zero 4xx/5xx/CORS errors.
+
+### Technical Decisions
+- **Vercel Hobby + Neon Postgres Free over SQLite `/tmp` on serverless.** Initial deployment with `sqlite:////tmp/orderdesk_demo.db` revealed split state across concurrent Vercel Fluid Compute instances (`Order Lancar` landed on instance A while `"Setuju"` and detail fetches hit instance B and returned 404). Provisioning Neon Postgres Free (`orderdesk-db` in `iad1` alongside Vercel Functions) and running `scripts.migrate` resolved split state immediately with zero credit card required.
+- **`_normalize_database_url` in `shared/database/session.py`.** Neon injects `postgresql://...` URLs which SQLAlchemy defaults to `psycopg2`, whereas `pyproject.toml` ships `psycopg[binary]` (v3). Normalizing `postgres://` and `postgresql://` to `postgresql+psycopg://` makes standard Postgres env vars work unchanged.
+- **Deterministic UUIDv5 for demo users & `auth.users` FK alignment.** `scripts/seed_demo.py` assigns `uuid5(NAMESPACE_DNS, f"orderdesk-demo:{email}")` and inserts/matches `auth.users` on PostgreSQL so `public.users.id -> auth.users(id)` FK passes cleanly under the migration compatibility shim and JWT tokens survive restarts.
+- **Customer-safe quotation reference stripping.** `_human_quotation_ref` strips `ORD-TASK-` before rendering `(Ref. Penawaran: ...)` in WhatsApp messages while keeping database identifiers untouched internally.
+
+### Discoveries
+- Naive vs UTC-aware `datetime` comparison in `scripts/seed_demo.py` raised `TypeError` when re-seeding SQLite `inventory_records`; normalized to UTC-aware before checking staleness.
+- Vercel CLI enforces Hobby team commit-author seat checks (`TEAM_ACCESS_REQUIRED`) once Marketplace integrations (`neon`) are attached; aligning local repo `git config user.email` (with user approval) unblocked clean production builds.
+- Latency from Jakarta to `iad1` made local remote seeding slow over hundreds of sequential `db.flush()` calls, whereas `_bootstrap_demo_database` running in-region (`iad1` -> `iad1`) seeded Neon Postgres cleanly on first readiness check.
+
+### Problems and Limitations
+- Supabase project `jznbhhajjsdprkgtyuih` experienced connection timeouts via `supabase_mcp` after waking from hibernation and lacked a populated `.env` DB password, so the live public demo uses Neon Postgres (`orderdesk-db`) with the identical `supabase/migrations/*.sql` schema.
+- Live demo runs with `AI_PROVIDER=mock` and `WHATSAPP_MODE=mock` (plus the interactive Demo Booth modal) for predictable booth reliability; real WhatsApp Web pairing or Meta Cloud API + NVIDIA NIM still require setting those credentials at runtime.
+- `NEXT_PUBLIC_API_BASE_URL` is baked into the Next.js build at deploy time, so changing the backend hostname requires redeploying `orderdesk-web`.
+
+### Follow-up
+- Optional next phase (`Phase 13` / UI polish): run `unslop` UI review & visual refinement pass on the dashboard pages as requested after Phase 12.
+- Push local `main` commits to `origin/main` when requested by the user.

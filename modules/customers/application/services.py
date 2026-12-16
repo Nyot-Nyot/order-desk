@@ -16,7 +16,12 @@ from modules.customers.domain.rules import (
 )
 from modules.customers.infrastructure.models import CustomerModel
 from modules.customers.infrastructure.repositories import CustomerRepository
-from shared.exceptions.errors import ConflictError, NotFoundError, ValidationAppError
+from shared.exceptions.errors import (
+    AuthorizationError,
+    ConflictError,
+    NotFoundError,
+    ValidationAppError,
+)
 
 REQUIRED_CUSTOMER_COLUMNS = frozenset({"customer_id", "customer_name", "whatsapp_number", "status"})
 
@@ -48,6 +53,8 @@ class DeletedCustomerResult:
     customer_code: str
     name: str
     whatsapp_number: str
+    forced: bool = False
+    deleted_counts: dict[str, int] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -288,41 +295,59 @@ class CustomerService:
         customer_id: UUID,
         *,
         actor_id: UUID | None = None,
+        force: bool = False,
+        allow_force: bool = False,
     ) -> DeletedCustomerResult:
-        """Permanently delete a customer that has no transactional history.
+        """Permanently delete a customer, optionally with its demo history.
 
         Customers referenced by orders, drafts, quotations, or sales orders
         are protected by RESTRICT foreign keys and by business audit needs:
-        deletion is refused with a friendly conflict explaining how many
-        records reference the customer, and operators should deactivate the
-        customer instead. Conversations are not a blocker — their FK is
-        SET NULL, so chat threads survive unlinked.
+        plain deletion is refused with a friendly conflict explaining how
+        many records reference the customer, and operators should deactivate
+        the customer instead. In non-production (demo) environments only,
+        ``force=True`` additionally deletes the customer's transactional
+        tree (orders, quotations, chats) so presenter test accounts can be
+        cleaned up — the same posture as the demo simulator/reset features.
+        Conversations alone never block a plain delete (FK is SET NULL).
         """
         customer = self.get_customer(str(customer_id))
         counts = self._repo.count_transaction_references(customer.id)
         blocking = {label: n for label, n in counts.items() if n > 0}
+        deleted_counts: dict[str, int] | None = None
         if blocking:
-            labels = {
-                "order_tasks": "order",
-                "order_drafts": "draft pesanan",
-                "quotations": "penawaran",
-                "sales_orders": "sales order",
-            }
-            detail = ", ".join(f"{blocking[k]} {labels[k]}" for k in sorted(blocking))
-            raise ConflictError(
-                code="CUSTOMER_HAS_HISTORY",
-                message=(
-                    f"Pelanggan '{customer.customer_code}' tidak bisa dihapus permanen "
-                    f"karena sudah memiliki riwayat transaksi ({detail}). "
-                    "Nonaktifkan pelanggan ini lewat Edit bila tidak ingin dipakai lagi."
-                ),
-            )
+            if force and not allow_force:
+                raise AuthorizationError(
+                    code="FORCE_DELETE_DEMO_ONLY",
+                    message=(
+                        "Hapus paksa beserta riwayat hanya tersedia di mode demo. "
+                        "Di production, pelanggan ber-riwayat hanya bisa dinonaktifkan."
+                    ),
+                )
+            if not force:
+                labels = {
+                    "order_tasks": "order",
+                    "order_drafts": "draft pesanan",
+                    "quotations": "penawaran",
+                    "sales_orders": "sales order",
+                }
+                detail = ", ".join(f"{blocking[k]} {labels[k]}" for k in sorted(blocking))
+                raise ConflictError(
+                    code="CUSTOMER_HAS_HISTORY",
+                    message=(
+                        f"Pelanggan '{customer.customer_code}' tidak bisa dihapus permanen "
+                        f"karena sudah memiliki riwayat transaksi ({detail}). "
+                        "Nonaktifkan pelanggan ini lewat Edit bila tidak ingin dipakai lagi."
+                    ),
+                )
+            deleted_counts = self._repo.delete_customer_tree(customer.id)
 
         result = DeletedCustomerResult(
             id=customer.id,
             customer_code=customer.customer_code,
             name=customer.name,
             whatsapp_number=customer.whatsapp_number,
+            forced=force and bool(deleted_counts),
+            deleted_counts=deleted_counts,
         )
         phone = customer.whatsapp_number
         self._repo.delete(customer)
@@ -341,6 +366,8 @@ class CustomerService:
                 "customer_id": str(result.id),
                 "name": result.name,
                 "whatsapp_number": result.whatsapp_number,
+                "forced": result.forced,
+                "deleted_counts": deleted_counts or {},
             },
         )
         self._db.commit()

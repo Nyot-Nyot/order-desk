@@ -391,9 +391,9 @@ export const api = {
       { method: "PATCH", token, body },
     ),
 
-  deleteCustomer: (token: string, customerId: string) =>
-    request<{ status: string; customer_id: string; customer_code: string }>(
-      `/customers/${customerId}`,
+  deleteCustomer: (token: string, customerId: string, force = false) =>
+    request<{ status: string; customer_id: string; customer_code: string; forced?: string }>(
+      `/customers/${customerId}${force ? "?force=true" : ""}`,
       { method: "DELETE", token },
     ),
 

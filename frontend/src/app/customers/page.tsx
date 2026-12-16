@@ -64,6 +64,8 @@ export default function CustomersPage() {
   const [ccAddress, setCcAddress] = useState("");
 
   const [deleteTarget, setDeleteTarget] = useState<CustomerRecord | null>(null);
+  const [forceTarget, setForceTarget] = useState<CustomerRecord | null>(null);
+  const [forceReason, setForceReason] = useState<string | null>(null);
   const [deletingCustomer, setDeletingCustomer] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -127,28 +129,39 @@ export default function CustomersPage() {
     void handleSaveCustomerSubmit();
   };
 
-  const handleDeleteCustomer = async () => {
-    if (!token || !deleteTarget) return;
+  const handleDeleteCustomer = async (force = false) => {
+    const target = force ? forceTarget : deleteTarget;
+    if (!token || !target) return;
     setDeletingCustomer(true);
     setActionError(null);
     setActionMessage(null);
     try {
-      const res = await api.deleteCustomer(token, deleteTarget.id);
+      const res = await api.deleteCustomer(token, target.id, force);
       setActionMessage(
-        `Pelanggan ${res.customer_code} berhasil dihapus permanen.`,
+        force
+          ? `Pelanggan ${res.customer_code} beserta riwayatnya berhasil dihapus permanen (mode demo).`
+          : `Pelanggan ${res.customer_code} berhasil dihapus permanen.`,
       );
-      if (selected?.id === deleteTarget.id) {
+      if (selected?.id === target.id) {
         setSelected(null);
         setCustomerOrders([]);
       }
       setDeleteTarget(null);
+      setForceTarget(null);
+      setForceReason(null);
       await loadCustomers();
     } catch (err) {
-      setActionError(
-        err instanceof ApiClientError
-          ? err.message
-          : "Gagal menghapus pelanggan. Coba lagi sebentar.",
-      );
+      if (!force && err instanceof ApiClientError && err.code === "CUSTOMER_HAS_HISTORY") {
+        // Demo cleanup path: offer the explicit force-delete confirmation.
+        setForceTarget(target);
+        setForceReason(err.message);
+      } else {
+        setActionError(
+          err instanceof ApiClientError
+            ? err.message
+            : "Gagal menghapus pelanggan. Coba lagi sebentar.",
+        );
+      }
       setDeleteTarget(null);
     } finally {
       setDeletingCustomer(false);
@@ -583,7 +596,7 @@ export default function CustomersPage() {
       <ConfirmDialog
         isOpen={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={handleDeleteCustomer}
+        onConfirm={() => void handleDeleteCustomer(false)}
         title="Hapus Pelanggan"
         description={
           deleteTarget
@@ -591,6 +604,24 @@ export default function CustomersPage() {
             : ""
         }
         confirmLabel="Ya, Hapus Permanen"
+        confirmColor="danger"
+        isLoading={deletingCustomer}
+      />
+
+      <ConfirmDialog
+        isOpen={forceTarget !== null}
+        onClose={() => {
+          setForceTarget(null);
+          setForceReason(null);
+        }}
+        onConfirm={() => void handleDeleteCustomer(true)}
+        title="Hapus Paksa Sekaligus Riwayatnya (Mode Demo)"
+        description={
+          forceTarget
+            ? `${forceReason ?? "Pelanggan ini memiliki riwayat transaksi."} Hapus paksa akan ikut menghapus seluruh order, penawaran, dan chat milik ${forceTarget.name} (${forceTarget.customer_code}) secara permanen. Tindakan ini tidak bisa dibatalkan.`
+            : ""
+        }
+        confirmLabel="Ya, Hapus Paksa"
         confirmColor="danger"
         isLoading={deletingCustomer}
       />

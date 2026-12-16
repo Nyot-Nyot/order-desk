@@ -19,6 +19,7 @@ from modules.customers.api.schemas import (
 from modules.customers.application.services import CustomerService
 from modules.customers.infrastructure.models import CustomerModel
 from modules.users.domain.entities import AuthenticatedUser
+from shared.config import get_settings
 from shared.database.session import get_db
 from shared.exceptions.errors import NotFoundError, ValidationAppError
 from shared.schemas.api import ApiResponse, PaginatedData, PaginatedMeta, ok
@@ -132,11 +133,15 @@ def delete_customer(
         AuthenticatedUser, Depends(require_permission(Permission.MANAGE_CUSTOMERS))
     ],
     db: Annotated[Session, Depends(get_db)],
+    force: Annotated[bool, Query()] = False,
 ) -> ApiResponse[dict[str, str]]:
-    """Permanently delete a customer without transactional history (Owner/Manager).
+    """Permanently delete a customer (Owner/Manager).
 
-    Customers with orders/quotations/sales orders are refused with
-    ``CUSTOMER_HAS_HISTORY`` (409); deactivate them via PATCH instead.
+    Plain deletes refuse customers with transactional history (409
+    ``CUSTOMER_HAS_HISTORY``). ``?force=true`` also deletes their history
+    tree, but is restricted to non-production demo environments so test
+    accounts can be cleaned up at a booth without enabling dangerous
+    deletes in production.
     """
     try:
         customer_uuid = UUID(customer_id)
@@ -144,12 +149,19 @@ def delete_customer(
         raise NotFoundError(
             code="CUSTOMER_NOT_FOUND", message=f"Customer '{customer_id}' was not found"
         ) from exc
-    result = CustomerService(db).delete_customer(customer_uuid, actor_id=current_user.id)
+    allow_force = get_settings().app_env.strip().lower() != "production"
+    result = CustomerService(db).delete_customer(
+        customer_uuid,
+        actor_id=current_user.id,
+        force=force,
+        allow_force=allow_force,
+    )
     return ok(
         {
             "status": "deleted",
             "customer_id": str(result.id),
             "customer_code": result.customer_code,
+            "forced": "true" if result.forced else "false",
         }
     )
 

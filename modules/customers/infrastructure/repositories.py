@@ -1,17 +1,29 @@
 """Customers repository operations."""
 
+from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import Delete, delete, func, or_, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
+from modules.approvals.infrastructure.models import ApprovalModel
+from modules.audit.infrastructure.models import AuditLogModel
+from modules.conversations.infrastructure.models import ConversationModel, MessageModel
 from modules.customers.infrastructure.models import CustomerModel
 from modules.orders.infrastructure.models import (
     OrderDraftModel,
+    OrderItemModel,
     OrderTaskModel,
+    SalesOrderItemModel,
     SalesOrderModel,
 )
-from modules.quotations.infrastructure.models import QuotationModel
+from modules.quotations.infrastructure.models import CustomerConfirmationModel, QuotationModel
+from modules.workflows.infrastructure.models import (
+    OutboxEventModel,
+    ToolExecutionModel,
+    WorkflowEventModel,
+)
 
 
 class CustomerRepository:
@@ -102,6 +114,130 @@ class CustomerRepository:
         """Delete a customer row (flushed; caller commits)."""
         self._db.delete(customer)
         self._db.flush()
+
+    def delete_customer_tree(self, customer_id: UUID) -> dict[str, int]:
+        """Delete every transactional row belonging to a customer (demo force-delete).
+
+        Order respects RESTRICT foreign keys: sales-order lines and sales
+        orders first, then confirmations/approvals/quotations, then chat
+        rows, then workflow rows, and finally tasks/drafts. Audit rows are
+        preserved with their order link detached (same pattern as demo reset).
+        Returns per-table deleted row counts. Caller deletes the customer
+        row itself and commits.
+        """
+        task_ids = (
+            select(OrderTaskModel.id)
+            .where(OrderTaskModel.__table__.c.customer_id == customer_id)
+            .subquery()
+        )
+        quotation_ids = (
+            select(QuotationModel.id)
+            .where(QuotationModel.__table__.c.customer_id == customer_id)
+            .subquery()
+        )
+        sales_order_ids = (
+            select(SalesOrderModel.id)
+            .where(SalesOrderModel.__table__.c.customer_id == customer_id)
+            .subquery()
+        )
+        draft_ids = (
+            select(OrderDraftModel.id)
+            .where(OrderDraftModel.__table__.c.customer_id == customer_id)
+            .subquery()
+        )
+        conversation_ids = (
+            select(ConversationModel.id)
+            .where(ConversationModel.customer_id == customer_id)
+            .subquery()
+        )
+
+        counts: dict[str, int] = {}
+
+        def _delete(label: str, stmt: Delete) -> None:
+            result = cast("CursorResult[Any]", self._db.execute(stmt))
+            counts[label] = int(result.rowcount or 0)
+
+        self._db.execute(
+            update(AuditLogModel)
+            .where(AuditLogModel.order_task_id.in_(select(task_ids.c.id)))
+            .values(order_task_id=None)
+        )
+        _delete(
+            "sales_order_items",
+            delete(SalesOrderItemModel).where(
+                SalesOrderItemModel.sales_order_id.in_(select(sales_order_ids.c.id))
+            ),
+        )
+        _delete(
+            "sales_orders",
+            delete(SalesOrderModel).where(SalesOrderModel.__table__.c.customer_id == customer_id),
+        )
+        _delete(
+            "customer_confirmations",
+            delete(CustomerConfirmationModel).where(
+                or_(
+                    CustomerConfirmationModel.order_task_id.in_(select(task_ids.c.id)),
+                    CustomerConfirmationModel.quotation_id.in_(select(quotation_ids.c.id)),
+                )
+            ),
+        )
+        _delete(
+            "approvals",
+            delete(ApprovalModel).where(
+                ApprovalModel.order_task_id.in_(select(task_ids.c.id))
+            ),
+        )
+        _delete(
+            "quotations",
+            delete(QuotationModel).where(QuotationModel.__table__.c.customer_id == customer_id),
+        )
+        _delete(
+            "messages",
+            delete(MessageModel).where(
+                MessageModel.conversation_id.in_(select(conversation_ids.c.id))
+            ),
+        )
+        _delete(
+            "conversations",
+            delete(ConversationModel).where(ConversationModel.customer_id == customer_id),
+        )
+        _delete(
+            "workflow_events",
+            delete(WorkflowEventModel).where(
+                WorkflowEventModel.order_task_id.in_(select(task_ids.c.id))
+            ),
+        )
+        _delete(
+            "tool_executions",
+            delete(ToolExecutionModel).where(
+                ToolExecutionModel.order_task_id.in_(select(task_ids.c.id))
+            ),
+        )
+        _delete(
+            "outbox_events",
+            delete(OutboxEventModel).where(
+                OutboxEventModel.order_task_id.in_(select(task_ids.c.id))
+            ),
+        )
+        _delete(
+            "order_items",
+            delete(OrderItemModel).where(
+                OrderItemModel.order_draft_id.in_(select(draft_ids.c.id))
+            ),
+        )
+        _delete(
+            "order_drafts",
+            delete(OrderDraftModel).where(
+                OrderDraftModel.__table__.c.customer_id == customer_id
+            ),
+        )
+        _delete(
+            "order_tasks",
+            delete(OrderTaskModel).where(
+                OrderTaskModel.__table__.c.customer_id == customer_id
+            ),
+        )
+        return counts
 
     def mark_whatsapp_conflict(self, normalized_number: str, has_conflict: bool) -> None:
         """Synchronize whatsapp_conflict flag across all rows sharing a number."""

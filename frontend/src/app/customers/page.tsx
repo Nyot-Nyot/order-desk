@@ -18,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@heroui/react";
-import { AlertTriangle, RefreshCw, Search, Upload } from "lucide-react";
+import { AlertTriangle, Plus, RefreshCw, Search, Upload } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -26,7 +26,11 @@ import { api, ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
 import { hasPermission } from "@/lib/rbac";
-import type { CustomerImportResult, CustomerRecord, OrderTask } from "@/types/api";
+import type {
+  CustomerImportResult,
+  CustomerRecord,
+  OrderTask,
+} from "@/types/api";
 
 export default function CustomersPage() {
   const { token, user } = useAuth();
@@ -46,6 +50,76 @@ export default function CustomersPage() {
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<CustomerImportResult | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+
+  const [customerModalOpen, setCustomerModalOpen] = useState(false);
+  const [customerMode, setCustomerMode] = useState<"create" | "edit">("create");
+  const [editingCustomer, setEditingCustomer] = useState<CustomerRecord | null>(null);
+  const [savingCustomer, setSavingCustomer] = useState(false);
+  const [customerError, setCustomerError] = useState<string | null>(null);
+  const [ccCode, setCcCode] = useState("");
+  const [ccName, setCcName] = useState("");
+  const [ccWhatsapp, setCcWhatsapp] = useState("");
+  const [ccStatus, setCcStatus] = useState("active");
+  const [ccAddress, setCcAddress] = useState("");
+
+  const openCreateCustomer = () => {
+    setCustomerMode("create");
+    setEditingCustomer(null);
+    setCustomerError(null);
+    setCcCode("");
+    setCcName("");
+    setCcWhatsapp("");
+    setCcStatus("active");
+    setCcAddress("");
+    setCustomerModalOpen(true);
+  };
+
+  const openEditCustomer = (cust: CustomerRecord) => {
+    setCustomerMode("edit");
+    setEditingCustomer(cust);
+    setCustomerError(null);
+    setCcCode(cust.customer_code);
+    setCcName(cust.name);
+    setCcWhatsapp(cust.whatsapp_number);
+    setCcStatus(cust.status);
+    setCcAddress(cust.default_delivery_address ?? "");
+    setCustomerModalOpen(true);
+  };
+
+  const handleSaveCustomerSubmit = async () => {
+    if (!token) return;
+    setSavingCustomer(true);
+    setCustomerError(null);
+    try {
+      if (customerMode === "create") {
+        await api.createCustomer(token, {
+          customer_code: ccCode.trim(),
+          name: ccName.trim(),
+          whatsapp_number: ccWhatsapp.trim(),
+          status: ccStatus,
+          default_delivery_address: ccAddress.trim() || undefined,
+        });
+      } else if (editingCustomer) {
+        await api.updateCustomer(token, editingCustomer.id, {
+          name: ccName.trim() || undefined,
+          whatsapp_number: ccWhatsapp.trim() || undefined,
+          status: ccStatus,
+          default_delivery_address: ccAddress.trim() || undefined,
+        });
+      }
+      setCustomerModalOpen(false);
+      await loadCustomers();
+    } catch (err) {
+      setCustomerError(err instanceof ApiClientError ? err.message : "Failed to save customer");
+    } finally {
+      setSavingCustomer(false);
+    }
+  };
+
+  const handleSaveCustomer = (e: React.FormEvent) => {
+    e.preventDefault();
+    void handleSaveCustomerSubmit();
+  };
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search.trim()), 250);
@@ -106,20 +180,31 @@ export default function CustomersPage() {
       actions={
         <div className="flex items-center gap-2">
           {canManage && (
-            <Button
-              size="sm"
-              color="primary"
-              variant="flat"
-              startContent={<Upload className="h-3.5 w-3.5" />}
-              onPress={() => {
-                setImportResult(null);
-                setImportError(null);
-                setCsvFile(null);
-                setImportOpen(true);
-              }}
-            >
-              Import CSV
-            </Button>
+            <>
+              <Button
+                size="sm"
+                color="primary"
+                variant="flat"
+                startContent={<Plus className="h-3.5 w-3.5" />}
+                onPress={openCreateCustomer}
+              >
+                Create Customer
+              </Button>
+              <Button
+                size="sm"
+                color="primary"
+                variant="flat"
+                startContent={<Upload className="h-3.5 w-3.5" />}
+                onPress={() => {
+                  setImportResult(null);
+                  setImportError(null);
+                  setCsvFile(null);
+                  setImportOpen(true);
+                }}
+              >
+                Import CSV
+              </Button>
+            </>
           )}
           <Button
             size="sm"
@@ -203,9 +288,16 @@ export default function CustomersPage() {
                     <StatusBadge status={cust.status} />
                   </TableCell>
                   <TableCell>
-                    <Button size="sm" variant="light" color="primary" onPress={() => openDetail(cust)}>
-                      Inspect
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button size="sm" variant="light" color="primary" onPress={() => openDetail(cust)}>
+                        Inspect
+                      </Button>
+                      {canManage && (
+                        <Button size="sm" variant="light" color="primary" onPress={() => openEditCustomer(cust)}>
+                          Edit
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -323,6 +415,110 @@ export default function CustomersPage() {
           </ModalFooter>
         </ModalContent>
       </Modal>
+
+          {customerError && (
+            <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              {customerError}
+            </div>
+          )}
+
+          <Modal isOpen={customerModalOpen} onClose={() => setCustomerModalOpen(false)} size="md">
+            <ModalContent>
+              <ModalHeader className="flex items-center justify-between">
+                <div>
+                  <p className="text-base font-semibold text-slate-900">
+                    {customerMode === "create" ? "Create Customer" : "Edit Customer"}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {customerMode === "create"
+                      ? "Add a new B2B customer account manually."
+                      : "Update customer account details."}
+                  </p>
+                </div>
+              </ModalHeader>
+              <ModalBody className="space-y-4 p-5">
+                <form onSubmit={handleSaveCustomer} className="space-y-4">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                        Customer Code
+                      </label>
+                      <Input
+                        value={ccCode}
+                        onValueChange={setCcCode}
+                        placeholder="e.g. CUST-001"
+                        size="sm"
+                        variant="bordered"
+                        disabled={customerMode === "edit"}
+                      />
+                    </div>
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                        Status
+                      </label>
+                      <Input
+                        value={ccStatus}
+                        onValueChange={setCcStatus}
+                        placeholder="active"
+                        size="sm"
+                        variant="bordered"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                      Customer Name
+                    </label>
+                    <Input
+                      value={ccName}
+                      onValueChange={setCcName}
+                      placeholder="e.g. PT Mitra Abadi"
+                      size="sm"
+                      variant="bordered"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                      WhatsApp Number
+                    </label>
+                    <Input
+                      value={ccWhatsapp}
+                      onValueChange={setCcWhatsapp}
+                      placeholder="+62 81234567890"
+                      size="sm"
+                      variant="bordered"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                      Default Delivery Address
+                    </label>
+                    <Input
+                      value={ccAddress}
+                      onValueChange={setCcAddress}
+                      placeholder="Jl. Raya No. 1, Jakarta"
+                      size="sm"
+                      variant="bordered"
+                    />
+                  </div>
+                </form>
+              </ModalBody>
+              <ModalFooter className="pt-4">
+                <Button variant="light" onPress={() => setCustomerModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  color="primary"
+                  isLoading={savingCustomer}
+                  isDisabled={savingCustomer}
+                  onPress={handleSaveCustomerSubmit}
+                >
+                  {customerMode === "create" ? "Create Customer" : "Save Changes"}
+                </Button>
+              </ModalFooter>
+            </ModalContent>
+          </Modal>
     </AppShell>
   );
 }

@@ -14,7 +14,7 @@ from modules.customers.domain.rules import (
 )
 from modules.customers.infrastructure.models import CustomerModel
 from modules.customers.infrastructure.repositories import CustomerRepository
-from shared.exceptions.errors import NotFoundError, ValidationAppError
+from shared.exceptions.errors import ConflictError, NotFoundError, ValidationAppError
 
 REQUIRED_CUSTOMER_COLUMNS = frozenset({"customer_id", "customer_name", "whatsapp_number", "status"})
 
@@ -185,3 +185,88 @@ class CustomerService:
             conflicts=conflicts,
             errors=errors,
         )
+
+    def create_customer(
+        self,
+        *,
+        customer_code: str,
+        name: str,
+        whatsapp_number: str,
+        status: str = "active",
+        default_delivery_address: str | None = None,
+    ) -> CustomerModel:
+        """Create a single customer account with normalized WhatsApp number."""
+        cleaned_code = customer_code.strip()
+        cleaned_name = name.strip()
+        if not cleaned_code or not cleaned_name:
+            raise ValidationAppError(
+                code="INVALID_CUSTOMER_INPUT",
+                message="customer_code and name are required",
+            )
+
+        if self._repo.get_by_code(cleaned_code) is not None:
+            raise ConflictError(
+                code="DUPLICATE_CUSTOMER_CODE",
+                message=f"Customer code '{cleaned_code}' already exists",
+            )
+
+        normalized_phone = normalize_whatsapp_number(whatsapp_number)
+
+        existing_with_phone = self._repo.find_by_whatsapp(normalized_phone)
+        has_conflict = len(existing_with_phone) > 0
+
+        customer = self._repo.create(
+            CustomerModel(
+                customer_code=cleaned_code,
+                name=cleaned_name,
+                whatsapp_number=normalized_phone,
+                whatsapp_conflict=has_conflict,
+                status=status,
+                default_delivery_address=default_delivery_address,
+            )
+        )
+        self._db.commit()
+
+        if has_conflict:
+            for number in {normalized_phone}:
+                self._repo.mark_whatsapp_conflict(number, True)
+            self._db.commit()
+
+        return customer
+
+    def update_customer(
+        self,
+        customer_id: UUID,
+        *,
+        name: str | None = None,
+        whatsapp_number: str | None = None,
+        status: str | None = None,
+        default_delivery_address: str | None = None,
+    ) -> CustomerModel:
+        """Update fields of an existing customer account."""
+        customer = self.get_customer(str(customer_id))
+
+        if name is not None:
+            cleaned_name = name.strip()
+            if not cleaned_name:
+                raise ValidationAppError(
+                    code="INVALID_CUSTOMER_INPUT",
+                    message="Customer name cannot be empty",
+                )
+            customer.name = cleaned_name
+
+        if whatsapp_number is not None:
+            normalized_phone = normalize_whatsapp_number(whatsapp_number)
+            existing_with_phone = self._repo.find_by_whatsapp(normalized_phone)
+            conflicts_with_other = any(m.id != customer.id for m in existing_with_phone)
+            customer.whatsapp_number = normalized_phone
+            customer.whatsapp_conflict = conflicts_with_other or bool(existing_with_phone)
+
+        if status is not None:
+            customer.status = status
+
+        if default_delivery_address is not None:
+            customer.default_delivery_address = default_delivery_address or None
+
+        self._db.commit()
+        return customer

@@ -328,8 +328,90 @@ export interface CustomerImportResult {
   errors: Array<{ row_number: number; customer_code: string | null; reason: string }>;
 }
 
+export interface CreateCustomerRequest {
+  customer_code: string;
+  name: string;
+  whatsapp_number: string;
+  status?: string;
+  default_delivery_address?: string | null;
+}
+
+export interface UpdateCustomerRequest {
+  name?: string;
+  whatsapp_number?: string;
+  status?: string;
+  default_delivery_address?: string | null;
+}
+
 export interface ProductImportResult {
   created: number;
   rejected: number;
   errors: Array<{ row_number: number; sku: string | null; reason: string }>;
+}
+
+export interface AutomationPolicyOut {
+  id: string;
+  policy_key: string;
+  policy_value: Record<string, unknown>;
+  description: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UpdateAutomationPolicyRequest {
+  policy_value?: Record<string, unknown>;
+  description?: string | null;
+  is_active?: boolean;
+}
+
+export interface UserOut {
+  id: string;
+  email: string;
+  full_name: string;
+  role: Role;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UpdateUserRoleRequest {
+  role: Role;
+}
+
+export interface UpdateUserRoleResponse {
+  user: UserOut;
+}
+
+export interface CreateProductRequest {
+  sku: string;
+  name: string;
+  brand?: string | null;
+  description?: string | null;
+  base_unit: string;
+  selling_unit: string;
+  status?: string;
+}
+
+export interface UpdateProductRequest {
+  name?: string;
+  brand?: string | null;
+  description?: string | null;
+  base_unit?: string;
+  selling_unit?: string;
+  status?: string;
+}
+
+export interface OrderItemInput {
+  product_query: string;
+  sku?: string | null;
+  quantity: number;
+  unit: string;
+}
+
+export interface CreateOrderDraftRequest {
+  customer_identifier?: string | null;
+  whatsapp_number?: string | null;
+  delivery_address?: string | null;
+  items: OrderItemInput[];
 }

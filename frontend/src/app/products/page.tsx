@@ -64,6 +64,86 @@ export default function ProductsPage() {
   const [importResult, setImportResult] = useState<ProductImportResult | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
 
+  const [productModalOpen, setProductModalOpen] = useState(false);
+  const [productMode, setProductMode] = useState<"create" | "edit">("create");
+  const [editingProduct, setEditingProduct] = useState<ProductRecord | null>(null);
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [productError, setProductError] = useState<string | null>(null);
+  const [pcSku, setPcSku] = useState("");
+  const [pcName, setPcName] = useState("");
+  const [pcBrand, setPcBrand] = useState("");
+  const [pcDescription, setPcDescription] = useState("");
+  const [pcBaseUnit, setPcBaseUnit] = useState("");
+  const [pcSellingUnit, setPcSellingUnit] = useState("");
+  const [pcStatus, setPcStatus] = useState("active");
+
+  const openCreateProduct = () => {
+    setProductMode("create");
+    setEditingProduct(null);
+    setProductError(null);
+    setPcSku("");
+    setPcName("");
+    setPcBrand("");
+    setPcDescription("");
+    setPcBaseUnit("");
+    setPcSellingUnit("");
+    setPcStatus("active");
+    setProductModalOpen(true);
+  };
+
+  const openEditProduct = (prod: ProductRecord) => {
+    setProductMode("edit");
+    setEditingProduct(prod);
+    setProductError(null);
+    setPcSku(prod.sku);
+    setPcName(prod.name);
+    setPcBrand(prod.brand ?? "");
+    setPcDescription(prod.description ?? "");
+    setPcBaseUnit(prod.base_unit);
+    setPcSellingUnit(prod.selling_unit);
+    setPcStatus(prod.status);
+    setProductModalOpen(true);
+  };
+
+  const handleSaveProductSubmit = async () => {
+    if (!token) return;
+    setSavingProduct(true);
+    setProductError(null);
+    try {
+      if (productMode === "create") {
+        await api.createProduct(token, {
+          sku: pcSku.trim(),
+          name: pcName.trim(),
+          brand: pcBrand.trim() || undefined,
+          description: pcDescription.trim() || undefined,
+          base_unit: pcBaseUnit.trim(),
+          selling_unit: pcSellingUnit.trim(),
+          status: pcStatus,
+        });
+      } else if (editingProduct) {
+        await api.updateProduct(token, editingProduct.id, {
+          name: pcName.trim() || undefined,
+          brand: pcBrand.trim() || undefined,
+          description: pcDescription.trim() || undefined,
+          base_unit: pcBaseUnit.trim() || undefined,
+          selling_unit: pcSellingUnit.trim() || undefined,
+          status: pcStatus,
+        });
+      }
+      setProductModalOpen(false);
+      await loadProducts();
+    } catch (err) {
+      setProductError(err instanceof ApiClientError ? err.message : "Failed to save product");
+    } finally {
+      setSavingProduct(false);
+    }
+  };
+
+  const handleSaveProduct = (e: React.FormEvent) => {
+    e.preventDefault();
+    void handleSaveProductSubmit();
+  };
+
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search.trim()), 250);
     return () => clearTimeout(t);
@@ -163,20 +243,31 @@ export default function ProductsPage() {
       actions={
         <div className="flex items-center gap-2">
           {canManage && (
-            <Button
-              size="sm"
-              color="primary"
-              variant="flat"
-              startContent={<Upload className="h-3.5 w-3.5" />}
-              onPress={() => {
-                setImportResult(null);
-                setImportError(null);
-                setCsvFile(null);
-                setImportOpen(true);
-              }}
-            >
-              Import CSV
-            </Button>
+            <>
+              <Button
+                size="sm"
+                color="primary"
+                variant="flat"
+                startContent={<Plus className="h-3.5 w-3.5" />}
+                onPress={openCreateProduct}
+              >
+                Create Product
+              </Button>
+              <Button
+                size="sm"
+                color="primary"
+                variant="flat"
+                startContent={<Upload className="h-3.5 w-3.5" />}
+                onPress={() => {
+                  setImportResult(null);
+                  setImportError(null);
+                  setCsvFile(null);
+                  setImportOpen(true);
+                }}
+              >
+                Import CSV
+              </Button>
+            </>
           )}
           <Button
             size="sm"
@@ -315,9 +406,16 @@ export default function ProductsPage() {
                     <StatusBadge status={prod.status} />
                   </TableCell>
                   <TableCell>
-                    <Button size="sm" variant="light" color="primary" onPress={() => openDetail(prod)}>
-                      Aliases &amp; Units
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button size="sm" variant="light" color="primary" onPress={() => openDetail(prod)}>
+                        Aliases &amp; Units
+                      </Button>
+                      {canManage && (
+                        <Button size="sm" variant="light" color="primary" onPress={() => openEditProduct(prod)}>
+                          Edit
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -469,6 +567,136 @@ export default function ProductsPage() {
           </ModalFooter>
         </ModalContent>
       </Modal>
+
+          {productError && (
+            <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              {productError}
+            </div>
+          )}
+
+          <Modal isOpen={productModalOpen} onClose={() => setProductModalOpen(false)} size="md">
+            <ModalContent>
+              <ModalHeader className="flex items-center justify-between">
+                <div>
+                  <p className="text-base font-semibold text-slate-900">
+                    {productMode === "create" ? "Create Product" : "Edit Product"}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {productMode === "create"
+                      ? "Add a new SKU to the authoritative catalog manually."
+                      : "Update catalog product details."}
+                  </p>
+                </div>
+              </ModalHeader>
+              <ModalBody className="space-y-4 p-5">
+                <form onSubmit={handleSaveProduct} className="space-y-4">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                        SKU
+                      </label>
+                      <Input
+                        value={pcSku}
+                        onValueChange={setPcSku}
+                        placeholder="e.g. SKU-001"
+                        size="sm"
+                        variant="bordered"
+                        disabled={productMode === "edit"}
+                      />
+                    </div>
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                        Status
+                      </label>
+                      <Input
+                        value={pcStatus}
+                        onValueChange={setPcStatus}
+                        placeholder="active"
+                        size="sm"
+                        variant="bordered"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                      Product Name
+                    </label>
+                    <Input
+                      value={pcName}
+                      onValueChange={setPcName}
+                      placeholder="e.g. Minyak Goreng 1 Liter"
+                      size="sm"
+                      variant="bordered"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                        Base Unit
+                      </label>
+                      <Input
+                        value={pcBaseUnit}
+                        onValueChange={setPcBaseUnit}
+                        placeholder="pcs"
+                        size="sm"
+                        variant="bordered"
+                      />
+                    </div>
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                        Selling Unit
+                      </label>
+                      <Input
+                        value={pcSellingUnit}
+                        onValueChange={setPcSellingUnit}
+                        placeholder="box"
+                        size="sm"
+                        variant="bordered"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                      Brand
+                    </label>
+                    <Input
+                      value={pcBrand}
+                      onValueChange={setPcBrand}
+                      placeholder="e.g. Bimoli"
+                      size="sm"
+                      variant="bordered"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                      Description
+                    </label>
+                    <Input
+                      value={pcDescription}
+                      onValueChange={setPcDescription}
+                      placeholder="Optional product description"
+                      size="sm"
+                      variant="bordered"
+                    />
+                  </div>
+                </form>
+              </ModalBody>
+              <ModalFooter className="pt-4">
+                <Button variant="light" onPress={() => setProductModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  color="primary"
+                  isLoading={savingProduct}
+                  isDisabled={savingProduct}
+                  onPress={handleSaveProductSubmit}
+                >
+                  {productMode === "create" ? "Create Product" : "Save Changes"}
+                </Button>
+              </ModalFooter>
+            </ModalContent>
+          </Modal>
     </AppShell>
   );
 }

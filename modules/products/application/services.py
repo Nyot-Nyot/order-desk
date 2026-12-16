@@ -492,3 +492,99 @@ class ProductService:
 
         self._db.commit()
         return ProductImportResult(created=created, rejected=len(errors), errors=errors)
+
+    def create_product(
+        self,
+        *,
+        sku: str,
+        name: str,
+        brand: str | None = None,
+        description: str | None = None,
+        base_unit: str,
+        selling_unit: str,
+        status: str = "active",
+    ) -> ProductModel:
+        """Create a single catalog product with normalized units."""
+        cleaned_sku = sku.strip()
+        cleaned_name = name.strip()
+        if not cleaned_sku or not cleaned_name:
+            raise ValidationAppError(
+                code="INVALID_PRODUCT_INPUT",
+                message="sku and name are required",
+            )
+
+        if self._repo.get_by_sku(cleaned_sku) is not None:
+            raise ConflictError(
+                code="DUPLICATE_SKU",
+                message=f"SKU '{cleaned_sku}' already exists",
+            )
+
+        try:
+            status_val = ProductStatus(status)
+        except ValueError as exc:
+            raise ValidationAppError(
+                code="INVALID_PRODUCT_STATUS",
+                message=f"Invalid product_status '{status}': {exc}",
+            ) from exc
+
+        product = self._repo.create(
+            ProductModel(
+                sku=cleaned_sku,
+                name=cleaned_name,
+                brand=brand.strip() if brand else None,
+                description=description.strip() if description else None,
+                base_unit=normalize_unit(base_unit),
+                selling_unit=normalize_unit(selling_unit),
+                status=status_val.value,
+            )
+        )
+        self._db.commit()
+        return product
+
+    def update_product(
+        self,
+        product_id: UUID,
+        *,
+        name: str | None = None,
+        brand: str | None = None,
+        description: str | None = None,
+        base_unit: str | None = None,
+        selling_unit: str | None = None,
+        status: str | None = None,
+    ) -> ProductModel:
+        """Update fields of an existing catalog product."""
+        product = self.get_product(str(product_id))
+
+        if name is not None:
+            cleaned_name = name.strip()
+            if not cleaned_name:
+                raise ValidationAppError(
+                    code="INVALID_PRODUCT_INPUT",
+                    message="Product name cannot be empty",
+                )
+            product.name = cleaned_name
+
+        if brand is not None:
+            product.brand = brand.strip() or None
+
+        if description is not None:
+            product.description = description.strip() or None
+
+        if base_unit is not None:
+            product.base_unit = normalize_unit(base_unit)
+
+        if selling_unit is not None:
+            product.selling_unit = normalize_unit(selling_unit)
+
+        if status is not None:
+            try:
+                status_val = ProductStatus(status)
+            except ValueError as exc:
+                raise ValidationAppError(
+                    code="INVALID_PRODUCT_STATUS",
+                    message=f"Invalid product_status '{status}': {exc}",
+                ) from exc
+            product.status = status_val.value
+
+        self._db.commit()
+        return product

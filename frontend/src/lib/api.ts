@@ -2,9 +2,13 @@ import type {
   ActivityItem,
   ApiResponse,
   ApprovalItem,
+  AutomationPolicyOut,
   ConversationDetail,
   ConversationMessage,
   ConversationSummary,
+  CreateCustomerRequest,
+  CreateOrderDraftRequest,
+  CreateProductRequest,
   CustomerImportResult,
   CustomerRecord,
   DashboardSummary,
@@ -19,6 +23,12 @@ import type {
   SalesOrder,
   TimelineEntry,
   UnitConversionRecord,
+  UpdateAutomationPolicyRequest,
+  UpdateCustomerRequest,
+  UpdateProductRequest,
+  UpdateUserRoleRequest,
+  UpdateUserRoleResponse,
+  UserOut,
   UserProfile,
 } from "@/types/api";
 
@@ -141,8 +151,31 @@ export const api = {
   getOrderQuotations: (token: string, orderId: string) =>
     request<Quotation[]>(`/orders/${orderId}/quotations`, { token }),
 
+  getQuotation: (token: string, quotationId: string) =>
+    request<Quotation>(`/quotations/${quotationId}`, { token }),
+
   getOrderSalesOrder: (token: string, orderId: string) =>
     request<SalesOrder>(`/orders/${orderId}/sales-order`, { token }),
+
+  createOrderDraft: (token: string, body: CreateOrderDraftRequest) =>
+    request<OrderTask>("/orders/drafts", { method: "POST", token, body }),
+
+  exportSalesOrdersCsv: (token: string) =>
+    fetch(`${API_BASE_URL}/orders/sales-orders/export`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    }).then(async (res) => {
+      if (!res.ok) {
+        const text = await res.text();
+        throw new ApiClientError(
+          "API_ERROR",
+          `Sales order export failed (${res.status})`,
+          res.status,
+          text,
+        );
+      }
+      return res.text();
+    }),
 
   updateOrderDraft: (
     token: string,
@@ -255,6 +288,15 @@ export const api = {
     });
   },
 
+  createCustomer: (token: string, body: CreateCustomerRequest) =>
+    request<{ customer: CustomerRecord }>("/customers", { method: "POST", token, body }),
+
+  updateCustomer: (token: string, customerId: string, body: UpdateCustomerRequest) =>
+    request<{ customer: CustomerRecord }>(
+      `/customers/${customerId}`,
+      { method: "PATCH", token, body },
+    ),
+
   listProducts: (token: string, params: { search?: string; status?: string; limit?: number } = {}) => {
     const qs = new URLSearchParams();
     if (params.search) qs.set("search", params.search);
@@ -289,6 +331,15 @@ export const api = {
     });
   },
 
+  createProduct: (token: string, body: CreateProductRequest) =>
+    request<{ product: ProductRecord }>("/products", { method: "POST", token, body }),
+
+  updateProduct: (token: string, productId: string, body: UpdateProductRequest) =>
+    request<{ product: ProductRecord }>(
+      `/products/${productId}`,
+      { method: "PATCH", token, body },
+    ),
+
   listAuditLogs: (
     token: string,
     params: { order_task_id?: string; entity_type?: string; limit?: number } = {},
@@ -299,4 +350,43 @@ export const api = {
     qs.set("limit", String(params.limit ?? 100));
     return request<PaginatedData<ActivityItem>>(`/audit-logs?${qs.toString()}`, { token });
   },
+
+  listAutomationPolicies: (token: string, params: { limit?: number; offset?: number } = {}) => {
+    const qs = new URLSearchParams();
+    qs.set("limit", String(params.limit ?? 50));
+    qs.set("offset", String(params.offset ?? 0));
+    return request<PaginatedData<AutomationPolicyOut>>(
+      `/settings/policies?${qs.toString()}`,
+      { token },
+    );
+  },
+
+  upsertAutomationPolicy: (
+    token: string,
+    policyKey: string,
+    body: UpdateAutomationPolicyRequest,
+  ) =>
+    request<AutomationPolicyOut>(
+      `/settings/policies/${encodeURIComponent(policyKey)}`,
+      { method: "PUT", token, body },
+    ),
+
+  deleteAutomationPolicy: (token: string, policyKey: string) =>
+    request<{ status: string; policy_key: string }>(
+      `/settings/policies/${encodeURIComponent(policyKey)}`,
+      { method: "DELETE", token },
+    ),
+
+  listUsers: (token: string, params: { limit?: number; offset?: number } = {}) => {
+    const qs = new URLSearchParams();
+    qs.set("limit", String(params.limit ?? 50));
+    qs.set("offset", String(params.offset ?? 0));
+    return request<PaginatedData<UserOut>>(`/users?${qs.toString()}`, { token });
+  },
+
+  updateUserRole: (token: string, userId: string, body: UpdateUserRoleRequest) =>
+    request<UpdateUserRoleResponse>(
+      `/users/${encodeURIComponent(userId)}/role`,
+      { method: "PATCH", token, body },
+    ),
 };

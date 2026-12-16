@@ -6,6 +6,10 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from apps.api.dependencies import require_permission
+from modules.integrations.whatsapp.runtime import (
+    WHATSAPP_RUNTIME_POLICY_KEY,
+    mask_whatsapp_runtime_policy_value,
+)
 from modules.settings.api.schemas import AutomationPolicyOut, UpdateAutomationPolicyRequest
 from modules.settings.application.services import AutomationPolicyService
 from modules.users.domain.entities import AuthenticatedUser
@@ -17,10 +21,14 @@ router = APIRouter(prefix="/settings", tags=["settings"])
 
 
 def _to_policy_out(policy) -> AutomationPolicyOut:
+    policy_value = policy.policy_value
+    if policy.policy_key == WHATSAPP_RUNTIME_POLICY_KEY:
+        # Never expose the stored bridge secret through the settings API.
+        policy_value = mask_whatsapp_runtime_policy_value(policy_value)
     return AutomationPolicyOut(
         id=policy.id,
         policy_key=policy.policy_key,
-        policy_value=policy.policy_value,
+        policy_value=policy_value,
         description=policy.description,
         is_active=policy.is_active,
         created_at=policy.created_at,

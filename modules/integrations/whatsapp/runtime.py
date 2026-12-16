@@ -16,6 +16,35 @@ from shared.exceptions.errors import AuthorizationError, ValidationAppError
 
 WHATSAPP_RUNTIME_POLICY_KEY = "whatsapp_runtime_config"
 _VALID_MODES = {"mock", "web_bridge", "cloud"}
+# Sentinel returned instead of the real bridge secret by settings APIs.
+# If a client saves a policy value containing this mask (e.g. an unchanged
+# edit round-trip), the stored secret must be preserved, never overwritten
+# with the mask itself.
+BRIDGE_SECRET_MASK = "***"
+
+
+def mask_whatsapp_runtime_policy_value(value: object) -> object:
+    """Return a copy of a runtime-config policy value with the bridge secret masked."""
+    if not isinstance(value, dict):
+        return value
+    masked = dict(value)
+    secret = masked.get("bridge_secret")
+    if isinstance(secret, str) and secret.strip():
+        masked["bridge_secret"] = BRIDGE_SECRET_MASK
+    return masked
+
+
+def restore_masked_bridge_secret(
+    existing: object, incoming: dict[str, object]
+) -> dict[str, object]:
+    """Preserve the stored bridge secret when an update carries only the mask."""
+    if incoming.get("bridge_secret") != BRIDGE_SECRET_MASK:
+        return incoming
+    if isinstance(existing, dict):
+        secret = existing.get("bridge_secret")
+        if isinstance(secret, str) and secret.strip():
+            return {**incoming, "bridge_secret": secret}
+    return incoming
 
 
 def _validate_bridge_url(raw_url: str) -> str:
@@ -51,7 +80,11 @@ def resolve_whatsapp_settings(settings: Settings, db: Session) -> Settings:
         updates["whatsapp_bridge_url"] = bridge_url
 
     bridge_secret = raw.get("bridge_secret")
-    if isinstance(bridge_secret, str) and bridge_secret.strip():
+    if (
+        isinstance(bridge_secret, str)
+        and bridge_secret.strip()
+        and bridge_secret.strip() != BRIDGE_SECRET_MASK
+    ):
         updates["whatsapp_bridge_secret"] = bridge_secret.strip()
 
     if not updates:

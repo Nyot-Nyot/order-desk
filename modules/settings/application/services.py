@@ -4,6 +4,10 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from modules.integrations.whatsapp.runtime import (
+    WHATSAPP_RUNTIME_POLICY_KEY,
+    restore_masked_bridge_secret,
+)
 from modules.settings.infrastructure.models import AutomationPolicyModel
 from modules.settings.infrastructure.repositories import AutomationPolicyRepository
 
@@ -32,6 +36,12 @@ class AutomationPolicyService:
         is_active: bool = True,
     ) -> AutomationPolicyModel:
         """Insert or update an automation policy rule."""
+        if policy_key == WHATSAPP_RUNTIME_POLICY_KEY:
+            existing = self._repo.get_by_key(policy_key)
+            policy_value = restore_masked_bridge_secret(
+                existing.policy_value if existing is not None else None,
+                policy_value,
+            )
         policy = self._repo.upsert(
             policy_key=policy_key,
             policy_value=policy_value,

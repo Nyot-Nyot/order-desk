@@ -123,3 +123,69 @@ def test_automation_policies_crud_and_rbac(
         ).status_code
         == 404
     )
+
+
+def test_whatsapp_runtime_bridge_secret_is_masked_and_preserved(
+    client: TestClient,
+    db_session: Session,
+    fake_auth: FakeAuthGateway,
+) -> None:
+    """The bridge secret must never be returned by the settings API.
+
+    Regression: the live settings page rendered the raw ``bridge_secret``
+    from ``whatsapp_runtime_config`` in the automation-policies table.
+    Saving an unchanged (masked) value back must preserve the real secret.
+    """
+    from modules.integrations.whatsapp.runtime import WHATSAPP_RUNTIME_POLICY_KEY
+    from modules.settings.infrastructure.repositories import AutomationPolicyRepository
+
+    _, owner_token = seed_user(
+        db_session, fake_auth, email="owner-runtime@test.test", role=Role.OWNER
+    )
+    real_secret = "super-secret-bridge-value-123"
+
+    put_resp = client.put(
+        f"/api/v1/settings/policies/{WHATSAPP_RUNTIME_POLICY_KEY}",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={
+            "policy_value": {
+                "whatsapp_mode": "web_bridge",
+                "bridge_url": "https://bridge.example.com",
+                "bridge_secret": real_secret,
+            },
+            "description": "Runtime WhatsApp bridge settings",
+            "is_active": True,
+        },
+    )
+    assert put_resp.status_code == 200, put_resp.text
+    assert real_secret not in put_resp.text
+    assert put_resp.json()["data"]["policy_value"]["bridge_secret"] == "***"
+
+    list_resp = client.get(
+        "/api/v1/settings/policies",
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert list_resp.status_code == 200, list_resp.text
+    assert real_secret not in list_resp.text
+
+    # Simulate the settings UI saving the masked value back unchanged.
+    resave_resp = client.put(
+        f"/api/v1/settings/policies/{WHATSAPP_RUNTIME_POLICY_KEY}",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={
+            "policy_value": {
+                "whatsapp_mode": "web_bridge",
+                "bridge_url": "https://bridge.example.com",
+                "bridge_secret": "***",
+            },
+            "description": "Runtime WhatsApp bridge settings",
+            "is_active": True,
+        },
+    )
+    assert resave_resp.status_code == 200, resave_resp.text
+    assert real_secret not in resave_resp.text
+
+    db_session.expire_all()
+    stored = AutomationPolicyRepository(db_session).get_by_key(WHATSAPP_RUNTIME_POLICY_KEY)
+    assert stored is not None
+    assert stored.policy_value["bridge_secret"] == real_secret

@@ -141,35 +141,35 @@ export function AppShell({
         </nav>
       </div>
 
-        <div className="space-y-3 pt-4">
-          <Divider />
-          <div className="flex items-center gap-2.5 rounded-md bg-default-50 px-2.5 py-2">
-            <Avatar
-              name={user.full_name.replace(/\s*\([^)]*\)/g, "").trim()}
-              size="sm"
-              color="primary"
-              className="shrink-0 font-semibold"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-foreground">{user.full_name}</p>
-              <p className="truncate text-[11px] text-default-500">{user.email}</p>
-            </div>
-            <Chip size="sm" variant="light" color="primary" className="text-[11px]">
-              {user.role}
-            </Chip>
-          </div>
-          <Button
+      <div className="space-y-3 pt-4">
+        <Divider />
+        <div className="flex items-center gap-2.5 rounded-md bg-default-50 px-2.5 py-2">
+          <Avatar
+            name={user.full_name.replace(/\s*\([^)]*\)/g, "").trim()}
             size="sm"
-            variant="flat"
-            color="default"
-            radius="md"
-            className="w-full justify-start font-medium text-default-600 hover:text-danger hover:bg-danger-5"
-            startContent={<LogOut className="h-4 w-4" />}
-            onPress={handleLogout}
-          >
-            Keluar
-          </Button>
+            color="primary"
+            className="shrink-0 font-semibold"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-semibold text-foreground">{user.full_name}</p>
+            <p className="truncate text-[11px] text-default-500">{user.email}</p>
+          </div>
+          <Chip size="sm" variant="light" color="primary" className="text-[11px]">
+            {user.role}
+          </Chip>
         </div>
+        <Button
+          size="sm"
+          variant="flat"
+          color="default"
+          radius="md"
+          className="w-full justify-start font-medium text-default-600 hover:text-danger hover:bg-danger-5"
+          startContent={<LogOut className="h-4 w-4" />}
+          onPress={handleLogout}
+        >
+          Keluar
+        </Button>
+      </div>
     </div>
   );
 

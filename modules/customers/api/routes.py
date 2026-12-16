@@ -1,0 +1,103 @@
+"""Customers REST endpoints (/api/v1/customers/*)."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Query, UploadFile
+from sqlalchemy.orm import Session
+
+from apps.api.dependencies import get_current_user, require_permission
+from modules.customers.api.schemas import (
+    CustomerImportResponse,
+    CustomerImportRowErrorResponse,
+    CustomerResponse,
+)
+from modules.customers.application.services import CustomerService
+from modules.customers.infrastructure.models import CustomerModel
+from modules.users.domain.entities import AuthenticatedUser
+from shared.database.session import get_db
+from shared.exceptions.errors import ValidationAppError
+from shared.schemas.api import ApiResponse, PaginatedData, PaginatedMeta, ok
+from shared.security.rbac import Permission
+
+router = APIRouter(prefix="/customers", tags=["customers"])
+
+
+def _to_customer_response(model: CustomerModel) -> CustomerResponse:
+    return CustomerResponse(
+        id=model.id,
+        customer_code=model.customer_code,
+        name=model.name,
+        whatsapp_number=model.whatsapp_number,
+        whatsapp_conflict=model.whatsapp_conflict,
+        status=model.status,
+        default_delivery_address=model.default_delivery_address,
+        created_at=model.created_at,
+        updated_at=model.updated_at,
+    )
+
+
+@router.get("", response_model=ApiResponse[PaginatedData[CustomerResponse]])
+def list_customers(
+    _current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    search: Annotated[str | None, Query()] = None,
+    status: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> ApiResponse[PaginatedData[CustomerResponse]]:
+    """List customer accounts with optional search and status filter."""
+    service = CustomerService(db)
+    items, total = service.list_customers(search=search, status=status, limit=limit, offset=offset)
+    return ok(
+        PaginatedData(
+            items=[_to_customer_response(item) for item in items],
+            meta=PaginatedMeta(total=total, limit=limit, offset=offset),
+        )
+    )
+
+
+@router.get("/{customer_id}", response_model=ApiResponse[CustomerResponse])
+def get_customer(
+    customer_id: str,
+    _current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> ApiResponse[CustomerResponse]:
+    """Fetch a single customer by UUID or customer_code."""
+    customer = CustomerService(db).get_customer(customer_id)
+    return ok(_to_customer_response(customer))
+
+
+@router.post("/import", response_model=ApiResponse[CustomerImportResponse])
+async def import_customers(
+    _current_user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.MANAGE_CUSTOMERS))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+    file: UploadFile = File(...),  # noqa: B008
+) -> ApiResponse[CustomerImportResponse]:
+    """Import customers from a CSV upload (Owner and Manager only)."""
+    raw_bytes = await file.read()
+    try:
+        text = raw_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValidationAppError(
+            code="INVALID_CSV_ENCODING",
+            message="CSV file must be UTF-8 encoded",
+        ) from exc
+
+    result = CustomerService(db).import_csv(text)
+    return ok(
+        CustomerImportResponse(
+            created=result.created,
+            rejected=result.rejected,
+            conflicts=result.conflicts,
+            errors=[
+                CustomerImportRowErrorResponse(
+                    row_number=err.row_number,
+                    customer_code=err.customer_code,
+                    reason=err.reason,
+                )
+                for err in result.errors
+            ],
+        )
+    )

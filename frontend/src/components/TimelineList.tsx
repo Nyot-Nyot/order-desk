@@ -42,10 +42,10 @@ export function TimelineList({ entries }: { entries: TimelineEntry[] }) {
   }
 
   return (
-    <ol className="relative space-y-4 border-l border-slate-200 pl-5">
+    <ol className="relative space-y-4 border-l border-divider pl-5">
       {entries.map((entry, idx) => (
         <li key={`${entry.occurred_at}-${idx}`} className="relative">
-          <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#0F4C81]" />
+          <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-content1 bg-primary" />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium text-slate-900">

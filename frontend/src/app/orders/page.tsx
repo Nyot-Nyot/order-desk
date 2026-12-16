@@ -135,9 +135,10 @@ function OrdersListContent() {
         ) : (
           <Table
             aria-label="Live orders table"
+            isStriped
             classNames={{
-              wrapper: "border border-slate-200 shadow-none bg-white",
-              th: "bg-slate-50 text-slate-600 font-semibold text-xs",
+              wrapper: "border border-divider shadow-sm bg-content1 rounded-2xl",
+              th: "bg-default-100/80 text-default-600 font-semibold text-xs",
             }}
           >
             <TableHeader>

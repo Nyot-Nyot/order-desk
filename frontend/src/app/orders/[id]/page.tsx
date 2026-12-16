@@ -224,7 +224,7 @@ export default function OrderDetailPage() {
           )}
 
           {order.requires_attention && (
-            <Card className="border border-amber-300 bg-amber-50/70 shadow-none">
+            <Card shadow="sm" className="border border-warning-200 bg-warning-50/70">
               <CardBody className="flex flex-row items-start gap-3 p-4">
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
                 <div className="space-y-1">
@@ -242,7 +242,7 @@ export default function OrderDetailPage() {
 
           {/* Finalized Sales Order vs Order Draft separation (PRD FR-DASH-03) */}
           {salesOrder && (
-            <Card className="border-2 border-emerald-500/70 bg-emerald-50/30 shadow-none">
+            <Card shadow="sm" className="border-2 border-success/60 bg-success-50/40">
               <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-200/70 px-5 py-4">
                 <div className="flex items-center gap-2.5">
                   <ShieldCheck className="h-5 w-5 text-emerald-700" />
@@ -301,8 +301,8 @@ export default function OrderDetailPage() {
 
           {/* Top Metadata + Contextual Actions */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <Card className="border border-slate-200 shadow-none lg:col-span-2">
-              <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
+            <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-2">
+              <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-5 py-4">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900">Order Information</h2>
                   <p className="text-xs text-slate-500">
@@ -356,8 +356,8 @@ export default function OrderDetailPage() {
             </Card>
 
             {/* Workflow Actions Card */}
-            <Card className="border border-slate-200 shadow-none">
-              <CardHeader className="border-b border-slate-100 px-5 py-4">
+            <Card shadow="sm" className="border border-divider bg-content1">
+              <CardHeader className="border-b border-divider px-5 py-4">
                 <h2 className="text-sm font-semibold text-slate-900">Workflow Actions</h2>
               </CardHeader>
               <CardBody className="space-y-2.5 p-5">
@@ -466,8 +466,8 @@ export default function OrderDetailPage() {
           </div>
 
           {/* Order Draft Items & Calculation */}
-          <Card className="border border-slate-200 shadow-none">
-            <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
+          <Card shadow="sm" className="border border-divider bg-content1">
+            <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-5 py-4">
               <div>
                 <h2 className="text-sm font-semibold text-slate-900">
                   Order Draft (Mutable Until Confirmed)
@@ -589,8 +589,8 @@ export default function OrderDetailPage() {
 
           {/* Quotations & Workflow Timeline */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <Card className="border border-slate-200 shadow-none">
-              <CardHeader className="border-b border-slate-100 px-5 py-4">
+            <Card shadow="sm" className="border border-divider bg-content1">
+              <CardHeader className="border-b border-divider px-5 py-4">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900">
                     Quotation Versions ({quotations.length})
@@ -703,8 +703,8 @@ export default function OrderDetailPage() {
               </CardBody>
             </Card>
 
-            <Card className="border border-slate-200 shadow-none">
-              <CardHeader className="border-b border-slate-100 px-5 py-4">
+            <Card shadow="sm" className="border border-divider bg-content1">
+              <CardHeader className="border-b border-divider px-5 py-4">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900">
                     Workflow &amp; Audit Timeline

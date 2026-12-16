@@ -6,10 +6,10 @@ import { AlertCircle, Inbox, RefreshCw } from "lucide-react";
 
 export function LoadingState({ message = "Loading data…" }: { message?: string }) {
   return (
-    <Card className="border border-slate-200 shadow-none">
-      <CardBody className="flex flex-col items-center justify-center gap-3 py-12">
+    <Card shadow="sm" className="border border-divider bg-content1">
+      <CardBody className="flex flex-col items-center justify-center gap-3 py-14">
         <Spinner size="md" color="primary" />
-        <p className="text-sm text-slate-500">{message}</p>
+        <p className="text-sm text-default-500">{message}</p>
       </CardBody>
     </Card>
   );
@@ -27,13 +27,13 @@ export function EmptyState({
   icon?: React.ReactNode;
 }) {
   return (
-    <Card className="border border-dashed border-slate-300 bg-white/70 shadow-none">
-      <CardBody className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+    <Card shadow="none" className="border border-dashed border-divider bg-content1/80">
+      <CardBody className="flex flex-col items-center justify-center gap-2.5 py-12 text-center">
+        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-default-100 text-default-500">
           {icon ?? <Inbox className="h-5 w-5" />}
         </div>
-        <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-        <p className="max-w-md text-xs text-slate-500">{description}</p>
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+        <p className="max-w-md text-xs text-default-500">{description}</p>
         {action && <div className="pt-2">{action}</div>}
       </CardBody>
     </Card>
@@ -48,13 +48,13 @@ export function ErrorState({
   onRetry?: () => void;
 }) {
   return (
-    <Card className="border border-red-200 bg-red-50/70 shadow-none">
+    <Card shadow="sm" className="border border-danger-200 bg-danger-50/70">
       <CardBody className="flex flex-row items-center justify-between gap-4 p-4">
         <div className="flex items-start gap-3">
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
           <div>
-            <p className="text-sm font-semibold text-red-900">Unable to load view</p>
-            <p className="text-xs text-red-700">{message}</p>
+            <p className="text-sm font-semibold text-danger-800">Unable to load view</p>
+            <p className="text-xs text-danger-700">{message}</p>
           </div>
         </div>
         {onRetry && (

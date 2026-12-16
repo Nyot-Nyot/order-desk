@@ -90,76 +90,84 @@ export default function OverviewPage() {
         <div className="space-y-6">
           {/* KPI Summary Cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Link href="/orders" className="block">
-              <Card className="border border-slate-200 shadow-none transition hover:border-slate-300">
+            <Link href="/orders" className="block group">
+              <Card shadow="sm" className="border border-divider bg-content1 transition-all group-hover:border-primary/40 group-hover:shadow-md">
                 <CardBody className="p-5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-default-500">
                       Orders Received Today
                     </span>
-                    <Inbox className="h-4 w-4 text-[#0F4C81]" />
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50 text-primary">
+                      <Inbox className="h-4 w-4" />
+                    </div>
                   </div>
-                  <p className="mt-2 text-3xl font-semibold text-slate-900">
+                  <p className="mt-3 text-3xl font-bold tracking-tight text-foreground">
                     {summary?.orders_received_today ?? 0}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-default-500">
                     {summary?.open_conversations ?? 0} active WhatsApp threads
                   </p>
                 </CardBody>
               </Card>
             </Link>
 
-            <Link href="/orders?state=completed" className="block">
-              <Card className="border border-slate-200 shadow-none transition hover:border-slate-300">
+            <Link href="/orders?state=completed" className="block group">
+              <Card shadow="sm" className="border border-divider bg-content1 transition-all group-hover:border-success/40 group-hover:shadow-md">
                 <CardBody className="p-5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-default-500">
                       Orders Completed
                     </span>
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-success-50 text-success">
+                      <CheckCircle2 className="h-4 w-4" />
+                    </div>
                   </div>
-                  <p className="mt-2 text-3xl font-semibold text-slate-900">
+                  <p className="mt-3 text-3xl font-bold tracking-tight text-foreground">
                     {summary?.sales_orders_created_today ?? 0}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-default-500">
                     {completedTotal} total verified sales orders
                   </p>
                 </CardBody>
               </Card>
             </Link>
 
-            <Link href="/orders?state=waiting_for_customer" className="block">
-              <Card className="border border-slate-200 shadow-none transition hover:border-slate-300">
+            <Link href="/orders?state=waiting_for_customer" className="block group">
+              <Card shadow="sm" className="border border-divider bg-content1 transition-all group-hover:border-warning/40 group-hover:shadow-md">
                 <CardBody className="p-5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-default-500">
                       Awaiting Confirmation
                     </span>
-                    <Clock className="h-4 w-4 text-amber-600" />
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-warning-50 text-warning">
+                      <Clock className="h-4 w-4" />
+                    </div>
                   </div>
-                  <p className="mt-2 text-3xl font-semibold text-slate-900">
+                  <p className="mt-3 text-3xl font-bold tracking-tight text-foreground">
                     {awaitingCustomerCount}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-default-500">
                     Clarifications &amp; sent quotations
                   </p>
                 </CardBody>
               </Card>
             </Link>
 
-            <Link href="/exceptions" className="block">
-              <Card className="border border-slate-200 shadow-none transition hover:border-slate-300">
+            <Link href="/exceptions" className="block group">
+              <Card shadow="sm" className="border border-divider bg-content1 transition-all group-hover:border-danger/40 group-hover:shadow-md">
                 <CardBody className="p-5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-default-500">
                       Requires Attention
                     </span>
-                    <AlertTriangle className="h-4 w-4 text-red-600" />
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-danger-50 text-danger">
+                      <AlertTriangle className="h-4 w-4" />
+                    </div>
                   </div>
-                  <p className="mt-2 text-3xl font-semibold text-slate-900">
+                  <p className="mt-3 text-3xl font-bold tracking-tight text-foreground">
                     {summary?.orders_needing_attention ?? 0}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-default-500">
                     {summary?.pending_approvals ?? 0} pending approvals
                   </p>
                 </CardBody>
@@ -169,11 +177,11 @@ export default function OverviewPage() {
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {/* Attention Required Panel */}
-            <Card className="border border-slate-200 shadow-none lg:col-span-2">
-              <CardHeader className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+            <Card shadow="sm" className="border border-divider bg-content1 lg:col-span-2">
+              <CardHeader className="flex items-center justify-between border-b border-divider px-5 py-4">
                 <div>
-                  <h2 className="text-sm font-semibold text-slate-900">Attention Required</h2>
-                  <p className="text-xs text-slate-500">
+                  <h2 className="text-sm font-semibold text-foreground">Attention Required</h2>
+                  <p className="text-xs text-default-500">
                     Tasks waiting on clarification, human review, or internal approval
                   </p>
                 </div>
@@ -181,7 +189,8 @@ export default function OverviewPage() {
                   as={Link}
                   href="/exceptions"
                   size="sm"
-                  variant="light"
+                  variant="flat"
+                  color="primary"
                   endContent={<ArrowRight className="h-3.5 w-3.5" />}
                 >
                   View all
@@ -253,11 +262,11 @@ export default function OverviewPage() {
             </Card>
 
             {/* Automation Performance Panel */}
-            <Card className="border border-slate-200 shadow-none">
-              <CardHeader className="border-b border-slate-100 px-5 py-4">
+            <Card shadow="sm" className="border border-divider bg-content1">
+              <CardHeader className="border-b border-divider px-5 py-4">
                 <div>
-                  <h2 className="text-sm font-semibold text-slate-900">Automation Performance</h2>
-                  <p className="text-xs text-slate-500">Workflow throughput &amp; state breakdown</p>
+                  <h2 className="text-sm font-semibold text-foreground">Automation Performance</h2>
+                  <p className="text-xs text-default-500">Workflow throughput &amp; state breakdown</p>
                 </div>
               </CardHeader>
               <CardBody className="space-y-5 p-5">
@@ -304,11 +313,11 @@ export default function OverviewPage() {
           </div>
 
           {/* Live Order Activity Feed */}
-          <Card className="border border-slate-200 shadow-none">
-            <CardHeader className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <Card shadow="sm" className="border border-divider bg-content1">
+            <CardHeader className="flex items-center justify-between border-b border-divider px-5 py-4">
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">Live Order Activity</h2>
-                <p className="text-xs text-slate-500">
+                <h2 className="text-sm font-semibold text-foreground">Live Order Activity</h2>
+                <p className="text-xs text-default-500">
                   Append-only system, AI agent, and operator audit events
                 </p>
               </div>
@@ -316,7 +325,8 @@ export default function OverviewPage() {
                 as={Link}
                 href="/activity"
                 size="sm"
-                variant="light"
+                variant="flat"
+                color="primary"
                 endContent={<ArrowRight className="h-3.5 w-3.5" />}
               >
                 Full audit log

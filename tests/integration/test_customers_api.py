@@ -245,6 +245,26 @@ def test_delete_customer_guards_history_and_rbac(client, db_session, fake_auth) 
     assert error["code"] == "CUSTOMER_HAS_HISTORY"
     assert "riwayat transaksi" in error["message"]
 
+    # Demo force-delete removes the customer together with its history tree.
+    from sqlalchemy import func, select
+
+    forced = client.delete(
+        f"/api/v1/customers/{with_history['id']}?force=true", headers=mgr_headers
+    )
+    assert forced.status_code == 200, forced.text
+    assert forced.json()["data"]["forced"] == "true"
+    assert (
+        client.get(f"/api/v1/customers/{with_history['id']}", headers=mgr_headers).status_code
+        == 404
+    )
+    db_session.expire_all()
+    remaining_tasks = db_session.scalar(
+        select(func.count())
+        .select_from(OrderTaskModel)
+        .where(OrderTaskModel.customer_id == UUID(str(with_history["id"])))
+    )
+    assert int(remaining_tasks or 0) == 0
+
     # Unknown customer -> 404
     missing = client.delete(f"/api/v1/customers/{uuid4()}", headers=mgr_headers)
     assert missing.status_code == 404

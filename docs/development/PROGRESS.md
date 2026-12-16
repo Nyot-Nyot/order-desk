@@ -8,8 +8,8 @@
 ### Phase 4 Task Checklist
 
 - [x] Task 1: Create Phase 4 Supabase SQL migration (`workflow_events`, `tool_executions`, `outbox_events`, `audit_logs`, durable `order_tasks` columns) and verify via Supabase MCP
-- [ ] Task 2: Implement append-only Audit module (`modules/audit`) + `GET /api/v1/audit-logs`
-- [ ] Task 3: Implement workflow state machine and retry policy (`modules/workflows/domain/`) + unit tests
+- [x] Task 2: Implement append-only Audit module (`modules/audit`) + `GET /api/v1/audit-logs`
+- [x] Task 3: Implement workflow state machine and retry policy (`modules/workflows/domain/`) + unit tests
 - [ ] Task 4: Implement durable `WorkflowService` (idempotent event processing, transactional outbox, timeout expiration, multi-turn resumption, `GET /api/v1/orders/{id}/timeline`) + workflow tests
 - [ ] Task 5: Configure Celery + Redis worker and scheduler entrypoints (`shared/queue/`, `apps/worker/`, `apps/scheduler/`)
 - [ ] Task 6: Run full test suite, Ruff lint/format, Mypy typecheck, verify Phase 4 criteria, and record reflection

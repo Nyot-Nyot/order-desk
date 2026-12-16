@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from modules.agent.api.routes import router as agent_router
+from modules.audit.api.routes import router as audit_router
 from modules.auth.api.routes import router as auth_router
 from modules.customers.api.routes import router as customers_router
 from modules.orders.api.routes import router as orders_router
@@ -14,3 +15,4 @@ api_v1_router.include_router(customers_router)
 api_v1_router.include_router(products_router)
 api_v1_router.include_router(agent_router)
 api_v1_router.include_router(orders_router)
+api_v1_router.include_router(audit_router)

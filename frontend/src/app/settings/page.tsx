@@ -609,7 +609,7 @@ function SettingsContent() {
             <div>
               <h2 className="text-base font-semibold text-slate-900">
                 {policyMode === "create" ? "Buat Kebijakan Otomasi" : "Edit Kebijakan Otomasi"}
-              </p>
+              </h2>
               <p className="text-xs text-slate-500">
                 {policyMode === "create"
                   ? "Tambahkan aturan otomatisasi baru."

@@ -1,5 +1,6 @@
 """Application configuration loaded from environment variables."""
 
+from decimal import Decimal
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -35,8 +36,10 @@ class Settings(BaseSettings):
     celery_broker_url: str = "redis://localhost:6379/1"
     celery_result_backend: str = "redis://localhost:6379/2"
 
-    # Inventory
+    # Inventory & Policy
     inventory_max_age_minutes: int = 1440
+    quotation_validity_hours: int = 48
+    auto_approve_max_total: Decimal = Decimal("5000000.00")
 
     # AI Provider
     ai_provider: str = "mock"

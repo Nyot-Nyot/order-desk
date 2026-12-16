@@ -1,0 +1,1 @@
+"""Quotations application layer."""

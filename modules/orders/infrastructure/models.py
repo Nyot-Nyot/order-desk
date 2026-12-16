@@ -163,3 +163,97 @@ class OrderItemModel(Base):
     )
 
     draft: Mapped[OrderDraftModel] = relationship(back_populates="items")
+
+
+class SalesOrderModel(Base):
+    """Finalized sales order created only after confirmation and approval preconditions."""
+
+    __tablename__ = "sales_orders"
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    order_number: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    order_task_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("order_tasks.id", ondelete="RESTRICT"),
+        unique=True,
+        nullable=False,
+    )
+    quotation_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("quotations.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    confirmation_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("customer_confirmations.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    customer_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("customers.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    currency: Mapped[str] = mapped_column(String(10), default="IDR", nullable=False)
+    subtotal_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    discount_amount: Mapped[Decimal] = mapped_column(
+        Numeric(18, 2), default=Decimal("0.00"), nullable=False
+    )
+    tax_amount: Mapped[Decimal] = mapped_column(
+        Numeric(18, 2), default=Decimal("0.00"), nullable=False
+    )
+    total_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    delivery_address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), default="created", nullable=False)
+    external_reference: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        default=utc_now,
+        onupdate=utc_now,
+        nullable=False,
+    )
+
+    items: Mapped[list["SalesOrderItemModel"]] = relationship(
+        back_populates="sales_order",
+        cascade="all, delete-orphan",
+    )
+
+
+class SalesOrderItemModel(Base):
+    """Immutable line item inside a finalized sales order."""
+
+    __tablename__ = "sales_order_items"
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    sales_order_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("sales_orders.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    product_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("products.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    sku: Mapped[str] = mapped_column(String(100), nullable=False)
+    product_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    unit: Mapped[str] = mapped_column(String(50), nullable=False)
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    discount_amount: Mapped[Decimal] = mapped_column(
+        Numeric(18, 2), default=Decimal("0.00"), nullable=False
+    )
+    subtotal_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    price_source_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("product_prices.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    sales_order: Mapped[SalesOrderModel] = relationship(back_populates="items")

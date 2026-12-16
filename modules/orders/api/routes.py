@@ -5,17 +5,23 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from apps.api.dependencies import require_permission
+from apps.api.dependencies import get_sales_order_gateway, require_permission
 from modules.orders.api.schemas import (
     CreateOrderDraftRequest,
+    CreateSalesOrderRequest,
+    CreateSalesOrderResponse,
     OrderDraftResponse,
     OrderItemRequest,
     OrderItemResponse,
     OrderTaskResponse,
+    SalesOrderItemResponse,
+    SalesOrderResponse,
     UpdateOrderDraftRequest,
 )
+from modules.orders.application.ports import SalesOrderGateway
+from modules.orders.application.sales_orders import SalesOrderService
 from modules.orders.application.services import OrderDraftService, OrderItemInput
-from modules.orders.infrastructure.models import OrderTaskModel
+from modules.orders.infrastructure.models import OrderTaskModel, SalesOrderModel
 from modules.users.domain.entities import AuthenticatedUser
 from shared.config import Settings, get_settings
 from shared.database.session import get_db
@@ -183,3 +189,94 @@ def cancel_order(
     """Cancel an active order task."""
     task = OrderDraftService(db).cancel_order(order_id)
     return ok(_to_order_response(task))
+
+
+def _to_sales_order_response(so: SalesOrderModel) -> SalesOrderResponse:
+    return SalesOrderResponse(
+        id=so.id,
+        order_number=so.order_number,
+        idempotency_key=so.idempotency_key,
+        order_task_id=so.order_task_id,
+        quotation_id=so.quotation_id,
+        confirmation_id=so.confirmation_id,
+        customer_id=so.customer_id,
+        currency=so.currency,
+        subtotal_amount=so.subtotal_amount,
+        discount_amount=so.discount_amount,
+        tax_amount=so.tax_amount,
+        total_amount=so.total_amount,
+        delivery_address=so.delivery_address,
+        status=so.status,
+        external_reference=so.external_reference,
+        created_at=so.created_at,
+        items=[
+            SalesOrderItemResponse(
+                id=item.id,
+                product_id=item.product_id,
+                sku=item.sku,
+                product_name=item.product_name,
+                quantity=item.quantity,
+                unit=item.unit,
+                unit_price=item.unit_price,
+                discount_amount=item.discount_amount,
+                subtotal_amount=item.subtotal_amount,
+                price_source_id=item.price_source_id,
+            )
+            for item in so.items
+        ],
+    )
+
+
+@router.get("/{order_id}/sales-order", response_model=ApiResponse[SalesOrderResponse])
+def get_sales_order(
+    order_id: str,
+    _current_user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.VIEW_ORDERS))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+) -> ApiResponse[SalesOrderResponse]:
+    """Retrieve the finalized sales order for an order task."""
+    so = SalesOrderService(db).get_sales_order_for_task(order_id)
+    return ok(_to_sales_order_response(so))
+
+
+@router.post("/{order_id}/sales-order", response_model=ApiResponse[CreateSalesOrderResponse])
+def create_sales_order(
+    order_id: str,
+    current_user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.EDIT_ORDER_DRAFT))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    gateway: Annotated[SalesOrderGateway, Depends(get_sales_order_gateway)],
+    payload: CreateSalesOrderRequest | None = None,
+) -> ApiResponse[CreateSalesOrderResponse]:
+    """Create a sales order idempotently after confirmation and approval preconditions."""
+    so, dedup = SalesOrderService(db, gateway=gateway).create_sales_order(
+        order_id,
+        idempotency_key=payload.idempotency_key if payload else None,
+        max_auto_total=settings.auto_approve_max_total,
+        actor_id=str(current_user.id),
+    )
+    return ok(
+        CreateSalesOrderResponse(
+            sales_order=_to_sales_order_response(so),
+            deduplicated=dedup,
+        )
+    )
+
+
+@router.post("/{order_id}/sales-order/reconcile", response_model=ApiResponse[SalesOrderResponse])
+def reconcile_sales_order(
+    order_id: str,
+    current_user: Annotated[
+        AuthenticatedUser, Depends(require_permission(Permission.EDIT_ORDER_DRAFT))
+    ],
+    db: Annotated[Session, Depends(get_db)],
+    gateway: Annotated[SalesOrderGateway, Depends(get_sales_order_gateway)],
+) -> ApiResponse[SalesOrderResponse]:
+    """Reconcile an uncertain sales order after a gateway timeout."""
+    service = SalesOrderService(db, gateway=gateway)
+    existing = service.get_sales_order_for_task(order_id)
+    reconciled = service.reconcile_sales_order(str(existing.id), actor_id=str(current_user.id))
+    return ok(_to_sales_order_response(reconciled))

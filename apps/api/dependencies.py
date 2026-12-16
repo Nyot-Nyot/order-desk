@@ -12,6 +12,8 @@ from modules.agent.infrastructure.nvidia_nim import NvidiaNimAIProvider
 from modules.auth.application.ports import AuthGateway
 from modules.auth.application.services import AuthService
 from modules.auth.infrastructure.supabase_auth import SupabaseAuthGateway
+from modules.orders.application.ports import SalesOrderGateway
+from modules.orders.infrastructure.gateway import InternalDatabaseSalesOrderGateway
 from modules.users.domain.entities import AuthenticatedUser
 from modules.users.infrastructure.repositories import UserRepository
 from shared.config import Settings, get_settings
@@ -30,6 +32,11 @@ def get_ai_provider(settings: Annotated[Settings, Depends(get_settings)]) -> AIP
 def get_auth_gateway(settings: Annotated[Settings, Depends(get_settings)]) -> AuthGateway:
     """Provide configured Supabase Auth gateway."""
     return SupabaseAuthGateway(settings)
+
+
+def get_sales_order_gateway() -> SalesOrderGateway:
+    """Provide configured SalesOrderGateway implementation."""
+    return InternalDatabaseSalesOrderGateway()
 
 
 def get_auth_service(

@@ -95,7 +95,7 @@ export async function startClient(handlers) {
       state.qr = null;
       state.qrDataUrl = null;
       state.lastError = null;
-      state.phone = socket?.user?.id?.split('@')[0] ?? null;
+      state.phone = socket?.user?.id?.split('@')[0]?.split(':')[0] ?? null;
       handlers.onConnected?.(state.phone);
     }
     if (connection === 'close') {
@@ -107,7 +107,8 @@ export async function startClient(handlers) {
     }
   });
 
-  socket.ev.on('messages.upsert', async ({ messages }) => {
+  socket.ev.on('messages.upsert', async ({ messages, type }) => {
+    if (type && type !== 'notify') return;
     for (const message of messages) {
       try {
         const payload = toMetaPayload(message, {

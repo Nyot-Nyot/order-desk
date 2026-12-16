@@ -48,9 +48,10 @@ def test_send_text_posts_to_the_bridge(monkeypatch: pytest.MonkeyPatch) -> None:
     """Outbound text is proxied to the bridge HTTP API."""
     captured: dict[str, object] = {}
 
-    def _fake_post(url: str, *, json: dict, timeout: float):  # noqa: A002
+    def _fake_post(url: str, *, json: dict, headers: dict | None = None, timeout: float):  # noqa: A002
         captured["url"] = url
         captured["json"] = json
+        captured["headers"] = headers or {}
         return httpx.Response(
             200,
             json={"ok": True, "id": "BRIDGE-OUT-1"},
@@ -65,6 +66,7 @@ def test_send_text_posts_to_the_bridge(monkeypatch: pytest.MonkeyPatch) -> None:
     assert result.status == "sent"
     assert result.external_message_id == "BRIDGE-OUT-1"
     assert captured["url"] == "http://bridge.test:8787/send"
+    assert captured["headers"] == {"X-Bridge-Secret": "bridge-secret"}
     payload = captured["json"]
     assert isinstance(payload, dict)
     assert payload["to"] == "6281234567890"
@@ -77,7 +79,7 @@ def test_send_template_renders_the_body_and_keeps_metadata(
     """WhatsApp Web has no templates, so the body is sent with template metadata."""
     captured: dict[str, object] = {}
 
-    def _fake_post(url: str, *, json: dict, timeout: float):  # noqa: A002
+    def _fake_post(url: str, *, json: dict, headers: dict | None = None, timeout: float):  # noqa: A002
         captured["json"] = json
         return httpx.Response(
             200,
@@ -102,7 +104,7 @@ def test_send_template_renders_the_body_and_keeps_metadata(
 
 def test_send_failure_returns_a_stable_error_code(monkeypatch: pytest.MonkeyPatch) -> None:
     """A rejected send must not raise and must expose a stable error code."""
-    def _fake_post(url: str, *, json: dict, timeout: float):  # noqa: A002
+    def _fake_post(url: str, *, json: dict, headers: dict | None = None, timeout: float):  # noqa: A002
         return httpx.Response(
             503,
             json={"error": "whatsapp_not_connected"},
@@ -120,7 +122,7 @@ def test_send_failure_returns_a_stable_error_code(monkeypatch: pytest.MonkeyPatc
 
 def test_unreachable_bridge_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A dead bridge produces a clear failure instead of an exception."""
-    def _fake_post(url: str, *, json: dict, timeout: float):  # noqa: A002
+    def _fake_post(url: str, *, json: dict, headers: dict | None = None, timeout: float):  # noqa: A002
         raise httpx.ConnectError("connection refused")
 
     monkeypatch.setattr(httpx, "post", _fake_post)
@@ -133,7 +135,8 @@ def test_unreachable_bridge_is_reported(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_download_media_returns_a_payload(monkeypatch: pytest.MonkeyPatch) -> None:
     """Inbound attachments are fetched from the bridge media endpoint."""
-    def _fake_get(url: str, *, timeout: float):
+    def _fake_get(url: str, *, headers: dict | None = None, timeout: float):
+        assert headers == {"X-Bridge-Secret": "bridge-secret"}
         return httpx.Response(
             200,
             content=b"audio-bytes",
@@ -159,3 +162,34 @@ def test_bridge_signature_is_verified() -> None:
 
     with pytest.raises(AuthenticationError):
         gateway.verify_signature(body, "sha256=deadbeef")
+
+
+def test_bridge_health_and_qr_helpers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Health and QR helpers call bridge endpoints with X-Bridge-Secret."""
+    def _fake_get(url: str, *, headers: dict | None = None, timeout: float):
+        assert headers == {"X-Bridge-Secret": "bridge-secret"}
+        if url.endswith("/health"):
+            return httpx.Response(
+                200,
+                json={
+                    "status": "awaiting_pairing",
+                    "connected": False,
+                    "phone": None,
+                    "has_qr": True,
+                },
+                request=httpx.Request("GET", url),
+            )
+        return httpx.Response(
+            200,
+            json={"qr": "raw-qr", "data_url": "data:image/png;base64,abc"},
+            request=httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(httpx, "get", _fake_get)
+    gateway = WhatsAppWebBridgeGateway(_bridge_settings())
+    health = gateway.get_health()
+    assert health["reachable"] is True
+    assert health["has_qr"] is True
+
+    qr = gateway.get_qr()
+    assert qr["data_url"] == "data:image/png;base64,abc"

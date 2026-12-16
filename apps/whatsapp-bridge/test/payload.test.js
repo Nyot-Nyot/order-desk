@@ -33,7 +33,7 @@ test('text messages become Meta Cloud API shaped payloads', () => {
   assert.equal(change.value.contacts[0].profile.name, 'Pak Budi');
 });
 
-test('group chats and broadcasts are ignored', () => {
+test('group chats, broadcasts, channels, and self echoes are ignored', () => {
   assert.equal(
     toMetaPayload({ key: { remoteJid: '6281@g.us', id: 'x' }, message: { conversation: 'hi' } }),
     null,
@@ -42,7 +42,27 @@ test('group chats and broadcasts are ignored', () => {
     toMetaPayload({ key: { remoteJid: '6281@broadcast', id: 'x' }, message: { conversation: 'hi' } }),
     null,
   );
+  assert.equal(
+    toMetaPayload({
+      key: { remoteJid: '6281@s.whatsapp.net', id: 'x', fromMe: true },
+      message: { conversation: 'echo' },
+    }),
+    null,
+  );
   assert.equal(toMetaPayload(null), null);
+});
+
+test('Baileys lid JIDs fall back to remoteJidAlt phone numbers', () => {
+  const payload = toMetaPayload({
+    key: {
+      remoteJid: '12345678901234@lid',
+      remoteJidAlt: '6281234567890:12@s.whatsapp.net',
+      id: 'wamid.LID.1',
+    },
+    message: { conversation: 'pesan beras 2 karung' },
+  });
+  assert.ok(payload);
+  assert.equal(payload.entry[0].changes[0].value.messages[0].from, '6281234567890');
 });
 
 test('voice notes are forwarded as audio messages', () => {

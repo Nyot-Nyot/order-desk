@@ -68,6 +68,103 @@ class WhatsAppWebBridgeGateway:
         body = " ".join([*parameters]).strip() or template_name
         return self._post_send(recipient, body, template_name=template_name, language=language)
 
+    def _headers(self) -> dict[str, str]:
+        """Return shared-secret headers for authenticating bridge HTTP calls."""
+        if not self._app_secret:
+            return {}
+        return {"X-Bridge-Secret": self._app_secret}
+
+    def get_health(self) -> dict[str, object]:
+        """Fetch live connection status and linked phone number from the bridge."""
+        try:
+            resp = httpx.get(
+                f"{self._base_url}/health",
+                headers=self._headers(),
+                timeout=min(self._timeout, 5.0),
+            )
+        except httpx.HTTPError as exc:
+            return {
+                "reachable": False,
+                "status": "offline",
+                "connected": False,
+                "phone": None,
+                "has_qr": False,
+                "last_error": str(exc),
+            }
+        if resp.status_code >= 400:
+            return {
+                "reachable": False,
+                "status": "offline",
+                "connected": False,
+                "phone": None,
+                "has_qr": False,
+                "last_error": f"Bridge returned HTTP {resp.status_code}",
+            }
+        try:
+            data = resp.json()
+        except ValueError:
+            data = {}
+        payload = data if isinstance(data, dict) else {}
+        return {
+            "reachable": True,
+            "status": str(payload.get("status") or "unknown"),
+            "connected": bool(payload.get("connected")),
+            "phone": str(payload["phone"]) if payload.get("phone") else None,
+            "has_qr": bool(payload.get("has_qr")),
+            "last_error": str(payload["last_error"]) if payload.get("last_error") else None,
+        }
+
+    def get_qr(self) -> dict[str, object]:
+        """Fetch active pairing QR data URL from the bridge if awaiting scan."""
+        try:
+            resp = httpx.get(
+                f"{self._base_url}/qr",
+                headers=self._headers(),
+                timeout=min(self._timeout, 5.0),
+            )
+        except httpx.HTTPError as exc:
+            raise ExternalServiceError(
+                code="WHATSAPP_BRIDGE_UNREACHABLE",
+                message=f"Unable to reach WhatsApp bridge QR API: {exc}",
+                status_code=502,
+            ) from exc
+        if resp.status_code == 404:
+            return {"qr": None, "data_url": None}
+        if resp.status_code >= 400:
+            raise ExternalServiceError(
+                code="WHATSAPP_BRIDGE_REJECTED",
+                message=f"WhatsApp bridge QR API returned HTTP {resp.status_code}",
+                status_code=502,
+            )
+        data = resp.json()
+        return {
+            "qr": data.get("qr") if isinstance(data, dict) else None,
+            "data_url": data.get("data_url") if isinstance(data, dict) else None,
+        }
+
+    def relink(self) -> dict[str, object]:
+        """Clear linked session on the bridge so a new phone can pair via QR."""
+        try:
+            resp = httpx.post(
+                f"{self._base_url}/relink",
+                headers=self._headers(),
+                timeout=min(self._timeout, 10.0),
+            )
+        except httpx.HTTPError as exc:
+            raise ExternalServiceError(
+                code="WHATSAPP_BRIDGE_UNREACHABLE",
+                message=f"Unable to reach WhatsApp bridge relink API: {exc}",
+                status_code=502,
+            ) from exc
+        if resp.status_code >= 400:
+            raise ExternalServiceError(
+                code="WHATSAPP_BRIDGE_REJECTED",
+                message=f"WhatsApp bridge relink returned HTTP {resp.status_code}",
+                status_code=502,
+            )
+        data = resp.json()
+        return data if isinstance(data, dict) else {"ok": True}
+
     def _post_send(
         self,
         recipient: str,
@@ -84,7 +181,12 @@ class WhatsAppWebBridgeGateway:
             payload["template"] = template_name
             payload["language"] = language
         try:
-            resp = httpx.post(f"{self._base_url}/send", json=payload, timeout=self._timeout)
+            resp = httpx.post(
+                f"{self._base_url}/send",
+                json=payload,
+                headers=self._headers(),
+                timeout=self._timeout,
+            )
         except httpx.HTTPError as exc:
             return OutboundSendResult(
                 external_message_id=None,
@@ -135,6 +237,7 @@ class WhatsAppWebBridgeGateway:
         try:
             resp = httpx.get(
                 f"{self._base_url}/media/{media_id}",
+                headers=self._headers(),
                 timeout=self._timeout,
             )
         except httpx.HTTPError as exc:

@@ -10,6 +10,7 @@
  *   GET  /media/:id download an inbound media attachment (voice notes, images)
  *   POST /relink   clear the session so another phone number can be paired
  */
+import crypto from 'node:crypto';
 import express from 'express';
 
 import { config } from './config.js';
@@ -26,17 +27,37 @@ app.use(express.json({ limit: '1mb' }));
 
 let socket = null;
 
+function isAuthorizedRequest(request) {
+  if (!config.secret) return true;
+  const headerSecret = request.get('x-bridge-secret');
+  const authHeader = request.get('authorization');
+  const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+  const candidate = headerSecret || bearer || '';
+  const expectedBuf = Buffer.from(config.secret, 'utf8');
+  const candidateBuf = Buffer.from(candidate, 'utf8');
+  if (expectedBuf.length !== candidateBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, candidateBuf);
+}
+
+function requireBridgeSecret(request, response, next) {
+  if (!isAuthorizedRequest(request)) {
+    response.status(401).json({ error: 'unauthorized_bridge_request' });
+    return;
+  }
+  next();
+}
+
 app.get('/health', (_request, response) => {
   response.json({
     status: state.connected ? 'connected' : state.qr ? 'awaiting_pairing' : 'starting',
     connected: state.connected,
     phone: state.phone,
+    has_qr: Boolean(state.qr),
     last_error: state.lastError,
-    webhook_url: config.orderdeskWebhookUrl,
   });
 });
 
-app.get('/qr', (_request, response) => {
+app.get('/qr', requireBridgeSecret, (_request, response) => {
   if (!state.qr) {
     response.status(404).json({ error: 'no_active_qr', connected: state.connected });
     return;
@@ -44,7 +65,7 @@ app.get('/qr', (_request, response) => {
   response.json({ qr: state.qr, data_url: state.qrDataUrl });
 });
 
-app.get('/qr.png', (_request, response) => {
+app.get('/qr.png', requireBridgeSecret, (_request, response) => {
   if (!state.qrDataUrl) {
     response.status(404).json({ error: 'no_active_qr', connected: state.connected });
     return;
@@ -83,7 +104,7 @@ app.get('/pairing', (_request, response) => {
 </html>`);
 });
 
-app.post('/send', async (request, response) => {
+app.post('/send', requireBridgeSecret, async (request, response) => {
   const { to, text } = request.body || {};
   if (!to || !text) {
     response.status(400).json({ error: 'to_and_text_are_required' });
@@ -101,7 +122,7 @@ app.post('/send', async (request, response) => {
   }
 });
 
-app.get('/media/:id', (request, response) => {
+app.get('/media/:id', requireBridgeSecret, (request, response) => {
   const media = getMedia(request.params.id);
   if (!media) {
     response.status(404).json({ error: 'media_not_found' });
@@ -112,11 +133,41 @@ app.get('/media/:id', (request, response) => {
   response.send(media.buffer);
 });
 
-app.post('/relink', async (_request, response) => {
+function bootBridgeClient() {
+  return startClient({
+    onQr: (qr) => {
+      // eslint-disable-next-line no-console
+      console.log(JSON.stringify({ event: 'qr_ready', hint: 'open /qr and scan it with WhatsApp' }));
+      void qr;
+    },
+    onConnected: (phone) => {
+      // eslint-disable-next-line no-console
+      console.log(JSON.stringify({ event: 'connected', phone }));
+    },
+    onDisconnected: (reason) => {
+      // eslint-disable-next-line no-console
+      console.log(JSON.stringify({ event: 'disconnected', reason }));
+      setTimeout(() => {
+        if (!state.connected) {
+          bootBridgeClient().then((created) => {
+            socket = created;
+          }).catch(() => {});
+        }
+      }, 2500);
+    },
+    onError: (message) => {
+      // eslint-disable-next-line no-console
+      console.log(JSON.stringify({ event: 'error', message }));
+    },
+  });
+}
+
+app.post('/relink', requireBridgeSecret, async (_request, response) => {
   try {
     socket?.end?.(undefined);
     await resetSession();
-    response.json({ ok: true, message: 'session cleared, restart the bridge to pair again' });
+    socket = await bootBridgeClient();
+    response.json({ ok: true, message: 'session cleared, new QR code is being generated' });
   } catch (error) {
     response.status(500).json({ ok: false, error: error.message });
   }
@@ -134,25 +185,7 @@ app.listen(config.port, config.host, () => {
   );
 });
 
-startClient({
-  onQr: (qr) => {
-    // eslint-disable-next-line no-console
-    console.log(JSON.stringify({ event: 'qr_ready', hint: 'open /qr and scan it with WhatsApp' }));
-    void qr;
-  },
-  onConnected: (phone) => {
-    // eslint-disable-next-line no-console
-    console.log(JSON.stringify({ event: 'connected', phone }));
-  },
-  onDisconnected: (reason) => {
-    // eslint-disable-next-line no-console
-    console.log(JSON.stringify({ event: 'disconnected', reason }));
-  },
-  onError: (message) => {
-    // eslint-disable-next-line no-console
-    console.log(JSON.stringify({ event: 'error', message }));
-  },
-}).then((created) => {
+bootBridgeClient().then((created) => {
   socket = created;
 }).catch((error) => {
   // eslint-disable-next-line no-console

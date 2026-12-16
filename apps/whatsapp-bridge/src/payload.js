@@ -30,12 +30,23 @@ export function signPayload(body, secret = '') {
  */
 export function toMetaPayload(message, context = {}) {
   if (!message || !message.key) return null;
-  const remoteJid = message.key.remoteJid || '';
-  if (!remoteJid || remoteJid.endsWith('@g.us') || remoteJid.endsWith('@broadcast')) {
-    return null; // ignore group chats and broadcast lists
+  if (message.key.fromMe) return null; // ignore outbound echoes sent by the paired phone
+
+  const rawJid = message.key.remoteJid || '';
+  if (
+    !rawJid
+    || rawJid.endsWith('@g.us')
+    || rawJid.endsWith('@broadcast')
+    || rawJid.endsWith('@newsletter')
+  ) {
+    return null; // ignore group chats, broadcasts, and channels
   }
 
-  const sender = remoteJid.split('@')[0];
+  const effectiveJid =
+    rawJid.endsWith('@lid') && (message.key.remoteJidAlt || message.key.senderPn)
+      ? String(message.key.remoteJidAlt || message.key.senderPn)
+      : rawJid;
+  const sender = effectiveJid.split('@')[0].split(':')[0];
   const externalId = message.key.id || crypto.randomUUID();
   const timestamp = Math.floor(
     (message.messageTimestamp?.toNumber?.() ?? message.messageTimestamp ?? Date.now() / 1000),

@@ -3,14 +3,14 @@
 ## Current Milestone
 
 - **Milestone:** Phase 13: Live Real WhatsApp Demo Readiness
-- **Status:** Planning (Menunggu konfirmasi keputusan Phase 13)
+- **Status:** In Progress
 - **Live URLs:** Frontend [`https://orderdesk-web.vercel.app`](https://orderdesk-web.vercel.app) · Backend [`https://orderdesk-api-tau.vercel.app`](https://orderdesk-api-tau.vercel.app) (Vercel Hobby Free + Neon Postgres `orderdesk-db`)
 - **Analysis:** [`docs/development/PHASE13_ANALYSIS.md`](PHASE13_ANALYSIS.md)
 - **Runbooks:** [`docs/deployment/FREE_DEPLOYMENT.md`](../deployment/FREE_DEPLOYMENT.md) · [`docs/deployment/DEMO_GUIDE.md`](../deployment/DEMO_GUIDE.md)
 
 ## Phase 13 Task Checklist (Live Real WhatsApp Demo)
 
-- [ ] Task 1: Amankan `apps/whatsapp-bridge` (`POST /send`, `GET /media/:id`, `POST /relink`) dengan `X-Bridge-Secret` & sinkronkan `WhatsAppWebBridgeGateway`.
+- [x] Task 1: Amankan `apps/whatsapp-bridge` (`POST /send`, `GET /media/:id`, `POST /relink`) dengan `X-Bridge-Secret` & sinkronkan `WhatsAppWebBridgeGateway`.
 - [ ] Task 2: Tambah API status/QR pairing WhatsApp nyata & konfigurasi demo bridge aman di backend (`GET /api/v1/dashboard/whatsapp-live`, RBAC-guarded).
 - [ ] Task 3: Perhalus onboarding nomor WA pengunjung baru saat demo (auto-onboarding / quick-register dari `/conversations` tanpa keluar halaman).
 - [ ] Task 4: Tambah panel **"WhatsApp Langsung"** di Dashboard (status koneksi, QR pairing admin, QR/tautan `wa.me` untuk pengunjung booth).

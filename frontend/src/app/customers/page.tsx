@@ -2,30 +2,14 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  Button,
-  Chip,
-  Input,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Table,
-  TableBody,
-  TableCell,
-  TableColumn,
-  TableHeader,
-  TableRow,
-} from "@heroui/react";
-import { AlertTriangle, Plus, RefreshCw, Search, Trash2, Upload } from "lucide-react";
+import { CheckCircle2, Pencil, Plus, RefreshCw, Search, Trash2, Upload } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api, ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { formatDateTime } from "@/lib/format";
+import { formatCurrency, formatDateTime } from "@/lib/format";
 import { hasPermission } from "@/lib/rbac";
 import type {
   CustomerImportResult,
@@ -118,7 +102,7 @@ export default function CustomersPage() {
       setCustomerModalOpen(false);
       await loadCustomers();
     } catch (err) {
-      setCustomerError(err instanceof ApiClientError ? err.message : "Failed to save customer");
+      setCustomerError(err instanceof ApiClientError ? err.message : "Gagal menyimpan pelanggan");
     } finally {
       setSavingCustomer(false);
     }
@@ -152,7 +136,6 @@ export default function CustomersPage() {
       await loadCustomers();
     } catch (err) {
       if (!force && err instanceof ApiClientError && err.code === "CUSTOMER_HAS_HISTORY") {
-        // Demo cleanup path: offer the explicit force-delete confirmation.
         setForceTarget(target);
         setForceReason(err.message);
       } else {
@@ -184,7 +167,7 @@ export default function CustomersPage() {
       });
       setCustomers(res.items);
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "Failed to load customers");
+      setError(err instanceof ApiClientError ? err.message : "Gagal memuat daftar pelanggan");
     } finally {
       setLoading(false);
     }
@@ -214,7 +197,7 @@ export default function CustomersPage() {
       setImportResult(res);
       await loadCustomers();
     } catch (err) {
-      setImportError(err instanceof ApiClientError ? err.message : "CSV import failed");
+      setImportError(err instanceof ApiClientError ? err.message : "Impor CSV gagal");
     } finally {
       setImporting(false);
     }
@@ -228,403 +211,488 @@ export default function CustomersPage() {
         <div className="flex items-center gap-2">
           {canManage && (
             <>
-              <Button
-                size="sm"
-                color="primary"
-                variant="flat"
-                startContent={<Plus className="h-3.5 w-3.5" />}
-                onPress={openCreateCustomer}
+              <button
+                type="button"
+                className="focus-ring inline-flex items-center gap-2 rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors"
+                
+                onClick={openCreateCustomer}
               >
+                <Plus className="h-3.5 w-3.5" />
                 Tambah Pelanggan
-              </Button>
-              <Button
-                size="sm"
-                color="primary"
-                variant="flat"
-                startContent={<Upload className="h-3.5 w-3.5" />}
-                onPress={() => {
+              </button>
+              <button
+                type="button"
+                className="focus-ring inline-flex items-center gap-2 rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors"
+                
+                onClick={() => {
                   setImportResult(null);
                   setImportError(null);
                   setCsvFile(null);
                   setImportOpen(true);
                 }}
               >
+                <Upload className="h-3.5 w-3.5" />
                 Impor CSV
-              </Button>
+              </button>
             </>
           )}
-          <Button
-            size="sm"
-            variant="bordered"
-            startContent={<RefreshCw className="h-3.5 w-3.5" />}
-            onPress={loadCustomers}
-            isLoading={loading}
+          <button
+            type="button"
+            className="focus-ring inline-flex items-center gap-2 rounded-md border border-divider bg-content1 px-3 py-2 text-xs font-medium text-default-600 hover:bg-default-50 transition-colors"
+            
+            onClick={loadCustomers}
+            disabled={loading}
           >
+            <RefreshCw className="h-3.5 w-3.5" />
             Muat Ulang
-          </Button>
+          </button>
         </div>
       }
     >
       <div className="space-y-4">
-        <Input
-          value={search}
-          onValueChange={setSearch}
-          placeholder="Cari nama toko, kode, atau nomor WhatsApp…"
-          variant="bordered"
-          size="sm"
-          className="max-w-sm"
-          startContent={<Search className="h-4 w-4 text-slate-400" />}
-          isClearable
-          onClear={() => setSearch("")}
-        />
+        <div className="relative w-full max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-default-400" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari nama toko, kode, atau nomor WhatsApp…"
+            className="focus-ring w-full rounded-md border border-divider bg-content1 pl-10 pr-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+            aria-label="Cari pelanggan"
+          />
+        </div>
 
         {actionMessage && (
-          <div className="rounded-xl border border-divider bg-content1 px-3.5 py-2.5 text-xs text-default-600">
-            {actionMessage}
+          <div className="callout callout-success">
+            <div className="callout-icon">
+              <CheckCircle2 className="h-3.5 w-3.5 text-success-700" />
+            </div>
+            <div className="callout-content">
+              <p className="callout-title">{actionMessage}</p>
+            </div>
           </div>
         )}
         {actionError && (
-          <div className="rounded-xl border border-divider bg-content1 px-3.5 py-2.5 text-xs text-default-600">
+          <div className="rounded-sm border border-danger bg-danger-50 px-3 py-2 text-xs text-danger-700" role="alert">
             {actionError}
           </div>
         )}
 
         {loading && customers.length === 0 ? (
-          <LoadingState message="Memuat pelanggan…" />
+          <LoadingState message="Memuat daftar pelanggan…" />
         ) : error ? (
           <ErrorState message={error} onRetry={loadCustomers} />
         ) : customers.length === 0 ? (
           <EmptyState
-            title="Tidak ada pelanggan"
-            description="Impor data master pelanggan via CSV atau sesuaikan kueri pencarian."
+            title="Belum ada pelanggan"
+            description="Pelanggan baru akan muncul di sini setelah mengirim pesan WhatsApp pertama kali."
           />
         ) : (
-          <Table
-            aria-label="Customers table"
-            isStriped
-            classNames={{
-              wrapper: "border border-divider bg-content1 rounded-xl",
-              th: "bg-default-50 text-default-500 text-xs font-semibold",
-            }}
-          >
-            <TableHeader>
-              <TableColumn>Kode</TableColumn>
-              <TableColumn>Nama Pelanggan</TableColumn>
-              <TableColumn>WhatsApp</TableColumn>
-              <TableColumn>Alamat Pengiriman</TableColumn>
-              <TableColumn>Status</TableColumn>
-              <TableColumn align="end">Aksi</TableColumn>
-            </TableHeader>
-            <TableBody>
-              {customers.map((cust) => (
-                <TableRow key={cust.id}>
-                  <TableCell className="font-mono text-xs font-semibold text-slate-900">
-                    {cust.customer_code}
-                  </TableCell>
-                  <TableCell className="text-sm font-medium text-slate-900">{cust.name}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs text-slate-700">
-                        {cust.whatsapp_number}
-                      </span>
-                      {cust.whatsapp_conflict && (
-                        <Chip
-                          size="sm"
-                          color="warning"
-                          variant="flat"
-                          startContent={<AlertTriangle className="h-3 w-3" />}
+          <div className="rounded-md border border-divider bg-content1 overflow-hidden">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Nama / Kode</th>
+                  <th className="w-32">WhatsApp</th>
+                  <th className="w-20">Status</th>
+                  <th className="w-24">Gabung</th>
+                  <th className="w-24 text-right">Pesanan</th>
+                  <th className="w-32 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {customers.map((cust) => (
+                  <tr key={cust.id} className="group">
+                    <td className="min-w-0">
+                      <div>
+                        <Link
+                          href={`/customers/${cust.id}`}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            void openDetail(cust);
+                          }}
+                          className="text-sm font-semibold text-foreground hover:underline"
                         >
-                          Conflict
-                        </Chip>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="max-w-xs truncate text-xs text-slate-600">
-                    {cust.default_delivery_address || "—"}
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge status={cust.status} />
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1">
-                      <Button size="sm" variant="light" color="primary" onPress={() => openDetail(cust)}>
-                        Lihat
-                      </Button>
+                          {cust.name}
+                        </Link>
+                        <span className="font-mono text-[11px] text-default-500 block">
+                          {cust.customer_code}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="font-mono text-xs text-default-500 whitespace-nowrap">
+                      {cust.whatsapp_number}
+                    </td>
+                    <td>
+                      <StatusBadge status={cust.status} />
+                    </td>
+                    <td className="text-xs text-default-500">
+                      {formatDateTime(cust.created_at)}
+                    </td>
+                    <td className="text-right tabular-nums">
+                      <span className="font-semibold text-foreground">
+                        {customerOrders.length}
+                      </span>
+                    </td>
+                    <td className="text-right">
                       {canManage && (
-                        <>
-                          <Button size="sm" variant="light" color="primary" onPress={() => openEditCustomer(cust)}>
-                            Edit
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="light"
-                            color="danger"
-                            startContent={<Trash2 className="h-3.5 w-3.5" />}
-                            onPress={() => {
-                              setActionError(null);
-                              setActionMessage(null);
-                              setDeleteTarget(cust);
-                            }}
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            className="focus-ring inline-flex items-center gap-1 rounded-sm border border-divider bg-content1 px-2 py-1 text-[11px] font-medium text-default-600 hover:bg-default-50 hover:text-primary transition-colors"
+                            onClick={() => openEditCustomer(cust)}
+                            aria-label="Edit pelanggan"
                           >
-                            Hapus
-                          </Button>
-                        </>
+                            <Pencil className="h-3 w-3" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="focus-ring rounded-sm border border-divider bg-content1 p-1.5 text-default-400 hover:bg-default-50 hover:text-danger-600 transition-colors"
+                            onClick={() => setDeleteTarget(cust)}
+                            aria-label="Hapus pelanggan"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
                       )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {selected && (
+          <div className="rounded-md border border-divider bg-content1 p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-sm font-semibold text-foreground">
+                Detail Pelanggan: {selected.name}
+              </h2>
+              <button
+                type="button"
+                className="focus-ring rounded-sm border border-divider bg-content1 p-1.5 text-default-400 hover:bg-default-50 transition-colors"
+                onClick={() => setSelected(null)}
+                aria-label="Tutup detail"
+              >
+                <span className="sr-only">Tutup</span>
+                <span className="block h-6 w-6" dangerouslySetInnerHTML={{ __html: '&times;' }} />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+              <div>
+                <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                  Nama
+                </p>
+                <p className="text-sm text-foreground">{selected.name}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                  Kode Pelanggan
+                </p>
+                <p className="font-mono text-sm text-foreground">{selected.customer_code}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                  WhatsApp
+                </p>
+                <p className="font-mono text-sm text-foreground">{selected.whatsapp_number}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                  Status
+                </p>
+                <StatusBadge status={selected.status} />
+              </div>
+              {selected.default_delivery_address && (
+                <div className="col-span-2">
+                  <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                    Alamat Pengiriman
+                  </p>
+                  <p className="text-sm text-default-600 break-words">
+                    {selected.default_delivery_address}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {customerOrders.length > 0 && (
+              <div className="mt-4 border-t border-divider pt-4">
+                <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                  Pesanan ({customerOrders.length})
+                </p>
+                <table className="data-table mt-2">
+                  <thead>
+                    <tr>
+                      <th className="text-left">Referensi</th>
+                      <th className="text-right">Total</th>
+                      <th className="text-left">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {customerOrders.map((order) => (
+                      <tr key={order.id}>
+                        <td className="font-mono text-xs text-default-500">
+                          {order.task_number}
+                        </td>
+                        <td className="text-right font-mono text-xs text-foreground tabular-nums">
+                          {formatCurrency(order.draft?.total_amount, order.draft?.currency)}
+                        </td>
+                        <td>
+                          <StatusBadge status={order.workflow_state} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {customerError && (
+          <div className="rounded-md border border-danger bg-danger-50 px-3 py-2 text-xs text-danger-700" role="alert">
+            {customerError}
+          </div>
+        )}
+
+        {/* Create/Edit Customer Modal */}
+        <div
+          id="customer-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="customer-modal-title"
+          className={`fixed inset-0 z-50 flex items-center justify-center ${customerModalOpen ? "block" : "hidden"}`}
+        >
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setCustomerModalOpen(false)} />
+          <div className="relative mx-4 w-full max-w-md">
+            <div className="rounded-md border border-divider bg-content1 p-6 shadow-lg">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 id="customer-modal-title" className="text-base font-semibold text-foreground">
+                    {customerMode === "create" ? "Tambah Pelanggan" : "Edit Pelanggan"}
+                  </h3>
+                  <p className="text-[11px] text-default-500">
+                    {customerMode === "create"
+                      ? "Daftarkan pelanggan baru ke sistem OrderDesk."
+                      : "Perbarui data pelanggan yang ada."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="focus-ring rounded-md border border-divider bg-content1 p-2 text-default-400 hover:bg-default-50 hover:text-default-600 transition-colors"
+                  
+                  onClick={() => setCustomerModalOpen(false)}
+                  aria-label="Tutup modal"
+                >
+                  <span className="sr-only">Tutup</span>
+                  <span className="block h-6 w-6" dangerouslySetInnerHTML={{ __html: '&times;' }} />
+                </button>
+              </div>
+              <form onSubmit={handleSaveCustomer} className="space-y-4">
+                <div className="space-y-2">
+                  <label className="field-label">Kode Pelanggan</label>
+                  <input
+                    type="text"
+                    value={ccCode}
+                    onChange={(e) => setCcCode(e.target.value)}
+                    placeholder="Contoh: CUST-001"
+                    className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="field-label">Nama Toko / Pelanggan</label>
+                  <input
+                    type="text"
+                    value={ccName}
+                    onChange={(e) => setCcName(e.target.value)}
+                    placeholder="Contoh: Toko Makmur"
+                    className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="field-label">Nomor WhatsApp</label>
+                  <input
+                    type="tel"
+                    value={ccWhatsapp}
+                    onChange={(e) => setCcWhatsapp(e.target.value)}
+                    placeholder="+62 81234567890"
+                    className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="field-label">Status</label>
+                  <select
+                    value={ccStatus}
+                    onChange={(e) => setCcStatus(e.target.value as "active" | "inactive")}
+                    className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground focus:border-primary transition-colors"
+                  >
+                    <option value="active">Aktif</option>
+                    <option value="inactive">Nonaktif</option>
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <label className="field-label">Alamat Pengiriman (opsional)</label>
+                  <input
+                    type="text"
+                    value={ccAddress}
+                    onChange={(e) => setCcAddress(e.target.value)}
+                    placeholder="Jl. Raya No. 1, Jakarta"
+                    className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                  />
+                </div>
+                {customerError && (
+                  <div className="rounded-md border border-danger bg-danger-50 px-3 py-2 text-xs text-danger-700" role="alert">
+                    {customerError}
+                  </div>
+                )}
+              </form>
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  className="focus-ring inline-flex items-center justify-center rounded-md border border-divider bg-content1 px-3 py-2 text-xs font-medium text-default-600 hover:bg-default-50 transition-colors"
+                  
+                  onClick={() => setCustomerModalOpen(false)}
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  form="customer-form"
+                  className="focus-ring inline-flex items-center justify-center rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:pointer-events-none"
+                  disabled={savingCustomer}
+                >
+                  {savingCustomer ? "Memproses…" : "Simpan Pelanggan"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Import CSV Modal */}
+        <div
+          id="import-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="import-modal-title"
+          className={`fixed inset-0 z-50 flex items-center justify-center ${importOpen ? "block" : "hidden"}`}
+        >
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setImportOpen(false)} />
+          <div className="relative mx-4 w-full max-w-md">
+            <div className="rounded-md border border-divider bg-content1 p-6 shadow-lg">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 id="import-modal-title" className="text-base font-semibold text-foreground">
+                    Impor Pelanggan dari CSV
+                  </h3>
+                  <p className="text-[11px] text-default-500">
+                    Unggah file CSV dengan kolom: kode, nama, whatsapp, status, alamat.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="focus-ring rounded-md border border-divider bg-content1 p-2 text-default-400 hover:bg-default-50 hover:text-default-600 transition-colors"
+                  
+                  onClick={() => setImportOpen(false)}
+                  aria-label="Tutup modal"
+                >
+                  <span className="sr-only">Tutup</span>
+                  <span className="block h-6 w-6" dangerouslySetInnerHTML={{ __html: '&times;' }} />
+                </button>
+              </div>
+              <div className="space-y-4">
+                <div className="relative">
+                  <label className="field-label">File CSV</label>
+                  <input
+                    type="file"
+                    accept=".csv"
+                    onChange={(e) => {
+                      if (e.target.files?.[0]) setCsvFile(e.target.files[0]);
+                    }}
+                    className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground focus:border-primary transition-colors"
+                  />
+                </div>
+                {importError && (
+                  <div className="rounded-md border border-danger bg-danger-50 px-3 py-2 text-xs text-danger-700" role="alert">
+                    {importError}
+                  </div>
+                )}
+                {importResult && (
+                  <div className="callout callout-success">
+                    <div className="callout-icon">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-success-700" />
                     </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                    <div className="callout-content">
+                      <p className="callout-title">
+                        Impor selesai: {importResult.created} berhasil, {importResult.rejected} ditolak.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  className="focus-ring inline-flex items-center justify-center rounded-md border border-divider bg-content1 px-3 py-2 text-xs font-medium text-default-600 hover:bg-default-50 transition-colors"
+                  
+                  onClick={() => setImportOpen(false)}
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  className="focus-ring inline-flex items-center justify-center rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:pointer-events-none"
+                  
+                  onClick={handleImport}
+                  disabled={importing || !csvFile}
+                >
+                  {importing ? "Memproses…" : "Impor CSV"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Delete Confirm Dialog */}
+        <ConfirmDialog
+          isOpen={!!deleteTarget || !!forceTarget}
+          onClose={() => {
+            setDeleteTarget(null);
+            setForceTarget(null);
+            setForceReason(null);
+          }}
+          onConfirm={() => void handleDeleteCustomer(!!forceTarget)}
+          title={forceTarget ? "Hapus Paksa Pelanggan (Demo)" : "Hapus Pelanggan"}
+          description={
+            forceTarget
+              ? `Mode demo: ini akan menghapus ${forceTarget.name} beserta seluruh riwayat pesanan, penawaran, dan percakapannya. Tindakan tidak dapat dibatalkan.`
+              : `Menghapus ${deleteTarget?.name} akan menghapus akun pelanggan ini dari sistem.`
+          }
+          confirmLabel="Hapus"
+          confirmColor="danger"
+          isLoading={deletingCustomer}
+        />
+
+        {/* Force Delete Reason Dialog */}
+        {forceTarget && forceReason && (
+          <ConfirmDialog
+            isOpen={!!deleteTarget || !!forceTarget}
+            onClose={() => {
+              setForceTarget(null);
+              setForceReason(null);
+            }}
+            onConfirm={() => void handleDeleteCustomer(true)}
+            title="Konfirmasi Hapus Paksa"
+            description={
+              `${forceTarget.name} memiliki riwayat transaksi. ${forceReason} Pilih "Hapus" untuk melanjutkan menghapus pelanggan dan seluruh riwayatnya (hanya mode demo).`
+            }
+            confirmLabel="Hapus Paksa"
+            confirmColor="danger"
+            isLoading={deletingCustomer}
+          />
         )}
       </div>
-
-      {/* Customer Detail Modal */}
-      <Modal isOpen={selected !== null} onClose={() => setSelected(null)} size="lg">
-        <ModalContent>
-          {selected && (
-            <>
-              <ModalHeader className="flex items-center justify-between">
-                <div>
-                  <p className="text-base font-semibold text-slate-900">{selected.name}</p>
-                  <p className="font-mono text-xs text-slate-500">
-                    {selected.customer_code} &middot; {selected.whatsapp_number}
-                  </p>
-                </div>
-                <StatusBadge status={selected.status} />
-              </ModalHeader>
-              <ModalBody className="space-y-4">
-                <div className="text-xs text-slate-600 space-y-1">
-                  <p>
-                    <strong className="text-slate-800">Default Delivery Address:</strong>{" "}
-                    {selected.default_delivery_address || "Not configured"}
-                  </p>
-                  <p>
-                    <strong className="text-slate-800">WhatsApp Conflict Flag:</strong>{" "}
-                    {selected.whatsapp_conflict ? "Yes (requires human review)" : "No"}
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Recent Order Tasks ({customerOrders.length})
-                  </p>
-                  {customerOrders.length === 0 ? (
-                    <p className="text-xs text-slate-500">No orders recorded for this customer.</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {customerOrders.map((o) => (
-                        <Link
-                          key={o.id}
-                          href={`/orders/${o.id}`}
-                          className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5 text-xs hover:bg-slate-50"
-                        >
-                          <span className="font-mono font-semibold text-[#0F4C81]">
-                            {o.task_number}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <StatusBadge status={o.workflow_state} />
-                            <span className="text-slate-400">{formatDateTime(o.created_at)}</span>
-                          </div>
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </ModalBody>
-              <ModalFooter>
-                <Button variant="light" onPress={() => setSelected(null)}>
-                  Close
-                </Button>
-              </ModalFooter>
-            </>
-          )}
-        </ModalContent>
-      </Modal>
-
-      {/* CSV Import Modal */}
-      <Modal isOpen={importOpen} onClose={() => setImportOpen(false)} size="md">
-        <ModalContent>
-          <ModalHeader className="text-base font-semibold text-slate-900">
-            Import Customers CSV
-          </ModalHeader>
-          <ModalBody className="space-y-3">
-            <p className="text-xs text-slate-600">
-              Required columns: <code>customer_code</code>, <code>name</code>,{" "}
-              <code>whatsapp_number</code>, optional <code>status</code> and{" "}
-              <code>default_delivery_address</code>.
-            </p>
-            <input
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(e) => setCsvFile(e.target.files?.[0] ?? null)}
-              className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-medium"
-            />
-            {importError && (
-              <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
-                {importError}
-              </div>
-            )}
-            {importResult && (
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-1">
-                <p>Created: {importResult.created}</p>
-                <p>Rejected: {importResult.rejected}</p>
-                <p>WhatsApp conflicts detected: {importResult.conflicts}</p>
-              </div>
-            )}
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="light" onPress={() => setImportOpen(false)}>
-              Close
-            </Button>
-            <Button
-              color="primary"
-              isDisabled={!csvFile}
-              isLoading={importing}
-              onPress={handleImport}
-            >
-              Upload &amp; Import
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
-
-          {customerError && (
-            <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-              {customerError}
-            </div>
-          )}
-
-          <Modal isOpen={customerModalOpen} onClose={() => setCustomerModalOpen(false)} size="md">
-            <ModalContent>
-              <ModalHeader className="flex items-center justify-between">
-                <div>
-                  <p className="text-base font-semibold text-slate-900">
-                    {customerMode === "create" ? "Buat Pelanggan" : "Edit Pelanggan"}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {customerMode === "create"
-                      ? "Tambah akun pelanggan B2B baru secara manual."
-                      : "Perbarui detail akun pelanggan."}
-                  </p>
-                </div>
-              </ModalHeader>
-              <ModalBody className="space-y-4 p-5">
-                <form onSubmit={handleSaveCustomer} className="space-y-4">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="col-span-2 sm:col-span-1">
-                      <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                        Kode Pelanggan
-                      </label>
-                      <Input
-                        value={ccCode}
-                        onValueChange={setCcCode}
-                        placeholder="e.g. CUST-001"
-                        size="sm"
-                        variant="bordered"
-                        disabled={customerMode === "edit"}
-                      />
-                    </div>
-                    <div className="col-span-2 sm:col-span-1">
-                      <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                        Status
-                      </label>
-                      <Input
-                        value={ccStatus}
-                        onValueChange={setCcStatus}
-                        placeholder="active"
-                        size="sm"
-                        variant="bordered"
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                      Nama Pelanggan
-                    </label>
-                    <Input
-                      value={ccName}
-                      onValueChange={setCcName}
-                      placeholder="e.g. PT Mitra Abadi"
-                      size="sm"
-                      variant="bordered"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                      Nomor WhatsApp
-                    </label>
-                    <Input
-                      value={ccWhatsapp}
-                      onValueChange={setCcWhatsapp}
-                      placeholder="+62 81234567890"
-                      size="sm"
-                      variant="bordered"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                      Alamat Pengiriman Default
-                    </label>
-                    <Input
-                      value={ccAddress}
-                      onValueChange={setCcAddress}
-                      placeholder="Jl. Raya No. 1, Jakarta"
-                      size="sm"
-                      variant="bordered"
-                    />
-                  </div>
-                </form>
-              </ModalBody>
-              <ModalFooter className="pt-4">
-                <Button variant="light" onPress={() => setCustomerModalOpen(false)}>
-                  Batal
-                </Button>
-                <Button
-                  type="submit"
-                  color="primary"
-                  isLoading={savingCustomer}
-                  isDisabled={savingCustomer}
-                  onPress={handleSaveCustomerSubmit}
-                >
-                  {customerMode === "create" ? "Buat Pelanggan" : "Simpan Perubahan"}
-                </Button>
-              </ModalFooter>
-            </ModalContent>
-          </Modal>
-
-      <ConfirmDialog
-        isOpen={deleteTarget !== null}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() => void handleDeleteCustomer(false)}
-        title="Hapus Pelanggan"
-        description={
-          deleteTarget
-            ? `Hapus permanen pelanggan ${deleteTarget.name} (${deleteTarget.customer_code}, ${deleteTarget.whatsapp_number})? Tindakan ini tidak bisa dibatalkan. Pelanggan yang sudah memiliki riwayat order/penawaran tidak akan bisa dihapus dan harus dinonaktifkan lewat Edit.`
-            : ""
-        }
-        confirmLabel="Ya, Hapus Permanen"
-        confirmColor="danger"
-        isLoading={deletingCustomer}
-      />
-
-      <ConfirmDialog
-        isOpen={forceTarget !== null}
-        onClose={() => {
-          setForceTarget(null);
-          setForceReason(null);
-        }}
-        onConfirm={() => void handleDeleteCustomer(true)}
-        title="Hapus Paksa Sekaligus Riwayatnya (Mode Demo)"
-        description={
-          forceTarget
-            ? `${forceReason ?? "Pelanggan ini memiliki riwayat transaksi."} Hapus paksa akan ikut menghapus seluruh order, penawaran, dan chat milik ${forceTarget.name} (${forceTarget.customer_code}) secara permanen. Tindakan ini tidak bisa dibatalkan.`
-            : ""
-        }
-        confirmLabel="Ya, Hapus Paksa"
-        confirmColor="danger"
-        isLoading={deletingCustomer}
-      />
     </AppShell>
   );
 }

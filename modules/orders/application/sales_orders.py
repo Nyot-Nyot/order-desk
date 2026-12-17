@@ -23,6 +23,7 @@ from modules.orders.infrastructure.models import SalesOrderItemModel, SalesOrder
 from modules.orders.infrastructure.repositories import SalesOrderRepository
 from modules.quotations.domain.enums import ConfirmationDecision, QuotationStatus
 from modules.quotations.infrastructure.repositories import QuotationRepository
+from modules.tenants.infrastructure.models import TenantModel
 from modules.workflows.application.services import WorkflowService
 from modules.workflows.infrastructure.repositories import WorkflowRepository
 from shared.exceptions.errors import (
@@ -50,12 +51,14 @@ class SalesOrderService:
         workflows: WorkflowService | None = None,
         workflow_repo: WorkflowRepository | None = None,
         inventory: InventoryService | None = None,
+        tenant: TenantModel | None = None,
     ) -> None:
         self._db = db
+        self._tenant = tenant
         self._gateway = gateway or InternalDatabaseSalesOrderGateway()
         self._repo = sales_orders or SalesOrderRepository(db)
-        self._customers = customers or CustomerService(db)
-        self._orders = orders or OrderDraftService(db, customers=self._customers)
+        self._customers = customers or CustomerService(db, tenant=tenant)
+        self._orders = orders or OrderDraftService(db, customers=self._customers, tenant=tenant)
         self._quotations = quotations or QuotationRepository(db)
         self._audit = audit or AuditService(db)
         self._inventory = inventory or InventoryService(db)
@@ -420,6 +423,7 @@ class SalesOrderService:
 
         assert isinstance(quotation, QuotationModel)
         so = SalesOrderModel(
+            tenant_id=quotation.tenant_id,
             order_number=order_number,
             idempotency_key=idempotency_key,
             order_task_id=task_id,

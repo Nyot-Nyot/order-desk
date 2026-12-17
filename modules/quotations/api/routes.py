@@ -14,6 +14,7 @@ from modules.quotations.api.schemas import (
 )
 from modules.quotations.application.services import QuotationService
 from modules.quotations.infrastructure.models import CustomerConfirmationModel, QuotationModel
+from modules.tenants.application.services import resolve_tenant_for_user
 from modules.users.domain.entities import AuthenticatedUser
 from shared.config import Settings, get_settings
 from shared.database.session import get_db
@@ -66,7 +67,9 @@ def list_order_quotations(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[list[QuotationResponse]]:
     """List all quotation versions generated for an order task."""
-    items = QuotationService(db).list_quotations_for_order(order_id)
+    items = QuotationService(
+        db, tenant=resolve_tenant_for_user(db, _current_user.id)
+    ).list_quotations_for_order(order_id)
     return ok([_to_quotation_response(qt) for qt in items])
 
 
@@ -79,7 +82,9 @@ def get_quotation(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[QuotationResponse]:
     """Fetch quotation details by UUID or quotation_number."""
-    qt = QuotationService(db).get_quotation(quotation_id)
+    qt = QuotationService(db, tenant=resolve_tenant_for_user(db, _current_user.id)).get_quotation(
+        quotation_id
+    )
     return ok(_to_quotation_response(qt))
 
 
@@ -93,7 +98,9 @@ def generate_quotation(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ApiResponse[QuotationResponse]:
     """Generate a new versioned quotation from a validated order draft."""
-    qt = QuotationService(db).generate_quotation(
+    qt = QuotationService(
+        db, tenant=resolve_tenant_for_user(db, current_user.id)
+    ).generate_quotation(
         order_id,
         valid_hours=settings.quotation_validity_hours,
         actor_id=str(current_user.id),
@@ -110,7 +117,7 @@ def send_quotation(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[QuotationResponse]:
     """Send quotation to customer via transactional outbox."""
-    qt = QuotationService(db).send_quotation(
+    qt = QuotationService(db, tenant=resolve_tenant_for_user(db, current_user.id)).send_quotation(
         quotation_id,
         actor_id=str(current_user.id),
     )
@@ -130,7 +137,9 @@ def confirm_quotation(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[ConfirmQuotationResponse]:
     """Record explicit customer decision for a quotation version."""
-    qt, conf, dedup = QuotationService(db).record_confirmation(
+    qt, conf, dedup = QuotationService(
+        db, tenant=resolve_tenant_for_user(db, _current_user.id)
+    ).record_confirmation(
         quotation_id,
         decision=payload.decision,
         idempotency_key=payload.idempotency_key,

@@ -11,13 +11,21 @@ from modules.orders.infrastructure.models import (
     OrderTaskModel,
     SalesOrderModel,
 )
+from modules.tenants.application.services import tenant_id_filter
+from modules.tenants.infrastructure.models import TenantModel
 
 
 class OrderRepository:
     """Data access layer for order tasks, drafts, and items."""
 
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, tenant: TenantModel | None = None) -> None:
         self._db = db
+        self._tenant = tenant
+
+    def _scoped(self, stmt, column=OrderTaskModel.tenant_id):  # noqa: ANN001, ANN202
+        if self._tenant is None:
+            return stmt
+        return stmt.where(tenant_id_filter(column, self._tenant))
 
     def get_task_by_id(self, task_id: UUID) -> OrderTaskModel | None:
         """Fetch an order task with its draft and items eagerly loaded."""
@@ -26,7 +34,7 @@ class OrderRepository:
             .options(selectinload(OrderTaskModel.draft).selectinload(OrderDraftModel.items))
             .where(OrderTaskModel.id == task_id)
         )
-        return self._db.scalar(stmt)
+        return self._db.scalar(self._scoped(stmt))
 
     def get_task_by_number(self, task_number: str) -> OrderTaskModel | None:
         """Fetch an order task by unique task_number."""
@@ -35,7 +43,7 @@ class OrderRepository:
             .options(selectinload(OrderTaskModel.draft).selectinload(OrderDraftModel.items))
             .where(OrderTaskModel.task_number == task_number.strip())
         )
-        return self._db.scalar(stmt)
+        return self._db.scalar(self._scoped(stmt))
 
     def list_tasks(
         self,
@@ -52,16 +60,23 @@ class OrderRepository:
         count_stmt = select(func.count()).select_from(OrderTaskModel)
 
         filters = []
+        if self._tenant is not None:
+            filters.append(tenant_id_filter(OrderTaskModel.tenant_id, self._tenant))
         if workflow_state:
             filters.append(OrderTaskModel.workflow_state == workflow_state)
         if search and search.strip():
             pattern = f"%{search.strip()}%"
-            customer_ids = select(CustomerModel.id).where(
+            customer_stmt = select(CustomerModel.id).where(
                 or_(
                     CustomerModel.name.ilike(pattern),
                     CustomerModel.customer_code.ilike(pattern),
                 )
             )
+            if self._tenant is not None:
+                customer_stmt = customer_stmt.where(
+                    tenant_id_filter(CustomerModel.tenant_id, self._tenant)
+                )
+            customer_ids = customer_stmt
             filters.append(
                 or_(
                     OrderTaskModel.task_number.ilike(pattern),

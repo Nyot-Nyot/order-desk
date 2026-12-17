@@ -14,6 +14,7 @@ from modules.products.application.services import ProductService
 from modules.quotations.domain.enums import ConfirmationDecision, QuotationStatus
 from modules.quotations.infrastructure.models import CustomerConfirmationModel, QuotationModel
 from modules.quotations.infrastructure.repositories import QuotationRepository
+from modules.tenants.infrastructure.models import TenantModel
 from modules.workflows.application.services import WorkflowService
 from modules.workflows.infrastructure.models import OutboxEventModel
 from modules.workflows.infrastructure.repositories import WorkflowRepository
@@ -34,11 +35,13 @@ class QuotationService:
         audit: AuditService | None = None,
         workflows: WorkflowService | None = None,
         workflow_repo: WorkflowRepository | None = None,
+        tenant: TenantModel | None = None,
     ) -> None:
         self._db = db
-        self._repo = repo or QuotationRepository(db)
-        self._orders = orders or OrderDraftService(db)
-        self._products = products or ProductService(db)
+        self._tenant = tenant
+        self._repo = repo or QuotationRepository(db, tenant=tenant)
+        self._orders = orders or OrderDraftService(db, tenant=tenant)
+        self._products = products or ProductService(db, tenant=tenant)
         self._audit = audit or AuditService(db)
         self._workflow_repo = workflow_repo or WorkflowRepository(db)
         self._workflows = workflows or WorkflowService(
@@ -117,6 +120,7 @@ class QuotationService:
 
         qt = self._repo.create(
             QuotationModel(
+                tenant_id=task.tenant_id,
                 order_task_id=task.id,
                 order_draft_id=task.draft.id,
                 quotation_number=qt_number,

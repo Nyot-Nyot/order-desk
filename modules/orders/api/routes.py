@@ -29,6 +29,7 @@ from modules.orders.application.sales_orders import SalesOrderService
 from modules.orders.application.services import OrderDraftService, OrderItemInput
 from modules.orders.infrastructure.models import OrderTaskModel, SalesOrderModel
 from modules.products.infrastructure.models import ProductModel
+from modules.tenants.application.services import resolve_tenant_for_user, tenant_id_filter
 from modules.users.domain.entities import AuthenticatedUser
 from shared.config import Settings, get_settings
 from shared.database.session import get_db
@@ -161,7 +162,9 @@ def list_orders(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ApiResponse[PaginatedData[OrderTaskResponse]]:
     """List order tasks with optional workflow state and search filters."""
-    items, total = OrderDraftService(db).list_orders(
+    items, total = OrderDraftService(
+        db, tenant=resolve_tenant_for_user(db, _current_user.id)
+    ).list_orders(
         workflow_state=workflow_state,
         search=search,
         limit=limit,
@@ -196,6 +199,7 @@ def create_order_draft(
     service = OrderDraftService(
         db,
         inventory_max_age_minutes=settings.inventory_max_age_minutes,
+        tenant=resolve_tenant_for_user(db, current_user.id),
     )
     task = service.create_structured_draft(
         items=_to_item_inputs(payload.items),
@@ -216,7 +220,9 @@ def get_order(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[OrderTaskResponse]:
     """Retrieve order task and draft details by UUID or task_number."""
-    task = OrderDraftService(db).get_order(order_id)
+    task = OrderDraftService(db, tenant=resolve_tenant_for_user(db, _current_user.id)).get_order(
+        order_id
+    )
     return ok(_to_order_response(task, db=db))
 
 
@@ -234,6 +240,7 @@ def update_order_draft(
     service = OrderDraftService(
         db,
         inventory_max_age_minutes=settings.inventory_max_age_minutes,
+        tenant=resolve_tenant_for_user(db, _current_user.id),
     )
     task = service.update_draft(
         order_id,
@@ -252,7 +259,9 @@ def cancel_order(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[OrderTaskResponse]:
     """Cancel an active order task."""
-    task = OrderDraftService(db).cancel_order(order_id)
+    task = OrderDraftService(db, tenant=resolve_tenant_for_user(db, _current_user.id)).cancel_order(
+        order_id
+    )
     return ok(_to_order_response(task))
 
 
@@ -301,7 +310,9 @@ def get_sales_order(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[SalesOrderResponse]:
     """Retrieve the finalized sales order for an order task."""
-    so = SalesOrderService(db).get_sales_order_for_task(order_id)
+    so = SalesOrderService(
+        db, tenant=resolve_tenant_for_user(db, _current_user.id)
+    ).get_sales_order_for_task(order_id)
     return ok(_to_sales_order_response(so))
 
 
@@ -317,7 +328,9 @@ def create_sales_order(
     payload: CreateSalesOrderRequest | None = None,
 ) -> ApiResponse[CreateSalesOrderResponse]:
     """Create a sales order idempotently after confirmation and approval preconditions."""
-    so, dedup = SalesOrderService(db, gateway=gateway).create_sales_order(
+    so, dedup = SalesOrderService(
+        db, gateway=gateway, tenant=resolve_tenant_for_user(db, current_user.id)
+    ).create_sales_order(
         order_id,
         idempotency_key=payload.idempotency_key if payload else None,
         max_auto_total=settings.auto_approve_max_total,
@@ -341,7 +354,9 @@ def reconcile_sales_order(
     gateway: Annotated[SalesOrderGateway, Depends(get_sales_order_gateway)],
 ) -> ApiResponse[SalesOrderResponse]:
     """Reconcile an uncertain sales order after a gateway timeout."""
-    service = SalesOrderService(db, gateway=gateway)
+    service = SalesOrderService(
+        db, gateway=gateway, tenant=resolve_tenant_for_user(db, current_user.id)
+    )
     existing = service.get_sales_order_for_task(order_id)
     reconciled = service.reconcile_sales_order(str(existing.id), actor_id=str(current_user.id))
     return ok(_to_sales_order_response(reconciled))
@@ -358,6 +373,11 @@ def export_sales_orders_csv(
     stmt = (
         select(SalesOrderModel)
         .options(selectinload(SalesOrderModel.items))
+        .where(
+            tenant_id_filter(
+                SalesOrderModel.tenant_id, resolve_tenant_for_user(db, _current_user.id)
+            )
+        )
         .order_by(SalesOrderModel.created_at.desc())
     )
     sales_orders = list(db.scalars(stmt).all())

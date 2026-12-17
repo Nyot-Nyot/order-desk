@@ -7,13 +7,21 @@ from sqlalchemy.orm import Session, selectinload
 
 from modules.quotations.domain.enums import QuotationStatus
 from modules.quotations.infrastructure.models import CustomerConfirmationModel, QuotationModel
+from modules.tenants.application.services import tenant_id_filter
+from modules.tenants.infrastructure.models import TenantModel
 
 
 class QuotationRepository:
     """Data access layer for versioned quotations and customer confirmations."""
 
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, tenant: TenantModel | None = None) -> None:
         self._db = db
+        self._tenant = tenant
+
+    def _scoped(self, stmt, column=QuotationModel.tenant_id):  # noqa: ANN001, ANN202
+        if self._tenant is None:
+            return stmt
+        return stmt.where(tenant_id_filter(column, self._tenant))
 
     def get_by_id(self, quotation_id: UUID) -> QuotationModel | None:
         """Fetch quotation by UUID with confirmations loaded."""
@@ -23,7 +31,7 @@ class QuotationRepository:
             .execution_options(populate_existing=True)
             .where(QuotationModel.id == quotation_id)
         )
-        return self._db.scalar(stmt)
+        return self._db.scalar(self._scoped(stmt))
 
     def get_by_number(self, quotation_number: str) -> QuotationModel | None:
         """Fetch quotation by unique quotation_number."""
@@ -33,7 +41,7 @@ class QuotationRepository:
             .execution_options(populate_existing=True)
             .where(QuotationModel.quotation_number == quotation_number.strip())
         )
-        return self._db.scalar(stmt)
+        return self._db.scalar(self._scoped(stmt))
 
     def get_latest_for_order(self, order_task_id: UUID) -> QuotationModel | None:
         """Fetch the highest-version quotation for an order task."""

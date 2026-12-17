@@ -29,6 +29,7 @@ from modules.pricing.domain.rules import calculate_line_amounts, round_money
 from modules.products.application.services import ProductService
 from modules.products.domain.rules import normalize_unit
 from modules.products.infrastructure.models import ProductModel
+from modules.tenants.infrastructure.models import TenantModel
 from shared.exceptions.errors import ConflictError, NotFoundError, ValidationAppError
 
 
@@ -55,11 +56,13 @@ class OrderDraftService:
         pricing: PricingService | None = None,
         inventory: InventoryService | None = None,
         inventory_max_age_minutes: int = 1440,
+        tenant: TenantModel | None = None,
     ) -> None:
         self._db = db
-        self._orders = orders or OrderRepository(db)
-        self._customers = customers or CustomerService(db)
-        self._products = products or ProductService(db)
+        self._tenant = tenant
+        self._orders = orders or OrderRepository(db, tenant=tenant)
+        self._customers = customers or CustomerService(db, tenant=tenant)
+        self._products = products or ProductService(db, tenant=tenant)
         self._pricing = pricing or PricingService(db)
         self._inventory = inventory or InventoryService(
             db,
@@ -94,6 +97,7 @@ class OrderDraftService:
 
         task_number = f"ORD-TASK-{uuid4().hex[:8].upper()}"
         task = OrderTaskModel(
+            tenant_id=self._tenant.id if self._tenant is not None else None,
             task_number=task_number,
             customer_id=customer.id if customer else None,
             workflow_state=WorkflowState.VALIDATING_ORDER.value,
@@ -147,6 +151,7 @@ class OrderDraftService:
         )
 
         task = OrderTaskModel(
+            tenant_id=self._tenant.id if self._tenant is not None else None,
             task_number=f"ORD-TASK-{uuid4().hex[:8].upper()}",
             customer_id=customer.id if customer else None,
             workflow_state=workflow_state_for_validation(overall).value,

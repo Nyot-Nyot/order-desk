@@ -2,17 +2,6 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  Button,
-  Select,
-  SelectItem,
-  Table,
-  TableBody,
-  TableCell,
-  TableColumn,
-  TableHeader,
-  TableRow,
-} from "@heroui/react";
 import { RefreshCw } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
@@ -53,6 +42,22 @@ const ACTION_LABELS: Record<string, string> = {
   release_to_ai: "Kembali ke asisten AI",
 };
 
+function FilterTab({ label, isActive, onClick }: { label: string; isActive: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`focus-ring rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+        isActive
+          ? "border-primary bg-primary-50 text-primary-700"
+          : "border-transparent text-default-600 hover:bg-default-50 hover:text-foreground"
+      }`}
+    >
+      {label}
+    </button>
+  );
+}
+
 export default function ActivityLogsPage() {
   const { token } = useAuth();
   const [entityFilter, setEntityFilter] = useState("all");
@@ -86,33 +91,29 @@ export default function ActivityLogsPage() {
       title="Riwayat Aktivitas"
       subtitle="Catatan setiap tindakan AI, keputusan persetujuan, dan pembuatan pesanan penjualan"
       actions={
-        <Button
-          size="sm"
-          variant="bordered"
-          startContent={<RefreshCw className="h-4 w-4" />}
-          onPress={loadLogs}
-          isLoading={loading}
+        <button
+          type="button"
+          className="focus-ring inline-flex items-center gap-2 rounded-md border border-divider bg-content1 px-3 py-2 text-xs font-medium text-default-600 hover:bg-default-50 transition-colors"
+          
+          onClick={loadLogs}
+          disabled={loading}
         >
+          <RefreshCw className="h-4 w-4" />
           Muat Ulang
-        </Button>
+        </button>
       }
     >
       <div className="space-y-4">
-        <Select
-          aria-label="Filter jenis entitas"
-          selectedKeys={[entityFilter]}
-          onSelectionChange={(keys) => {
-            const first = Array.from(keys)[0];
-            if (first) setEntityFilter(String(first));
-          }}
-          size="sm"
-          variant="bordered"
-          className="max-w-xs"
-        >
+        <div className="flex flex-wrap gap-1.5 w-full max-w-xs">
           {Object.entries(ENTITY_LABELS).map(([key, label]) => (
-            <SelectItem key={key}>{label}</SelectItem>
+            <FilterTab
+              key={key}
+              label={label}
+              isActive={entityFilter === key}
+              onClick={() => setEntityFilter(key)}
+            />
           ))}
-        </Select>
+        </div>
 
         {loading && logs.length === 0 ? (
           <LoadingState message="Memuat riwayat aktivitas…" />
@@ -124,58 +125,55 @@ export default function ActivityLogsPage() {
             description="Setiap transisi workflow, keputusan persetujuan, dan pembuatan pesanan penjualan dicatat di sini."
           />
         ) : (
-          <Table
-            aria-label="Tabel riwayat aktivitas"
-            isStriped
-            classNames={{
-              wrapper: "border border-divider bg-content1 rounded-md",
-              th: "bg-default-50 text-default-500 text-xs font-semibold",
-            }}
-          >
-            <TableHeader>
-              <TableColumn>Waktu</TableColumn>
-              <TableColumn>Aktor</TableColumn>
-              <TableColumn>Aksi</TableColumn>
-              <TableColumn>Entitas</TableColumn>
-              <TableColumn>Detail</TableColumn>
-              <TableColumn align="end">Pesanan</TableColumn>
-            </TableHeader>
-            <TableBody>
-              {logs.map((log) => (
-                <TableRow key={log.id}>
-                  <TableCell className="font-mono text-xs text-slate-500 whitespace-nowrap">
-                    {formatDateTime(log.created_at)}
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge status={log.actor_type} label={log.actor_type} />
-                  </TableCell>
-                  <TableCell className="text-sm font-medium text-slate-900">
-                    {ACTION_LABELS[log.action] ?? log.action}
-                  </TableCell>
-                  <TableCell className="font-mono text-xs text-slate-600">
-                    {log.entity_type}:{log.entity_id.slice(0, 18)}
-                  </TableCell>
-                  <TableCell className="max-w-xs truncate font-mono text-[11px] text-slate-500">
-                    {Object.keys(log.details ?? {}).length > 0
-                      ? JSON.stringify(log.details)
-                      : "—"}
-                  </TableCell>
-                  <TableCell>
-                    {log.order_task_id ? (
-                      <Link
-                        href={`/orders/${log.order_task_id}`}
-                        className="text-xs font-medium text-default-600 hover:underline"
-                      >
-                        Buka pesanan
-                      </Link>
-                    ) : (
-                      <span className="text-xs text-slate-400">—</span>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <div className="rounded-md border border-divider bg-content1 overflow-hidden">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th className="w-24">Waktu</th>
+                  <th>Aktor</th>
+                  <th>Aksi</th>
+                  <th className="w-32">Entitas</th>
+                  <th className="w-40 text-left">Detail</th>
+                  <th className="w-20 text-right">Pesanan</th>
+                </tr>
+              </thead>
+              <tbody>
+                {logs.map((log) => (
+                  <tr key={log.id} className="group">
+                    <td className="font-mono text-xs text-default-500 whitespace-nowrap">
+                      {formatDateTime(log.created_at)}
+                    </td>
+                    <td>
+                      <StatusBadge status={log.actor_type} />
+                    </td>
+                    <td className="text-sm font-medium text-foreground">
+                      {ACTION_LABELS[log.action] ?? log.action}
+                    </td>
+                    <td className="font-mono text-xs text-default-600">
+                      {log.entity_type}:{log.entity_id.slice(0, 18)}
+                    </td>
+                    <td className="max-w-xs truncate font-mono text-[11px] text-default-500">
+                      {Object.keys(log.details ?? {}).length > 0
+                        ? JSON.stringify(log.details)
+                        : "—"}
+                    </td>
+                    <td className="text-right">
+                      {log.order_task_id ? (
+                        <Link
+                          href={`/orders/${log.order_task_id}`}
+                          className="text-xs font-medium text-default-600 hover:underline"
+                        >
+                          Buka pesanan
+                        </Link>
+                      ) : (
+                        <span className="text-xs text-default-400">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </AppShell>

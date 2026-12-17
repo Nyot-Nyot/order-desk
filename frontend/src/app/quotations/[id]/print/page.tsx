@@ -1,7 +1,6 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
-import { Button, Input } from "@heroui/react";
 import { Printer } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
@@ -16,9 +15,6 @@ function PrintQuotationContent() {
   const [quotation, setQuotation] = useState<Quotation | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  // Read quotation ID from query string so the print view can be opened from any
-  // quotation context.
   const [quotationId, setQuotationId] = useState<string | null>(null);
 
   const loadQuotation = useCallback(async (id: string) => {
@@ -50,16 +46,15 @@ function PrintQuotationContent() {
       title="Cetak Penawaran"
       subtitle="Salinan cetak ramah printer"
       actions={
-        <Button
-          size="sm"
-          color="primary"
-          variant="flat"
-          startContent={<Printer className="h-4 w-4" />}
-          onPress={handlePrint}
-          isLoading={loading}
+        <button
+          type="button"
+          className="focus-ring inline-flex items-center gap-2 rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:pointer-events-none"
+          onClick={handlePrint}
+          disabled={loading}
         >
+          <Printer className="h-4 w-4" />
           Cetak
-        </Button>
+        </button>
       }
     >
       <style jsx>{`
@@ -81,16 +76,15 @@ function PrintQuotationContent() {
       <div className="space-y-4 no-print">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-default-500">
+            <p className="text-[11px] font-semibold text-default-400 uppercase tracking-wider">
               Cari penawaran
             </p>
-            <Input
+            <input
+              type="text"
               value={quotationId ?? ""}
-              onValueChange={setQuotationId}
+              onChange={(e) => setQuotationId(e.target.value)}
               placeholder="ID Penawaran"
-              size="sm"
-              variant="bordered"
-              className="w-64"
+              className="focus-ring w-64 rounded-sm border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && quotationId) {
                   void loadQuotation(quotationId);
@@ -129,7 +123,9 @@ function PrintQuotationContent() {
                 <span className="font-mono text-xs font-semibold text-default-600">
                   {quotation.quotation_number}
                 </span>
-                <span className="text-xs font-semibold text-default-600 rounded-md bg-primary-100 px-2 py-0.5">
+                <span
+                  className="text-[11px] font-semibold rounded-sm bg-primary-50 px-2 py-0.5 text-primary-700"
+                >
                   v{quotation.version}
                 </span>
                 <StatusBadge status={quotation.status} />
@@ -138,7 +134,7 @@ function PrintQuotationContent() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
               <div>
-                <p className="text-[11px] font-semibold text-default-400">
+                <p className="text-[11px] font-semibold text-default-400 uppercase tracking-wider">
                   Detail penawaran
                 </p>
                 <div className="space-y-1.5 text-sm">
@@ -171,7 +167,7 @@ function PrintQuotationContent() {
                 </div>
               </div>
               <div>
-                <p className="text-[11px] font-semibold text-default-400">
+                <p className="text-[11px] font-semibold text-default-400 uppercase tracking-wider">
                   Pelanggan
                 </p>
                 <div className="space-y-1.5 text-sm">
@@ -189,7 +185,7 @@ function PrintQuotationContent() {
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-md border border-divider mb-6">
+            <div className="overflow-hidden rounded-sm border border-divider mb-6">
               <table className="w-full text-sm text-left">
                 <thead className="bg-default-50 text-default-500 text-xs font-semibold uppercase tracking-wider">
                   <tr>
@@ -213,14 +209,14 @@ function PrintQuotationContent() {
                         </div>
                         <div className="text-xs text-default-500">{item.sku}</div>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono">
+                      <td className="px-4 py-3 text-right font-mono tabular-nums">
                         {item.quantity}
                       </td>
                       <td className="px-4 py-3 text-right text-default-600">{item.unit}</td>
-                      <td className="px-4 py-3 text-right font-mono text-foreground">
+                      <td className="px-4 py-3 text-right font-mono text-foreground tabular-nums">
                         {formatCurrency(item.unit_price, quotation.currency)}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold text-foreground">
+                      <td className="px-4 py-3 text-right font-mono font-semibold text-foreground tabular-nums">
                         {formatCurrency(item.subtotal_amount, quotation.currency)}
                       </td>
                     </tr>
@@ -234,25 +230,25 @@ function PrintQuotationContent() {
                 <tbody className="divide-y divide-divider">
                   <tr>
                     <td className="px-4 py-2 text-right w-64 text-default-600">Subtotal</td>
-                    <td className="px-4 py-2 text-right font-mono font-semibold text-foreground">
+                    <td className="px-4 py-2 text-right font-mono font-semibold text-foreground tabular-nums">
                       {formatCurrency(quotation.subtotal_amount, quotation.currency)}
                     </td>
                   </tr>
                   <tr>
                     <td className="px-4 py-2 text-right w-64 text-default-600">Diskon</td>
-                    <td className="px-4 py-2 text-right font-mono text-foreground">
+                    <td className="px-4 py-2 text-right font-mono text-foreground tabular-nums">
                       {formatCurrency(quotation.discount_amount, quotation.currency)}
                     </td>
                   </tr>
                   <tr>
                     <td className="px-4 py-2 text-right w-64 text-default-600">Pajak</td>
-                    <td className="px-4 py-2 text-right font-mono text-foreground">
+                    <td className="px-4 py-2 text-right font-mono text-foreground tabular-nums">
                       {formatCurrency(quotation.tax_amount, quotation.currency)}
                     </td>
                   </tr>
                   <tr className="font-bold border-t border-divider pt-4">
                     <td className="px-4 py-2 text-right w-64 text-foreground">Total</td>
-                    <td className="px-4 py-2 text-right font-mono font-semibold text-default-600">
+                    <td className="px-4 py-2 text-right font-mono font-semibold text-primary-700 tabular-nums">
                       {formatCurrency(quotation.total_amount, quotation.currency)}
                     </td>
                   </tr>
@@ -261,16 +257,13 @@ function PrintQuotationContent() {
             </div>
 
             {quotation.confirmations.length > 0 && (
-              <div className="mt-6 rounded-md border border-divider bg-default-50 p-4">
-                <p className="text-[11px] font-semibold text-default-400 mb-3">
+              <div className="mt-6 rounded-sm border border-divider bg-default-50 p-4">
+                <p className="text-[11px] font-semibold text-default-400 uppercase tracking-wider mb-3">
                   Konfirmasi pelanggan
                 </p>
                 <div className="space-y-2">
                   {quotation.confirmations.map((c) => (
-                    <div
-                      key={c.id}
-                      className="rounded-md border border-divider p-2.5 text-xs"
-                    >
+                    <div key={c.id} className="rounded-sm border border-divider p-2.5 text-xs">
                       <div className="flex justify-between text-default-700">
                         <span className="font-semibold">Keputusan</span>
                         <span className="capitalize">{c.decision}</span>

@@ -2,17 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  Divider,
-  Tab,
-  Tabs,
-  Textarea,
-} from "@heroui/react";
-import { Check, ExternalLink, RefreshCw, ShieldAlert, X } from "lucide-react";
+import { Check, CheckCircle2, ExternalLink, RefreshCw, ShieldAlert, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
@@ -31,6 +21,22 @@ const ACTION_LABELS: Record<string, string> = {
   approve_discount: "Setujui diskon",
   reject_discount: "Tolak diskon",
 };
+
+function FilterTab({ label, isActive, onClick }: { label: string; isActive: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`focus-ring rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+        isActive
+          ? "border-primary bg-primary-50 text-primary-700"
+          : "border-transparent text-default-600 hover:bg-default-50 hover:text-foreground"
+      }`}
+    >
+      {label}
+    </button>
+  );
+}
 
 export default function ApprovalsPage() {
   const { token, user } = useAuth();
@@ -103,33 +109,54 @@ export default function ApprovalsPage() {
       title="Antrean Persetujuan"
       subtitle="Persetujuan manajer atau pemilik untuk pesanan bernilai besar dan pelanggan baru"
       actions={
-        <Button
-          size="sm"
-          variant="bordered"
-          startContent={<RefreshCw className="h-4 w-4" />}
-          onPress={loadApprovals}
-          isLoading={loading}
+        <button
+          type="button"
+          className="focus-ring inline-flex items-center gap-2 rounded-md border border-divider bg-content1 px-3 py-2 text-xs font-medium text-default-600 hover:bg-default-50 transition-colors"
+          
+          onClick={loadApprovals}
+          disabled={loading}
         >
+          <RefreshCw className="h-4 w-4" />
           Muat Ulang
-        </Button>
+        </button>
       }
     >
       <div className="space-y-4">
-        <Tabs
-          aria-label="Filter status persetujuan"
-          selectedKey={statusTab}
-          onSelectionChange={(k) => setStatusTab(String(k))}
-          variant="underlined"
-        >
-          <Tab key="pending" title="Menunggu" />
-          <Tab key="approved" title="Disetujui" />
-          <Tab key="rejected" title="Ditolak" />
-          <Tab key="all" title="Semua" />
-        </Tabs>
+        <div className="flex flex-wrap gap-1.5">
+          <FilterTab
+            key="pending"
+            label="Menunggu"
+            isActive={statusTab === "pending"}
+            onClick={() => setStatusTab("pending")}
+          />
+          <FilterTab
+            key="approved"
+            label="Disetujui"
+            isActive={statusTab === "approved"}
+            onClick={() => setStatusTab("approved")}
+          />
+          <FilterTab
+            key="rejected"
+            label="Ditolak"
+            isActive={statusTab === "rejected"}
+            onClick={() => setStatusTab("rejected")}
+          />
+          <FilterTab
+            key="all"
+            label="Semua"
+            isActive={statusTab === "all"}
+            onClick={() => setStatusTab("all")}
+          />
+        </div>
 
         {banner && (
-          <div className="rounded-lg border border-divider bg-content1 px-4 py-3 text-sm text-default-600">
-            {banner.text}
+          <div className="callout callout-success">
+            <div className="callout-icon">
+              <CheckCircle2 className="h-3.5 w-3.5 text-success-700" />
+            </div>
+            <div className="callout-content">
+              <p className="callout-title">{banner.text}</p>
+            </div>
           </div>
         )}
 
@@ -153,23 +180,23 @@ export default function ApprovalsPage() {
                     key={item.id}
                     type="button"
                     onClick={() => setSelectedId(item.id)}
-                    className={`w-full rounded-md border p-4 text-left ${
+                    className={`focus-ring w-full rounded-md border p-4 text-left transition-colors ${
                       active
-                        ? "border-divider bg-default-50"
-                        : "border-divider bg-content1 hover:border-divider hover:bg-default-50"
+                        ? "border-primary bg-primary-50"
+                        : "border-transparent text-default-600 hover:bg-default-50 hover:border-divider"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold text-slate-900">
+                      <span className="font-mono text-xs font-semibold text-foreground">
                         {item.task_number ?? item.order_task_id.slice(0, 8)}
                       </span>
                       <StatusBadge status={item.status} />
                     </div>
-                    <p className="mt-1 text-sm font-medium text-slate-900">
+                    <p className="mt-1 text-sm font-medium text-foreground">
                       {ACTION_LABELS[item.approval_type] ?? item.approval_type}
                     </p>
-                    <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">{item.reason}</p>
-                    <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
+                    <p className="mt-0.5 line-clamp-2 text-xs text-default-600">{item.reason}</p>
+                    <div className="mt-2 flex items-center justify-between text-[10px] text-default-400">
                       <span>{item.customer_name ?? "Pelanggan"}</span>
                       <span>{formatDateTime(item.created_at)}</span>
                     </div>
@@ -179,116 +206,132 @@ export default function ApprovalsPage() {
             </div>
 
             {/* Detail */}
-            <Card className="border border-divider bg-content1 rounded-md lg:col-span-7">
+            <div className="rounded-md border border-divider bg-content1 lg:col-span-7 overflow-hidden">
               {selected ? (
-                <>
-                  <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-3">
+                <div className="p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider pb-3 mb-4">
                     <div>
                       <div className="flex items-center gap-2">
-                        <h2 className="text-sm font-semibold text-slate-900">
+                        <h2 className="text-sm font-semibold text-foreground">
                           {ACTION_LABELS[selected.approval_type] ?? selected.approval_type}
                         </h2>
                         <StatusBadge status={selected.status} />
                       </div>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-[11px] text-default-500">
                         Pesanan {selected.task_number ?? selected.order_task_id} &middot;{" "}
                         {selected.customer_name ?? "Pelanggan"}
                       </p>
                     </div>
-                    <Button
-                      as={Link}
+                    <Link
                       href={`/orders/${selected.order_task_id}`}
-                      size="sm"
-                      variant="flat"
-                      endContent={<ExternalLink className="h-4 w-4" />}
+                      className="focus-ring inline-flex items-center gap-1 rounded-sm border border-divider bg-content1 px-2 py-1 text-[11px] font-medium text-default-600 hover:bg-default-50 transition-colors"
                     >
-                      Buka pesanan
-                    </Button>
-                  </CardHeader>
+                      Buka pesanan <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  </div>
 
-                  <CardBody className="space-y-4 p-4">
+                  <div className="space-y-4">
                     <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                       <div>
-                        <p className="text-xs text-slate-500">Kebijakan</p>
-                        <p className="font-mono text-xs font-semibold text-slate-800">
+                        <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                          Kebijakan
+                        </p>
+                        <p className="font-mono text-xs font-semibold text-default-800">
                           {selected.policy_rule}
                         </p>
                       </div>
                       <div>
-                        <p className="text-xs text-slate-500">Tindakan yang diminta</p>
-                        <p className="font-mono text-xs font-semibold text-slate-800">
+                        <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                          Tindakan yang diminta
+                        </p>
+                        <p className="font-mono text-xs font-semibold text-default-800">
                           {selected.requested_action}
                         </p>
                       </div>
                     </div>
 
                     <div>
-                      <p className="text-xs text-slate-500">Alasan</p>
-                      <p className="mt-1 rounded-lg border border-divider bg-default-50 p-3 text-sm text-slate-800">
+                      <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                        Alasan
+                      </p>
+                      <p className="mt-1 rounded-sm border border-divider bg-default-50 p-3 text-sm text-default-800">
                         {selected.reason}
                       </p>
                     </div>
 
                     {Object.keys(selected.context_snapshot ?? {}).length > 0 && (
                       <div>
-                        <p className="text-xs text-slate-500">Konteks</p>
-                        <pre className="mt-1 overflow-x-auto rounded-lg border border-divider bg-default-50 p-3 font-mono text-xs text-slate-700">
+                        <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                          Konteks
+                        </p>
+                        <pre className="mt-1 overflow-x-auto rounded-sm border border-divider bg-default-50 p-3 font-mono text-[11px] text-default-700">
                           {JSON.stringify(selected.context_snapshot, null, 2)}
                         </pre>
                       </div>
                     )}
 
-                    <Divider />
-
-                    {selected.status === "pending" ? (
-                      canApprove ? (
-                        <div className="space-y-3">
-                          <Textarea
-                            label="Catatan keputusan (opsional)"
-                            placeholder="Catat alasan menyetujui atau menolak…"
-                            value={note}
-                            onValueChange={setNote}
-                            minRows={2}
-                            variant="bordered"
-                            size="sm"
-                          />
-                          <div className="flex flex-wrap gap-2">
-                            <Button
-                              color="success"
-                              startContent={<Check className="h-4 w-4" />}
-                              isLoading={busy === "approve"}
-                              onPress={() => handleDecision("approve")}
-                            >
-                              Setujui permintaan
-                            </Button>
-                            <Button
-                              variant="flat"
-                              startContent={<X className="h-4 w-4" />}
-                              onPress={() => setRejectConfirmOpen(true)}
-                            >
-                              Tolak permintaan
-                            </Button>
+                    <div className="border-t border-divider pt-3">
+                      {selected.status === "pending" ? (
+                        canApprove ? (
+                          <div className="space-y-3">
+                            <div className="space-y-2">
+                              <label className="field-label">Catatan keputusan (opsional)</label>
+                              <textarea
+                                placeholder="Catat alasan menyetujui atau menolak…"
+                                value={note}
+                                onChange={(e) => setNote(e.target.value)}
+                                rows={2}
+                                className="focus-ring w-full rounded-sm border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                              />
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                className="focus-ring inline-flex items-center gap-2 rounded-md border border-success bg-success-50 px-3 py-2 text-xs font-semibold text-success-700 hover:bg-success-100 transition-colors"
+                                
+                                onClick={() => handleDecision("approve")}
+                                disabled={busy === "approve"}
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                Setujui permintaan
+                              </button>
+                              <button
+                                type="button"
+                                className="focus-ring inline-flex items-center gap-2 rounded-md border border-divider bg-content1 px-3 py-2 text-xs font-medium text-default-600 hover:bg-default-50 transition-colors"
+                                
+                                onClick={() => setRejectConfirmOpen(true)}
+                              >
+                                <X className="h-3.5 w-3.5" />
+                                Tolak permintaan
+                              </button>
+                            </div>
                           </div>
-                        </div>
+                        ) : (
+                          <div className="callout callout-warning">
+                            <div className="callout-icon">
+                              <ShieldAlert className="h-3.5 w-3.5 text-warning-700" />
+                            </div>
+                            <div className="callout-content">
+                              <p className="callout-title">
+                                Hanya peran Owner atau Manager yang dapat menyetujui atau menolak tindakan terbatas.
+                              </p>
+                            </div>
+                          </div>
+                        )
                       ) : (
-                        <div className="flex items-center gap-2 rounded-lg border border-divider bg-default-50 p-3 text-xs text-slate-600">
-                          <ShieldAlert className="h-4 w-4 text-slate-500" />
-                          Hanya peran Owner atau Manager yang dapat menyetujui atau menolak tindakan terbatas.
+                        <div className="space-y-1 text-xs text-default-600">
+                          <p>
+                            Diutus pada:{""}
+                            <span className="font-mono">{formatDateTime(selected.decided_at)}</span>
+                          </p>
+                          {selected.decision_note && <p>Catatan: {selected.decision_note}</p>}
                         </div>
-                      )
-                    ) : (
-                      <div className="space-y-1 text-xs text-slate-600">
-                        <p>
-                          Diutus pada:{" "}
-                          <span className="font-mono">{formatDateTime(selected.decided_at)}</span>
-                        </p>
-                        {selected.decision_note && <p>Catatan: {selected.decision_note}</p>}
-                      </div>
-                    )}
-                  </CardBody>
-                </>
+                      )}
+                    </div>
+                  </div>
+                </div>
               ) : null}
-            </Card>
+            </div>
           </div>
         )}
 

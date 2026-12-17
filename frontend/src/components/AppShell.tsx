@@ -3,16 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  Avatar,
-  Button,
-  Chip,
-  Divider,
-  Drawer,
-  DrawerBody,
-  DrawerContent,
-  Spinner,
-} from "@heroui/react";
+import { Drawer, DrawerBody, DrawerContent, Spinner } from "@heroui/react";
 import {
   Activity,
   AlertTriangle,
@@ -74,7 +65,7 @@ export function AppShell({
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3">
-          <Spinner size="lg" color="primary" />
+          <Spinner size="lg" />
           <p className="text-sm text-default-500">Loading OrderDesk workspace…</p>
         </div>
       </div>
@@ -88,7 +79,7 @@ export function AppShell({
 
   const renderNavGroup = (group: NavItem["group"], heading: string) => (
     <div className="space-y-1">
-      <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-default-400">
+      <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-default-400">
         {heading}
       </p>
       {NAV_ITEMS.filter((item) => item.group === group).map((item) => {
@@ -96,35 +87,35 @@ export function AppShell({
         const isActive =
           item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
         return (
-          <Button
+          <button
             key={item.href}
-            as={Link}
-            href={item.href}
-            fullWidth
-            size="sm"
-            radius="md"
-            variant="flat"
-            color={isActive ? "primary" : "default"}
-            onPress={() => setMobileOpen(false)}
-            startContent={<Icon className="h-4 w-4 shrink-0" />}
+            onClick={() => {
+              setMobileOpen(false);
+              router.push(item.href);
+            }}
             className={cn(
-              "justify-start font-medium h-9 px-3",
+              "w-full flex items-center gap-3 rounded-md px-3 py-2 text-left transition-colors",
               isActive
-                ? "border-l-2 border-primary bg-primary/5 text-foreground font-semibold"
-                : "text-default-600 hover:text-foreground hover:bg-default-50"
+                ? "bg-primary-50 border border-primary text-primary font-semibold"
+                : "text-default-600 hover:bg-default-50 hover:text-foreground"
             )}
           >
-            {item.label}
-          </Button>
+            <Icon className="h-4 w-4 shrink-0" />
+            <span className="font-medium">{item.label}</span>
+          </button>
         );
       })}
     </div>
   );
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-content1 px-3 py-5">
+    <div className="flex h-full flex-col justify-between bg-content1 px-3 py-5 border-r border-divider">
       <div className="space-y-6">
-        <Link href="/" className="flex items-center gap-3 px-2" onClick={() => setMobileOpen(false)}>
+        <Link
+          href="/"
+          onClick={() => setMobileOpen(false)}
+          className="flex items-center gap-3 px-2"
+        >
           <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground">
             OD
           </div>
@@ -141,41 +132,44 @@ export function AppShell({
         </nav>
       </div>
 
-      <div className="space-y-3 pt-4">
-        <Divider />
+      <div className="space-y-3 pt-4 border-t border-divider">
         <div className="flex items-center gap-2.5 rounded-md bg-default-50 px-2.5 py-2">
-          <Avatar
-            name={user.full_name.replace(/\s*\([^)]*\)/g, "").trim()}
-            size="sm"
-            color="primary"
-            className="shrink-0 font-semibold"
-          />
+          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground shrink-0">
+            {user.full_name.replace(/\s*\([^)]*\)/g, "").trim().toUpperCase().slice(0, 2)}
+          </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold text-foreground">{user.full_name}</p>
             <p className="truncate text-[11px] text-default-500">{user.email}</p>
           </div>
-          <Chip size="sm" variant="light" color="primary" className="text-[11px]">
+          <span
+            className="inline-flex items-center justify-center rounded-xs px-1.5 py-0.5 text-[10px] font-semibold bg-primary-50 text-primary-700"
+          >
             {user.role}
-          </Chip>
+          </span>
         </div>
-        <Button
-          size="sm"
-          variant="flat"
-          color="default"
-          radius="md"
-          className="w-full justify-start font-medium text-default-600 hover:text-danger hover:bg-danger-5"
-          startContent={<LogOut className="h-4 w-4" />}
-          onPress={handleLogout}
+        <button
+          type="button"
+          className="focus-ring w-full flex items-center gap-3 rounded-md border border-transparent bg-transparent px-3 py-2 text-left text-xs font-medium text-default-600 hover:bg-default-50 hover:text-danger transition-colors"
+          onClick={handleLogout}
         >
+          <LogOut className="h-4 w-4" />
           Keluar
-        </Button>
+        </button>
       </div>
     </div>
   );
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
-      <aside className="hidden w-64 shrink-0 border-r border-divider bg-content1 lg:block">
+      {/* Skip link */}
+      <a
+        href="#main-content"
+        className="skip-link"
+      >
+        Lompat ke konten utama
+      </a>
+
+      <aside className="hidden w-64 shrink-0 lg:block">
         <div className="sticky top-0 h-screen overflow-y-auto">{sidebarContent}</div>
       </aside>
 
@@ -192,19 +186,17 @@ export function AppShell({
       </Drawer>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-divider bg-content1/85 backdrop-blur-md">
-          <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+        <header className="sticky top-0 z-30 border-b border-divider bg-content1/90 backdrop-blur-md">
+          <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
-              <Button
-                isIconOnly
-                size="sm"
-                variant="flat"
-                aria-label="Open navigation"
-                className="lg:hidden"
-                onPress={() => setMobileOpen(true)}
+              <button
+                type="button"
+                className="focus-ring lg:hidden inline-flex items-center justify-center rounded-md border border-divider bg-content1 px-2 text-default-600 hover:bg-default-50 transition-colors"
+                aria-label="Buka navigasi"
+                onClick={() => setMobileOpen(true)}
               >
                 <Menu className="h-4 w-4" />
-              </Button>
+              </button>
               <div className="min-w-0">
                 <h1 className="truncate text-lg font-semibold tracking-tight text-foreground">
                   {title}
@@ -218,7 +210,9 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">{children}</main>
+        <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">
+          {children}
+        </main>
       </div>
     </div>
   );

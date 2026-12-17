@@ -3,25 +3,6 @@
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import {
-  Button,
-  Chip,
-  Input,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Switch,
-  Tab,
-  Tabs,
-  Table,
-  TableBody,
-  TableCell,
-  TableColumn,
-  TableHeader,
-  TableRow,
-} from "@heroui/react";
 import { AlertTriangle, ExternalLink, Plus, RefreshCw, Search } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
@@ -41,6 +22,22 @@ const FILTER_TABS = [
   { key: "completed", label: "Selesai", state: "completed" },
   { key: "cancelled", label: "Dibatalkan", state: "cancelled" },
 ];
+
+function FilterTab({ label, isActive, onClick }: { label: string; isActive: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`focus-ring rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+        isActive
+          ? "border-primary bg-primary-50 text-primary-700"
+          : "border-transparent text-default-600 hover:bg-default-50 hover:text-foreground"
+      }`}
+    >
+      {label}
+    </button>
+  );
+}
 
 function OrdersListContent() {
   const searchParams = useSearchParams();
@@ -154,63 +151,63 @@ function OrdersListContent() {
       title="Pesanan Masuk"
       subtitle={`${total} pesanan dipantau secara otomatis & real-time`}
       actions={
-        <div className="flex items-center gap-3">
-          <Switch
-            size="sm"
-            isSelected={liveRefresh}
-            onValueChange={setLiveRefresh}
-            color="primary"
-          >
-            <span className="text-xs font-medium text-default-500">Otomatis 5 detik</span>
-          </Switch>
+        <div className="flex items-center gap-2">
+          <label className="flex items-center gap-2 rounded-md border border-divider bg-content1 px-2.5 py-1.5 text-xs cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={liveRefresh}
+              onChange={(e) => setLiveRefresh(e.target.checked)}
+              className="focus:ring-2 focus:ring-primary rounded border-default-300 text-primary"
+              aria-label="Refresh otomatis setiap 5 detik"
+            />
+            <span>Otomatis 5 detik</span>
+          </label>
           {canCreateDraft && (
-            <Button
-              size="sm"
-              color="primary"
-              variant="flat"
-              startContent={<Plus className="h-4 w-4" />}
-              onPress={() => setCreateOpen(true)}
+            <button
+              type="button"
+              className="focus-ring inline-flex items-center gap-2 rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:pointer-events-none"
+              onClick={() => setCreateOpen(true)}
             >
+              <Plus className="h-4 w-4" />
               Buat Pesanan
-            </Button>
+            </button>
           )}
-          <Button
-            size="sm"
-            variant="bordered"
-            startContent={<RefreshCw className="h-4 w-4" />}
-            onPress={loadOrders}
-            isLoading={loading}
+          <button
+            type="button"
+            className="focus-ring inline-flex items-center gap-2 rounded-md border border-divider bg-content1 px-3 py-2 text-xs font-medium text-default-600 hover:bg-default-50 transition-colors disabled:opacity-50 disabled:pointer-events-none"
+            onClick={loadOrders}
+            disabled={loading}
           >
+            <RefreshCw className="h-4 w-4" />
             Muat Ulang
-          </Button>
+          </button>
         </div>
       }
     >
       <div className="space-y-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <Tabs
-            aria-label="Filter status alur kerja pesanan"
-            selectedKey={selectedTab}
-            onSelectionChange={(k) => setSelectedTab(String(k))}
-            variant="underlined"
-            classNames={{ tabList: "flex-wrap" }}
-          >
+          <div className="flex flex-wrap gap-1.5">
             {FILTER_TABS.map((tab) => (
-              <Tab key={tab.key} title={tab.label} />
+              <FilterTab
+                key={tab.key}
+                label={tab.label}
+                isActive={selectedTab === tab.key}
+                onClick={() => setSelectedTab(tab.key)}
+              />
             ))}
-          </Tabs>
+          </div>
 
-          <Input
-            value={search}
-            onValueChange={setSearch}
-            placeholder="Cari nama toko atau referensi pesanan…"
-            variant="bordered"
-            size="sm"
-            className="w-full lg:w-72"
-            startContent={<Search className="h-4 w-4 text-default-400" />}
-            isClearable
-            onClear={() => setSearch("")}
-          />
+          <div className="relative w-full lg:w-72">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-default-400" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari nama toko atau referensi pesanan…"
+              className="focus-ring w-full rounded-md border border-divider bg-content1 pl-10 pr-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+              aria-label="Cari pesanan"
+            />
+          </div>
         </div>
 
         {loading && orders.length === 0 ? (
@@ -223,264 +220,252 @@ function OrdersListContent() {
             description="Atur filter status alur kerja atau kueri pencarian untuk meninjau tugas pesanan lain."
           />
         ) : (
-          <Table
-            aria-label="Tabel pesanan masuk"
-            isStriped
-            classNames={{
-              wrapper: "border border-divider bg-content1 rounded-md",
-              th: "bg-default-50 text-default-500 text-xs font-semibold",
-            }}
-          >
-            <TableHeader>
-              <TableColumn>Pelanggan</TableColumn>
-              <TableColumn>Referensi</TableColumn>
-              <TableColumn>Item</TableColumn>
-              <TableColumn>Total</TableColumn>
-              <TableColumn>Waktu</TableColumn>
-              <TableColumn>Status</TableColumn>
-              <TableColumn align="end">Aksi</TableColumn>
-            </TableHeader>
-            <TableBody>
-              {orders.map((order) => (
-                <TableRow key={order.id}>
-                  <TableCell>
-                    <div>
-                      <Link
-                        href={`/orders/${order.id}`}
-                        className="text-sm font-semibold text-foreground hover:underline"
-                      >
-                        {order.customer_name ?? "Pelanggan baru (belum terdaftar)"}
-                      </Link>
-                      {order.requires_attention && (
-                        <Chip
-                          size="sm"
-                          color="danger"
-                          variant="dot"
-                          className="ml-2 border-none text-[11px]"
+          <div className="rounded-md border border-divider bg-content1 overflow-hidden">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Pelanggan</th>
+                  <th className="w-20">Referensi</th>
+                  <th className="w-16 text-right">Item</th>
+                  <th className="w-24 text-right">Total</th>
+                  <th className="w-24">Waktu</th>
+                  <th className="w-20">Status</th>
+                  <th className="w-16 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orders.map((order) => (
+                  <tr key={order.id} className="group">
+                    <td className="min-w-0">
+                      <div>
+                        <Link
+                          href={`/orders/${order.id}`}
+                          className="text-sm font-semibold text-foreground hover:underline"
                         >
-                          Perlu tindakan
-                        </Chip>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <span className="font-mono text-xs text-default-500 whitespace-nowrap">
-                      {order.task_number}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-sm text-default-600">
-                    {order.draft?.items.length ?? 0} item
-                  </TableCell>
-                  <TableCell className="font-mono text-sm font-semibold text-foreground">
-                    {formatCurrency(order.draft?.total_amount, order.draft?.currency)}
-                  </TableCell>
-                  <TableCell className="text-xs text-default-500">
-                    {formatDateTime(order.created_at)}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <StatusBadge status={order.workflow_state} />
-                      {order.attention_reason && (
-                        <span
-                          title={order.attention_reason}
-                          className="flex items-center gap-1 rounded-md bg-warning-50 px-2 py-1 text-xs text-warning-900"
-                        >
-                          <AlertTriangle className="h-3 w-3" />
-                          {order.attention_reason.length > 20
-                            ? order.attention_reason.slice(0, 20) + "..."
-                            : order.attention_reason}
-                        </span>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Button
-                      as={Link}
-                      href={`/orders/${order.id}`}
-                      size="sm"
-                      variant="flat"
-                      color="primary"
-                      endContent={<ExternalLink className="h-4 w-4" />}
-                    >
-                      Detail
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </div>
-
-      {createError && (
-        <div className="mb-3 rounded-lg border border-divider bg-content1 p-3 text-xs text-default-500">
-          {createError}
-        </div>
-      )}
-
-      <Modal isOpen={createOpen} onClose={() => setCreateOpen(false)} size="lg">
-        <ModalContent>
-          <ModalHeader className="flex items-center justify-between">
-            <div>
-              <p className="text-base font-semibold text-foreground">Buat Draft Pesanan</p>
-              <p className="text-xs text-default-500">
-                Buat dan validasi secara deterministik draft pesanan baru.
-              </p>
-            </div>
-          </ModalHeader>
-          <ModalBody className="space-y-4 p-4">
-            <form onSubmit={handleCreateDraft} className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div className="col-span-3 sm:col-span-2">
-                  <label className="text-xs font-semibold text-default-500 block mb-1.5">
-                    Pelanggan (kode, nama, atau WhatsApp)
-                  </label>
-                  <Input
-                    value={customerIdentifier}
-                    onValueChange={setCustomerIdentifier}
-                    placeholder="Contoh: CUST-001 atau +6281234567890"
-                    size="sm"
-                    variant="bordered"
-                  />
-                </div>
-                <div className="col-span-3 sm:col-span-1">
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-default-400 block mb-1.5">
-                    Nomor WhatsApp
-                  </label>
-                  <Input
-                    value={whatsappNumber}
-                    onValueChange={setWhatsappNumber}
-                    placeholder="+62 812…"
-                    size="sm"
-                    variant="bordered"
-                  />
-                </div>
-                <div className="col-span-3">
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-default-400 block mb-1.5">
-                    Alamat Pengiriman
-                  </label>
-                  <Input
-                    value={deliveryAddress}
-                    onValueChange={setDeliveryAddress}
-                    placeholder="Jl. Raya No. 1, Jakarta"
-                    size="sm"
-                    variant="bordered"
-                  />
-                </div>
-              </div>
-
-              <div className="border-t border-divider pt-3">
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-xs font-semibold text-default-500">
-                    Item draft ({draftItems.length})
-                  </p>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="light"
-                    color="primary"
-                    onPress={handleAddItem}
-                    startContent={<Plus className="h-3 w-3" />}
-                  >
-                    Tambah Item
-                  </Button>
-                </div>
-                <div className="space-y-2">
-                  {draftItems.map((item, idx) => (
-                    <div key={idx} className="rounded-lg border border-divider p-3 space-y-2">
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-5 items-end">
-                        <Input
-                          value={item.product_query}
-                          onValueChange={(v) =>
-                            setDraftItems(
-                              draftItems.map((it, i) =>
-                                i === idx ? { ...it, product_query: v } : it
-                              )
-                            )
-                          }
-                          placeholder="Nama produk atau SKU…"
-                          size="sm"
-                          variant="bordered"
-                        />
-                        <Input
-                          value={item.sku ?? ""}
-                          onValueChange={(v) =>
-                            setDraftItems(
-                              draftItems.map((it, i) =>
-                                i === idx ? { ...it, sku: v || null } : it
-                              )
-                            )
-                          }
-                          placeholder="SKU (opsional)"
-                          size="sm"
-                          variant="bordered"
-                        />
-                        <Input
-                          type="number"
-                          value={String(item.quantity)}
-                          onValueChange={(v) => {
-                            const q = parseFloat(v);
-                            setDraftItems(
-                              draftItems.map((it, i) =>
-                                i === idx
-                                  ? { ...it, quantity: isNaN(q) || q <= 0 ? 1 : q }
-                                  : it
-                              )
-                            );
-                          }}
-                          placeholder="Qty"
-                          size="sm"
-                          variant="bordered"
-                          className="w-20"
-                        />
-                        <Input
-                          value={item.unit}
-                          onValueChange={(v) =>
-                            setDraftItems(
-                              draftItems.map((it, i) =>
-                                i === idx ? { ...it, unit: v || "pcs" } : it
-                              )
-                            )}
-                          placeholder="Unit"
-                          size="sm"
-                          variant="bordered"
-                          className="w-24"
-                        />
-                        {draftItems.length > 1 && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="flat"
-                            color="danger"
-                            onPress={() => handleRemoveItem(idx)}
-                            isIconOnly
-                          >
+                          {order.customer_name ?? "Pelanggan baru (belum terdaftar)"}
+                        </Link>
+                        {order.requires_attention && (
+                          <span className="ml-2 inline-flex items-center gap-1 rounded-sm border border-danger bg-danger-50 px-1.5 py-0.5 text-[10px] font-semibold text-danger-700" title="Perlu tindakan">
                             <AlertTriangle className="h-3 w-3" />
-                          </Button>
+                            Perlu tindakan
+                          </span>
                         )}
                       </div>
-                    </div>
-                  ))}
+                    </td>
+                    <td className="font-mono text-xs text-default-500 whitespace-nowrap">
+                      {order.task_number}
+                    </td>
+                    <td className="text-sm text-default-600 text-right tabular-nums">
+                      {order.draft?.items.length ?? 0}
+                    </td>
+                    <td className="font-mono text-sm font-semibold text-foreground text-right tabular-nums">
+                      {formatCurrency(order.draft?.total_amount, order.draft?.currency)}
+                    </td>
+                    <td className="text-xs text-default-500">
+                      {formatDateTime(order.created_at)}
+                    </td>
+                    <td>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusBadge status={order.workflow_state} />
+                        {order.attention_reason && (
+                          <span className="flex items-center gap-1 rounded-sm border border-warning bg-warning-50 px-1.5 py-0.5 text-[10px] font-semibold text-warning-700" title={order.attention_reason}>
+                            <AlertTriangle className="h-3 w-3" />
+                            {order.attention_reason.length > 20 ? order.attention_reason.slice(0, 20) + "…" : order.attention_reason}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="text-right">
+                      <Link
+                        href={`/orders/${order.id}`}
+                        className="focus-ring inline-flex items-center gap-1 rounded-sm border border-divider bg-content1 px-2 py-1 text-xs font-medium text-default-600 hover:bg-default-50 hover:text-primary transition-colors"
+                      >
+                        Detail <ExternalLink className="h-3 w-3" />
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {createError && (
+          <div className="rounded-md border border-danger bg-danger-50 px-3 py-2 text-xs text-danger-700" role="alert">
+            {createError}
+          </div>
+        )}
+
+        <div
+          id="create-draft-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-draft-title"
+          className={`fixed inset-0 z-50 flex items-center justify-center ${createOpen ? "block" : "hidden"}`}
+        >
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setCreateOpen(false)} />
+          <div className="relative mx-4 w-full max-w-lg">
+            <div className="rounded-md border border-divider bg-content1 p-6 shadow-lg">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 id="create-draft-title" className="text-base font-semibold text-foreground">
+                    Buat Draft Pesanan
+                  </h3>
+                  <p className="text-[11px] text-default-500">
+                    Buat dan validasi secara deterministik draft pesanan baru.
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  className="focus-ring rounded-md border border-divider bg-content1 p-2 text-default-400 hover:bg-default-50 hover:text-default-600 transition-colors"
+                  onClick={() => setCreateOpen(false)}
+                  aria-label="Tutup modal"
+                >
+                  <span className="sr-only">Tutup</span>
+                  <span className="block h-6 w-6" dangerouslySetInnerHTML={{ __html: '&times;' }} />
+                </button>
               </div>
-            </form>
-          </ModalBody>
-          <ModalFooter className="pt-4">
-            <Button variant="light" onPress={() => setCreateOpen(false)}>
-              Batal
-            </Button>
-            <Button
-              type="submit"
-              color="primary"
-              isLoading={creating}
-              isDisabled={creating}
-              onPress={() => void handleCreateDraft()}
-            >
-              Buat &amp; Validasi Draft
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+              <form id="create-draft-form" onSubmit={handleCreateDraft} className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="col-span-3 sm:col-span-2 space-y-2">
+                    <label className="field-label">Pelanggan (kode, nama, atau WhatsApp)</label>
+                    <input
+                      type="text"
+                      value={customerIdentifier}
+                      onChange={(e) => setCustomerIdentifier(e.target.value)}
+                      placeholder="Contoh: CUST-001 atau +6281234567890"
+                      className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                    />
+                  </div>
+                  <div className="col-span-3 sm:col-span-1 space-y-2">
+                    <label className="field-label">Nomor WhatsApp</label>
+                    <input
+                      type="tel"
+                      value={whatsappNumber}
+                      onChange={(e) => setWhatsappNumber(e.target.value)}
+                      placeholder="+62 812…"
+                      className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                    />
+                  </div>
+                  <div className="col-span-3 space-y-2">
+                    <label className="field-label">Alamat Pengiriman</label>
+                    <input
+                      type="text"
+                      value={deliveryAddress}
+                      onChange={(e) => setDeliveryAddress(e.target.value)}
+                      placeholder="Jl. Raya No. 1, Jakarta"
+                      className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                    />
+                  </div>
+                </div>
+
+                <div className="border-t border-divider pt-4 space-y-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                      Item draft ({draftItems.length})
+                    </p>
+                    <button
+                      type="button"
+                      className="focus-ring inline-flex items-center gap-1 rounded-sm border border-divider bg-content1 px-2 py-1 text-xs font-medium text-default-600 hover:bg-default-50 transition-colors"
+                      onClick={handleAddItem}
+                    >
+                      <Plus className="h-3 w-3" />
+                      Tambah Item
+                    </button>
+                  </div>
+                  <div className="space-y-2">
+                    {draftItems.map((item, idx) => (
+                      <div key={idx} className="rounded-sm border border-divider p-3 space-y-2">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-5 items-end">
+                          <input
+                            value={item.product_query}
+                            onChange={(v) =>
+                              setDraftItems(
+                                draftItems.map((it, i) =>
+                                  i === idx ? { ...it, product_query: v.target.value } : it
+                                )
+                              )
+                            }
+                            placeholder="Nama produk atau SKU…"
+                            className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                          />
+                          <input
+                            value={item.sku ?? ""}
+                            onChange={(v) =>
+                              setDraftItems(
+                                draftItems.map((it, i) =>
+                                  i === idx ? { ...it, sku: v.target.value || null } : it
+                                )
+                              )
+                            }
+                            placeholder="SKU (opsional)"
+                            className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                          />
+                          <input
+                            type="number"
+                            value={String(item.quantity)}
+                            onChange={(v) => {
+                              const q = parseFloat(v.target.value);
+                              setDraftItems(
+                                draftItems.map((it, i) =>
+                                  i === idx
+                                    ? { ...it, quantity: isNaN(q) || q <= 0 ? 1 : q }
+                                    : it
+                                )
+                              );
+                            }}
+                            placeholder="Qty"
+                            className="focus-ring w-20 rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                          />
+                          <input
+                            value={item.unit}
+                            onChange={(v) =>
+                              setDraftItems(
+                                draftItems.map((it, i) =>
+                                  i === idx ? { ...it, unit: v.target.value || "pcs" } : it
+                                )
+                              )
+                            }
+                            placeholder="Unit"
+                            className="focus-ring w-24 rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                          />
+                          {draftItems.length > 1 && (
+                            <button
+                              type="button"
+                              className="focus-ring rounded-sm border border-divider bg-content1 p-1.5 text-default-400 hover:bg-default-50 hover:text-danger-600 transition-colors"
+                              onClick={() => handleRemoveItem(idx)}
+                              aria-label="Hapus item"
+                            >
+                              <AlertTriangle className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </form>
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  className="focus-ring inline-flex items-center justify-center rounded-md border border-divider bg-content1 px-3 py-2 text-xs font-medium text-default-600 hover:bg-default-50 transition-colors"
+                  onClick={() => setCreateOpen(false)}
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  form="create-draft-form"
+                  className="focus-ring inline-flex items-center justify-center rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:pointer-events-none"
+                  disabled={creating}
+                >
+                  {creating ? "Memproses…" : "Buat &amp; Validasi Draft"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </AppShell>
   );
 }

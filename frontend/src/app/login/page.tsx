@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, CardBody, CardHeader, Input } from "@heroui/react";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -42,9 +41,12 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+      <a href="#login-form" className="skip-link">
+        Lompat ke formulir masuk
+      </a>
       <div className="w-full max-w-md space-y-6">
         <div className="space-y-2 text-center">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-default-100 text-lg font-semibold text-default-900">
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-md bg-default-100 text-lg font-semibold text-default-900">
             OD
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
@@ -55,71 +57,80 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <Card className="border border-divider bg-content1 rounded-xl">
-          <CardHeader className="px-6 pt-6 pb-2">
-            <div>
-              <h2 className="text-base font-semibold text-foreground">Masuk ke Dashboard</h2>
-              <p className="text-xs text-default-500">
-                Gunakan akun pengelola toko Anda
-              </p>
-            </div>
-          </CardHeader>
-          <CardBody className="p-6">
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <Input
+        <form
+          id="login-form"
+          onSubmit={handleSubmit}
+          className="space-y-6 rounded-md border border-divider bg-content1 p-6"
+        >
+          <div>
+            <h2 className="text-base font-semibold text-foreground">Masuk ke Dashboard</h2>
+            <p className="text-xs text-default-500">
+              Gunakan akun pengelola toko Anda
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <label htmlFor="login-email" className="field-label">
+              Email
+            </label>
+            <div className="relative">
+              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-default-400" />
+              <input
+                id="login-email"
                 type="email"
-                label="Email"
-                labelPlacement="outside"
                 placeholder="operator@orderdesk.demo"
                 value={email}
-                onValueChange={setEmail}
-                isRequired
-                variant="bordered"
-                radius="lg"
-                startContent={<Mail className="h-4 w-4 text-default-400" />}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="focus-ring w-full rounded-md border border-divider bg-content1 pl-10 pr-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                aria-required="true"
+                autoComplete="email"
               />
-              <Input
+            </div>
+          </div>
+
+          <div className="relative space-y-2">
+            <label htmlFor="login-password" className="field-label">
+              Kata Sandi
+            </label>
+            <div className="relative">
+              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-default-400" />
+              <input
+                id="login-password"
                 type={showPassword ? "text" : "password"}
-                label="Kata Sandi"
-                labelPlacement="outside"
                 placeholder="Masukkan kata sandi"
                 value={password}
-                onValueChange={setPassword}
-                isRequired
-                variant="bordered"
-                radius="lg"
-                startContent={<Lock className="h-4 w-4 text-default-400" />}
-                endContent={
-                  <button
-                    type="button"
-                    aria-label={showPassword ? "Sandi disembunyikan" : "Sandi ditampilkan"}
-                    className="text-default-400 hover:text-default-600 focus:outline-none"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                }
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="focus-ring w-full rounded-md border border-divider bg-content1 pl-10 pr-10 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                aria-required="true"
+                autoComplete="current-password"
               />
-
-              {error && (
-                <div className="rounded-lg border border-divider bg-content1 px-3 py-2 text-xs text-default-500">
-                  {error}
-                </div>
-              )}
-
-              <Button
-                type="submit"
-                color="primary"
-                radius="lg"
-                size="md"
-                className="w-full font-semibold"
-                isLoading={submitting}
+              <button
+                type="button"
+                aria-label={showPassword ? "Sandi disembunyikan" : "Sandi ditampilkan"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-default-400 hover:text-default-600 focus:outline-none transition-colors"
+                onClick={() => setShowPassword((prev) => !prev)}
               >
-                Masuk
-              </Button>
-            </form>
-          </CardBody>
-        </Card>
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          {error && (
+            <div className="rounded-md border border-danger bg-danger-50 px-3 py-2 text-xs text-danger-700" role="alert">
+              {error}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            className="focus-ring w-full rounded-md border border-primary bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:pointer-events-none"
+            disabled={submitting}
+          >
+            {submitting ? "Memproses…" : "Masuk"}
+          </button>
+        </form>
       </div>
     </div>
   );

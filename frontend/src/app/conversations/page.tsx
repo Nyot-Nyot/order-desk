@@ -4,24 +4,14 @@ import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  Chip,
-  Divider,
-  Input,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Select,
-  SelectItem,
-  Switch,
-  Textarea,
-} from "@heroui/react";
-import { Bot, ExternalLink, Hand, MessageSquarePlus, RefreshCw, Send, UserPlus } from "lucide-react";
+  AlertTriangle,
+  Bot,
+  Hand,
+  MessageSquarePlus,
+  RefreshCw,
+  Send,
+  UserPlus,
+} from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ChatBubble } from "@/components/ChatBubble";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -33,6 +23,44 @@ import { useAuth } from "@/lib/auth";
 import { formatCurrency, formatQuantity, formatRelativeTime } from "@/lib/format";
 import { hasPermission } from "@/lib/rbac";
 import type { ConversationDetail, ConversationSummary, OrderTask } from "@/types/api";
+
+function ActionButton({
+  children,
+  className,
+  onPress,
+  disabled,
+  variant = "primary",
+  icon,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  onPress: () => void;
+  disabled?: boolean;
+  variant?: "primary" | "success" | "danger" | "warning" | "flat";
+  icon?: React.ReactNode;
+}) {
+  const base =
+    "focus-ring inline-flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none";
+  const variants: Record<string, string> = {
+    primary: "border-primary bg-primary text-primary-foreground hover:bg-primary-800",
+    success: "border-success bg-success-50 text-success-700 hover:bg-success-100",
+    danger: "border-danger bg-danger-50 text-danger-700 hover:bg-danger-100",
+    warning: "border-warning bg-warning-50 text-warning-700 hover:bg-warning-100",
+    flat: "border-divider bg-content1 text-default-600 hover:bg-default-50",
+  };
+  return (
+    <button
+      type="button"
+      className={`${base} ${variants[variant]} ${className ?? ""}`}
+      
+      onClick={onPress}
+      disabled={disabled}
+    >
+      {icon && <span className="shrink-0">{icon}</span>}
+      {children}
+    </button>
+  );
+}
 
 function ConversationsContent() {
   const searchParams = useSearchParams();
@@ -196,36 +224,41 @@ function ConversationsContent() {
       title="Percakapan WhatsApp"
       subtitle="Pantau chat pelanggan secara langsung, ambil alih bila perlu, dan lihat ringkasan pesanannya"
       actions={
-        <div className="flex items-center gap-3">
-          <Switch
-            size="sm"
-            isSelected={liveRefresh}
-            onValueChange={setLiveRefresh}
-            color="primary"
-          >
-            <span className="text-xs font-medium text-slate-600">Otomatis 5 detik</span>
-          </Switch>
-          <Button
-            size="sm"
-            color="primary"
-            variant="flat"
-            startContent={<MessageSquarePlus className="h-4 w-4" />}
-            onPress={() => setDemoModalOpen(true)}
-          >
-            Simulasi Chat WA
-          </Button>
-          <Button
-            size="sm"
-            variant="flat"
-            startContent={<RefreshCw className="h-4 w-4" />}
-            onPress={() => {
+        <div className="flex items-center gap-2">
+          <label className="flex items-center gap-2 rounded-md border border-divider bg-content1 px-2.5 py-1.5 text-xs cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={liveRefresh}
+              onChange={(e) => setLiveRefresh(e.target.checked)}
+              className="focus:ring-2 focus:ring-primary rounded border-default-300 text-primary"
+              aria-label="Refresh otomatis setiap 5 detik"
+            />
+            <span>Otomatis 5 detik</span>
+          </label>
+          {liveRefresh ? (
+            <button
+              type="button"
+              className="focus-ring inline-flex items-center gap-2 rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors"
+              
+              onClick={() => setDemoModalOpen(true)}
+            >
+              <MessageSquarePlus className="h-4 w-4" />
+              Simulasi Chat WA
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="focus-ring inline-flex items-center gap-2 rounded-md border border-divider bg-content1 px-3 py-2 text-xs font-medium text-default-600 hover:bg-default-50 transition-colors disabled:opacity-50 disabled:pointer-events-none"
+            
+            onClick={() => {
               void loadList();
               if (selectedId) void loadDetail(selectedId);
             }}
-            isLoading={loadingList || loadingDetail}
+            disabled={loadingList || loadingDetail}
           >
+            <RefreshCw className="h-4 w-4" />
             Muat Ulang
-          </Button>
+          </button>
         </div>
       }
     >
@@ -233,31 +266,31 @@ function ConversationsContent() {
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left Panel: Conversation List */}
-        <Card className="border border-divider bg-content1 rounded-md lg:col-span-3">
-          <CardHeader className="flex flex-col items-stretch gap-2 border-b border-divider p-3.5">
+        <div className="rounded-md border border-divider bg-content1 lg:col-span-3 flex flex-col h-full">
+          <div className="flex flex-col items-stretch gap-2 border-b border-divider p-3.5">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-900">Daftar Chat</h2>
-              <Chip size="sm" variant="flat" color="default">
+              <h2 className="text-sm font-semibold text-foreground">Daftar Chat</h2>
+              <span
+                className="inline-flex items-center justify-center rounded-xs border border-divider bg-content1 px-1.5 py-0.5 text-[10px] font-semibold text-default-600"
+              >
                 {conversations.length}
-              </Chip>
+              </span>
             </div>
-            <Select
-              aria-label="Filter status percakapan"
-              selectedKeys={[statusFilter]}
-              onSelectionChange={(keys) => {
-                const first = Array.from(keys)[0];
-                if (first) setStatusFilter(String(first));
-              }}
-              size="sm"
-              variant="bordered"
-            >
-              <SelectItem key="all">Semua Percakapan</SelectItem>
-              <SelectItem key="open">Ditangani AI</SelectItem>
-              <SelectItem key="human_takeover">Ditangani Admin</SelectItem>
-              <SelectItem key="closed">Selesai</SelectItem>
-            </Select>
-          </CardHeader>
-          <CardBody className="max-h-[65vh] space-y-1.5 overflow-y-auto p-2.5">
+            <div className="relative mt-1.5">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as string)}
+                className="focus-ring w-full rounded-sm border border-divider bg-content1 pl-3 py-1.5 text-xs text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                aria-label="Filter status percakapan"
+              >
+                <option value="all">Semua Percakapan</option>
+                <option value="open">Ditangani AI</option>
+                <option value="human_takeover">Ditangani Admin</option>
+                <option value="closed">Selesai</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
             {loadingList && conversations.length === 0 ? (
               <LoadingState message="Memuat percakapan…" />
             ) : conversations.length === 0 ? (
@@ -266,185 +299,190 @@ function ConversationsContent() {
                 description="Pesan WhatsApp masuk akan muncul di sini otomatis."
               />
             ) : (
-              conversations.map((conv) => {
-                const selected = conv.id === selectedId;
-                return (
-                  <button
-                    key={conv.id}
-                    type="button"
-                    onClick={() => setSelectedId(conv.id)}
-                    className={`w-full rounded-md border p-3 text-left transition ${
-                      selected
-                        ? "border-default-200 bg-default-50"
-                        : "border-transparent hover:border-divider hover:bg-default-50"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-semibold text-slate-900">
-                        {conv.customer_name || conv.external_thread_id}
-                      </span>
-                      {conv.unread_count > 0 && (
-                        <Chip size="sm" color="primary" variant="flat" className="h-5 min-w-5 px-1 text-[10px]">
-                          {conv.unread_count}
-                        </Chip>
-                      )}
-                    </div>
-                    <p className="mt-0.5 truncate font-mono text-[11px] text-slate-500">
-                      {conv.external_thread_id}
-                    </p>
-                    {conv.last_message_preview && (
-                      <p className="mt-1 line-clamp-2 text-xs text-slate-600">
-                        {conv.last_message_preview}
+              <>
+                {conversations.map((conv) => {
+                  const selected = conv.id === selectedId;
+                  return (
+                    <button
+                      key={conv.id}
+                      type="button"
+                      onClick={() => setSelectedId(conv.id)}
+                      className={`focus-ring w-full rounded-sm border p-3 text-left transition-colors ${
+                        selected
+                          ? "border-primary bg-primary-50"
+                          : "border-transparent text-default-600 hover:bg-default-50 hover:border-divider"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-semibold text-foreground">
+                          {conv.customer_name || conv.external_thread_id}
+                        </span>
+                        {conv.unread_count > 0 && (
+                          <span
+                            className="inline-flex items-center justify-center rounded-xs border border-primary bg-primary-50 px-1.5 py-0.5 text-[10px] font-semibold text-primary-700"
+                          >
+                            {conv.unread_count}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 truncate font-mono text-[11px] text-default-500">
+                        {conv.external_thread_id}
                       </p>
-                    )}
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <StatusBadge status={conv.status} />
-                      <span className="text-[10px] text-slate-400">
-                        {formatRelativeTime(conv.last_message_at)}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })
-            )
-            }
-          </CardBody>
-        </Card>
+                      {conv.last_message_preview && (
+                        <p className="mt-1 line-clamp-2 text-xs text-default-600">
+                          {conv.last_message_preview}
+                        </p>
+                      )}
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <StatusBadge status={conv.status} />
+                        <span className="text-[10px] text-default-400">
+                          {formatRelativeTime(conv.last_message_at)}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </>
+            )}
+          </div>
+        </div>
 
         {/* Center Panel: Chat View */}
-        <Card className="border border-divider bg-content1 rounded-md lg:col-span-5">
+        <div className="rounded-md border border-divider bg-content1 lg:col-span-5 flex flex-col h-full">
           {!activeConv ? (
-            <CardBody className="p-6">
+            <div className="flex-1 flex items-center justify-center p-6">
               <EmptyState
                 title="Pilih percakapan"
                 description="Pilih salah satu chat WhatsApp di sebelah kiri untuk membaca isi pesan dan membalas."
               />
-            </CardBody>
+            </div>
           ) : (
             <>
-              <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider p-3.5">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h2 className="truncate text-sm font-semibold text-slate-900">
+                    <h2 className="truncate text-sm font-semibold text-foreground">
                       {activeConv.customer_name || "Pelanggan Baru"}
                     </h2>
                     <StatusBadge status={activeConv.status} />
                   </div>
-                  <p className="font-mono text-[11px] text-slate-500">
-                    WhatsApp &middot; {activeConv.external_thread_id}
+                  <p className="font-mono text-[11px] text-default-500">
+                    WhatsApp · {activeConv.external_thread_id}
                   </p>
                 </div>
                 {activeConv.status !== "human_takeover" ? (
-                  <Button
-                    size="sm"
-                    color="warning"
-                    variant="flat"
-                    startContent={<Hand className="h-3.5 w-3.5" />}
+                  <ActionButton
+                    variant="warning"
+                    icon={<Hand className="h-3.5 w-3.5" />}
                     onPress={() => setTakeoverOpen(true)}
                   >
                     Ambil Alih Admin
-                  </Button>
+                  </ActionButton>
                 ) : (
-                  <Button
-                    size="sm"
-                    color="primary"
-                    variant="flat"
-                    startContent={<Bot className="h-3.5 w-3.5" />}
+                  <ActionButton
+                    variant="primary"
+                    icon={<Bot className="h-3.5 w-3.5" />}
                     onPress={() => setReleaseOpen(true)}
                   >
                     Kembalikan ke AI
-                  </Button>
+                  </ActionButton>
                 )}
-              </CardHeader>
+              </div>
 
               {actionMsg && (
-                <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">
-                  {actionMsg}
+                <div className="callout callout-warning px-4 py-2 mb-3">
+                  <div className="callout-icon">
+                    <AlertTriangle className="h-3.5 w-3.5 text-warning-700" />
+                  </div>
+                  <div className="callout-content">
+                    <p className="callout-title">{actionMsg}</p>
+                  </div>
                 </div>
               )}
 
-              <CardBody className="flex h-[52vh] flex-col gap-3 overflow-y-auto bg-slate-50/50 p-4">
+              <div className="flex-1 overflow-y-auto flex-col gap-3 p-4 bg-default-50/50">
                 {activeConv.messages.length === 0 ? (
                   <EmptyState
                     title="Belum ada pesan"
                     description="Pesan WhatsApp masuk dan balasan akan muncul berurutan di sini."
                   />
                 ) : (
-                  activeConv.messages.map((msg) => <ChatBubble key={msg.id} message={msg} />)
+                  <div className="flex flex-col gap-3">
+                    {activeConv.messages.map((msg) => (
+                      <ChatBubble key={msg.id} message={msg} />
+                    ))}
+                  </div>
                 )}
-              </CardBody>
+              </div>
 
-              <form onSubmit={handleSendReply} className="space-y-2 p-3 bg-white">
-                <Textarea
-                  aria-label="Balasan manual admin"
-                  placeholder="Tulis balasan WhatsApp langsung ke pelanggan…"
-                  value={replyText}
-                  onValueChange={setReplyText}
-                  minRows={2}
-                  maxRows={4}
-                  variant="bordered"
-                  size="sm"
-                />
+              <form onSubmit={handleSendReply} className="space-y-2 p-3 bg-content1 border-t border-divider">
+                <div className="relative">
+                  <textarea
+                    aria-label="Balasan manual admin"
+                    placeholder="Tulis balasan WhatsApp langsung ke pelanggan…"
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    rows={2}
+                    className="focus-ring w-full rounded-sm border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                  />
+                </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-slate-500">
-                    Pesan terkirim sebagai <strong className="text-slate-700">Admin Toko</strong>
+                  <span className="text-[11px] text-default-500">
+                    Pesan terkirim sebagai <strong className="text-default-700">Admin Toko</strong>
                   </span>
-                  <Button
+                  <button
                     type="submit"
-                    size="sm"
-                    color="primary"
-                    isDisabled={!replyText.trim()}
-                    isLoading={sending}
-                    startContent={<Send className="h-3.5 w-3.5" />}
+                    className="focus-ring inline-flex items-center gap-2 rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:pointer-events-none"
+                    disabled={!replyText.trim() || sending}
                   >
+                    <Send className="h-3.5 w-3.5" />
                     Kirim Balasan
-                  </Button>
+                  </button>
                 </div>
               </form>
             </>
           )}
-        </Card>
+        </div>
 
         {/* Right Panel: Order Context */}
-        <Card className="border border-divider bg-content1 rounded-md lg:col-span-4">
-          <CardHeader className="border-b border-divider px-4 py-3.5">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">Ringkasan Pesanan</h2>
-              <p className="text-xs text-slate-500">
-                Profil pelanggan, daftar barang, dan status verifikasi
-              </p>
-            </div>
-          </CardHeader>
-          <CardBody className="space-y-4 p-4">
+        <div className="rounded-md border border-divider bg-content1 lg:col-span-4 flex flex-col h-full">
+          <div className="border-b border-divider px-4 py-3.5">
+            <h2 className="text-sm font-semibold text-foreground">Ringkasan Pesanan</h2>
+            <p className="text-[11px] text-default-500">
+              Profil pelanggan, daftar barang, dan status verifikasi
+            </p>
+          </div>
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {!activeConv ? (
-              <p className="text-xs text-slate-500">Pilih salah satu percakapan di sebelah kiri.</p>
+              <p className="text-xs text-default-500 text-center">
+                Pilih salah satu percakapan di sebelah kiri.
+              </p>
             ) : (
               <>
-                <div className="rounded-xl border border-divider bg-slate-50/70 p-3.5 space-y-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="rounded-sm border border-divider bg-default-50 p-3 space-y-1">
+                  <p className="text-[11px] font-semibold text-default-400 uppercase tracking-wider">
                     Pelanggan
                   </p>
-                  <p className="text-sm font-semibold text-slate-900">
+                  <p className="text-sm font-semibold text-foreground">
                     {activeConv.customer_name ?? "Pelanggan Baru (Belum Terdaftar)"}
                   </p>
-                  <p className="font-mono text-xs text-slate-500">
+                  <p className="font-mono text-xs text-default-500">
                     {activeConv.external_thread_id}
                   </p>
                   {!activeConv.customer_id && canQuickRegister && (
                     <div className="pt-2">
-                      <Button
-                        size="sm"
-                        color="primary"
-                        variant="flat"
-                        startContent={<UserPlus className="h-3.5 w-3.5" />}
-                        onPress={() => {
+                      <button
+                        type="button"
+                        className="focus-ring inline-flex items-center gap-2 rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors"
+                        onClick={() => {
                           setRegisterName("");
                           setRegisterAddress("");
                           setRegisterOpen(true);
                         }}
                       >
+                        <UserPlus className="h-3.5 w-3.5" />
                         Daftarkan &amp; Proses Order
-                      </Button>
+                      </button>
                     </div>
                   )}
                 </div>
@@ -453,51 +491,49 @@ function ConversationsContent() {
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="text-xs font-semibold text-[#0F4C81]">Pesanan Aktif</p>
+                        <p className="text-[11px] font-semibold text-primary-700 uppercase tracking-wider">
+                          Pesanan Aktif
+                        </p>
                         <div className="mt-1 flex flex-wrap gap-1.5">
                           <StatusBadge status={activeOrder.workflow_state} />
                         </div>
                       </div>
-                      <Button
-                        as={Link}
+                      <Link
                         href={`/orders/${activeOrder.id}`}
-                        size="sm"
-                        variant="flat"
-                        color="primary"
-                        endContent={<ExternalLink className="h-3.5 w-3.5" />}
+                        className="focus-ring inline-flex items-center gap-1 rounded-sm border border-divider bg-content1 px-2 py-1 text-[11px] font-medium text-default-600 hover:bg-default-50 transition-colors"
                       >
-                        Buka Detail
-                      </Button>
+                        Buka Detail <span className="text-[10px]">&rarr;</span>
+                      </Link>
                     </div>
 
                     {activeOrder.attention_reason && (
-                      <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                        {activeOrder.attention_reason}
+                      <div className="callout callout-warning">
+                        <div className="callout-icon">
+                          <AlertTriangle className="h-3.5 w-3.5 text-warning-700" />
+                        </div>
+                        <div className="callout-content">
+                          <p className="callout-title">{activeOrder.attention_reason}</p>
+                        </div>
                       </div>
                     )}
 
-                    <Divider />
-
                     <div className="space-y-2">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      <p className="text-[11px] font-semibold text-default-400 uppercase tracking-wider">
                         Daftar Barang ({activeOrder.draft?.items.length ?? 0})
                       </p>
                       {(activeOrder.draft?.items ?? []).map((item) => (
-                        <div
-                          key={item.id}
-                          className="rounded-lg border border-divider p-2.5 text-xs space-y-1"
-                        >
+                        <div key={item.id} className="rounded-sm border border-divider p-2 text-xs space-y-1">
                           <div className="flex items-start justify-between gap-2">
-                            <span className="font-medium text-slate-900">
+                            <span className="font-medium text-foreground">
                               {item.product_name || item.requested_name}
                             </span>
                             <StatusBadge status={item.validation_status} />
                           </div>
-                          <div className="flex justify-between text-slate-600">
+                          <div className="flex justify-between text-default-600">
                             <span>
                               {formatQuantity(item.requested_quantity)} {item.requested_unit}
                             </span>
-                            <span className="font-mono font-semibold text-slate-900">
+                            <span className="font-mono font-semibold text-foreground">
                               {formatCurrency(item.subtotal_amount, activeOrder.draft?.currency)}
                             </span>
                           </div>
@@ -506,7 +542,7 @@ function ConversationsContent() {
                     </div>
 
                     {activeOrder.draft && (
-                      <div className="flex items-center justify-between rounded-lg bg-default-100 px-3 py-2 text-sm font-semibold text-slate-900">
+                      <div className="flex items-center justify-between rounded-sm border border-divider bg-default-50 p-2 text-sm font-semibold text-foreground tabular-nums">
                         <span>Total Sementara</span>
                         <span className="font-mono">
                           {formatCurrency(
@@ -525,8 +561,8 @@ function ConversationsContent() {
                 )}
               </>
             )}
-          </CardBody>
-        </Card>
+          </div>
+        </div>
       </div>
 
       <ConfirmDialog
@@ -563,77 +599,102 @@ function ConversationsContent() {
         }}
       />
 
-      <Modal isOpen={registerOpen} onClose={() => setRegisterOpen(false)} size="md">
-        <ModalContent>
-          <ModalHeader className="border-b border-divider">
-            <div>
-              <h3 className="text-base font-semibold text-slate-900">
-                Daftarkan Pelanggan &amp; Proses Order
-              </h3>
-              <p className="text-xs font-normal text-default-500">
-                Nomor {activeConv?.external_thread_id} akan disimpan lalu pesanan terakhir diproses ke penawaran harga.
-              </p>
+      <div
+        id="register-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="register-modal-title"
+        className={`fixed inset-0 z-50 flex items-center justify-center ${registerOpen ? "block" : "hidden"}`}
+      >
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setRegisterOpen(false)} />
+        <div className="relative mx-4 w-full max-w-md">
+          <div className="rounded-md border border-divider bg-content1 p-6 shadow-lg">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 id="register-modal-title" className="text-base font-semibold text-foreground">
+                  Daftarkan Pelanggan &amp; Proses Order
+                </h3>
+                <p className="text-[11px] text-default-500">
+                  Nomor {activeConv?.external_thread_id} akan disimpan lalu pesanan terakhir diproses ke penawaran harga.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="focus-ring rounded-md border border-divider bg-content1 p-2 text-default-400 hover:bg-default-50 hover:text-default-600 transition-colors"
+                
+                onClick={() => setRegisterOpen(false)}
+                aria-label="Tutup modal"
+              >
+                <span className="sr-only">Tutup</span>
+                <span className="block h-6 w-6" dangerouslySetInnerHTML={{ __html: '&times;' }} />
+              </button>
             </div>
-          </ModalHeader>
-          <ModalBody className="space-y-3 py-4">
-            <Input
-              label="Nama Toko / Pelanggan"
-              labelPlacement="outside"
-              placeholder="Contoh: Toko Sumber Baru"
-              value={registerName}
-              onValueChange={setRegisterName}
-              size="sm"
-              variant="bordered"
-              isRequired
-            />
-            <Input
-              label="Alamat Pengiriman (opsional)"
-              labelPlacement="outside"
-              placeholder="Contoh: Jl. Sudirman No. 12"
-              value={registerAddress}
-              onValueChange={setRegisterAddress}
-              size="sm"
-              variant="bordered"
-            />
-          </ModalBody>
-          <ModalFooter className="border-t border-divider">
-            <Button size="sm" variant="light" onPress={() => setRegisterOpen(false)}>
-              Batal
-            </Button>
-            <Button
-              size="sm"
-              color="primary"
-              isDisabled={registerName.trim().length < 2}
-              isLoading={registering}
-              onPress={async () => {
-                if (!token || !activeConv || registerName.trim().length < 2) return;
-                setRegistering(true);
-                setActionMsg(null);
-                try {
-                  const updated = await api.quickRegisterConversationCustomer(token, activeConv.id, {
-                    name: registerName.trim(),
-                    delivery_address: registerAddress.trim() || null,
-                    reprocess_last_order: true,
-                  });
-                  setActiveConv(updated);
-                  setRegisterOpen(false);
-                  setActionMsg(`Pelanggan "${registerName.trim()}" didaftarkan dan pesanan diproses ulang.`);
-                  await loadList();
-                  await loadDetail(updated.id);
-                } catch (err) {
-                  setActionMsg(
-                    err instanceof ApiClientError ? err.message : "Gagal mendaftarkan pelanggan.",
-                  );
-                } finally {
-                  setRegistering(false);
-                }
-              }}
-            >
-              Simpan &amp; Kirim Penawaran
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              if (!token || !activeConv || registerName.trim().length < 2) return;
+              setRegistering(true);
+              setActionMsg(null);
+              void api.quickRegisterConversationCustomer(token, activeConv.id, {
+                name: registerName.trim(),
+                delivery_address: registerAddress.trim() || null,
+                reprocess_last_order: true,
+              }).then((updated) => {
+                setActiveConv(updated);
+                setRegisterOpen(false);
+                setActionMsg(`Pelanggan "${registerName.trim()}" didaftarkan dan pesanan diproses ulang.`);
+                void loadList();
+                void loadDetail(updated.id);
+              }).catch((err) => {
+                setActionMsg(err instanceof ApiClientError ? err.message : "Gagal mendaftarkan pelanggan.");
+              }).finally(() => {
+                setRegistering(false);
+              });
+            }} className="space-y-4">
+              <div className="space-y-2">
+                <label className="field-label">Nama Toko / Pelanggan</label>
+                <input
+                  type="text"
+                  value={registerName}
+                  onChange={(e) => setRegisterName(e.target.value)}
+                  placeholder="Contoh: Toko Sumber Baru"
+                  className="focus-ring w-full rounded-sm border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="field-label">Alamat Pengiriman (opsional)</label>
+                <input
+                  type="text"
+                  value={registerAddress}
+                  onChange={(e) => setRegisterAddress(e.target.value)}
+                  placeholder="Contoh: Jl. Sudirman No. 12"
+                  className="focus-ring w-full rounded-sm border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                />
+              </div>
+              {registering && (
+                <p className="text-xs text-default-500">Menyimpan…</p>
+              )}
+            </form>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                className="focus-ring inline-flex items-center justify-center rounded-md border border-divider bg-content1 px-3 py-2 text-xs font-medium text-default-600 hover:bg-default-50 transition-colors"
+                
+                onClick={() => setRegisterOpen(false)}
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                form="register-form"
+                className="focus-ring inline-flex items-center justify-center rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:pointer-events-none"
+                disabled={registering || registerName.trim().length < 2}
+              >
+                {registering ? "Memproses…" : "Simpan &amp; Kirim Penawaran"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     </AppShell>
   );
 }

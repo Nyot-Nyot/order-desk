@@ -2,13 +2,6 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  Button,
-  Card,
-  CardBody,
-  Tab,
-  Tabs,
-} from "@heroui/react";
 import { AlertTriangle, ExternalLink, RefreshCw } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
@@ -17,6 +10,22 @@ import { api, ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import type { ExceptionItem } from "@/types/api";
+
+function FilterTab({ label, isActive, onClick }: { label: string; isActive: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`focus-ring rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+        isActive
+          ? "border-primary bg-primary-50 text-primary-700"
+          : "border-transparent text-default-600 hover:bg-default-50 hover:text-foreground"
+      }`}
+    >
+      {label}
+    </button>
+  );
+}
 
 function suggestedResolution(item: ExceptionItem): string {
   const val = item.validation_status;
@@ -71,30 +80,51 @@ export default function ExceptionsPage() {
       title="Perlu Perhatian"
       subtitle="Pesanan yang tertahan karena produk belum jelas, stok terbatas, atau pelanggan baru"
       actions={
-        <Button
-          size="sm"
-          variant="bordered"
-          startContent={<RefreshCw className="h-4 w-4" />}
-          onPress={loadExceptions}
-          isLoading={loading}
+        <button
+          type="button"
+          className="focus-ring inline-flex items-center gap-2 rounded-md border border-divider bg-content1 px-3 py-2 text-xs font-medium text-default-600 hover:bg-default-50 transition-colors"
+          
+          onClick={loadExceptions}
+          disabled={loading}
         >
+          <RefreshCw className="h-4 w-4" />
           Muat Ulang
-        </Button>
+        </button>
       }
     >
       <div className="space-y-4">
-        <Tabs
-          aria-label="Filter kendala pesanan"
-          selectedKey={filter}
-          onSelectionChange={(k) => setFilter(String(k))}
-          variant="underlined"
-        >
-          <Tab key="all" title={`Semua (${items.length})`} />
-          <Tab key="human_required" title="Butuh Tinjauan Admin" />
-          <Tab key="waiting_for_customer" title="Menunggu Balasan Pelanggan" />
-          <Tab key="blocked" title="Tertahan" />
-          <Tab key="failed" title="Gagal" />
-        </Tabs>
+        <div className="flex flex-wrap gap-1.5">
+          <FilterTab
+            key="all"
+            label={`Semua (${items.length})`}
+            isActive={filter === "all"}
+            onClick={() => setFilter("all")}
+          />
+          <FilterTab
+            key="human_required"
+            label="Butuh Tinjauan Admin"
+            isActive={filter === "human_required"}
+            onClick={() => setFilter("human_required")}
+          />
+          <FilterTab
+            key="waiting_for_customer"
+            label="Menunggu Balasan Pelanggan"
+            isActive={filter === "waiting_for_customer"}
+            onClick={() => setFilter("waiting_for_customer")}
+          />
+          <FilterTab
+            key="blocked"
+            label="Tertahan"
+            isActive={filter === "blocked"}
+            onClick={() => setFilter("blocked")}
+          />
+          <FilterTab
+            key="failed"
+            label="Gagal"
+            isActive={filter === "failed"}
+            onClick={() => setFilter("failed")}
+          />
+        </div>
 
         {loading && items.length === 0 ? (
           <LoadingState message="Memuat daftar kendala…" />
@@ -108,50 +138,49 @@ export default function ExceptionsPage() {
         ) : (
           <div className="space-y-3">
             {filtered.map((item) => (
-              <Card key={item.order_task_id} className="border border-divider bg-content1 rounded-md">
-                <CardBody className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="space-y-2 min-w-0">
+              <div
+                key={item.order_task_id}
+                className="rounded-md border border-divider bg-content1 overflow-hidden"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div className="min-w-0 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <AlertTriangle className="h-4 w-4 text-default-500 shrink-0" />
                       <Link
                         href={`/orders/${item.order_task_id}`}
-                        className="text-sm font-semibold text-slate-900 hover:underline"
+                        className="text-sm font-semibold text-foreground hover:underline"
                       >
                         {item.customer_name ?? "Pelanggan baru (belum terdaftar)"}
                       </Link>
                       <StatusBadge status={item.workflow_state ?? item.validation_status} />
                     </div>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-default-600">
                       {item.attention_reason || "Membutuhkan verifikasi dari admin."}
                     </p>
-                    <p className="text-xs text-slate-600">
-                      <span className="font-semibold text-slate-700">Langkah disarankan:</span>{" "}
+                    <p className="text-xs text-default-600">
+                      <span className="font-semibold text-default-700">Langkah disarankan:</span>{" "}
                       {suggestedResolution(item)}
                     </p>
                   </div>
 
-                  <div className="flex shrink-0 flex-row items-center justify-between gap-4 sm:flex-col sm:items-end">
+                  <div className="flex shrink-0 flex-row items-center justify-between gap-3 sm:flex-col sm:items-end">
                     <div className="text-left sm:text-right">
-                      <p className="font-mono text-sm font-semibold text-slate-900">
+                      <p className="font-mono text-sm font-semibold text-foreground tabular-nums">
                         {formatCurrency(item.total_amount)}
                       </p>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[10px] text-default-400">
                         Diperbarui {formatDateTime(item.updated_at)}
                       </p>
                     </div>
-                    <Button
-                      as={Link}
+                    <Link
                       href={`/orders/${item.order_task_id}`}
-                      size="sm"
-                      color="primary"
-                      variant="flat"
-                      endContent={<ExternalLink className="h-3.5 w-3.5" />}
+                      className="focus-ring inline-flex items-center gap-1 rounded-sm border border-divider bg-content1 px-3 py-2 text-xs font-medium text-default-600 hover:bg-default-50 transition-colors"
                     >
-                      Tangani Pesanan
-                    </Button>
+                      Tangani Pesanan <ExternalLink className="h-3 w-3" />
+                    </Link>
                   </div>
-                </CardBody>
-              </Card>
+                </div>
+              </div>
             ))}
           </div>
         )}

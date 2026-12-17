@@ -499,3 +499,33 @@ Status: Completed
 ### Follow-up
 - Push local `main` (Phase 12–15b commits) to `origin/main` when requested by the user.
 - Opsional: jalankan `vercel git connect` agar push ke GitHub otomatis ter-deploy.
+
+---
+
+## Milestone: Phase 16 — Self-Registration Owner + WhatsApp Self-Setup
+
+Status: Completed
+
+### Implemented
+- `POST /api/v1/auth/register`: pemilik bisnis mendaftar sendiri (role owner dipaksa server), langsung menerima sesi login. Dibatasi di luar `production` (konsisten dengan larangan demo-auth di production); production tetap lewat provisioning admin.
+- Halaman `/register` + tautan dari `/login`; setelah daftar diarahkan ke Pengaturan untuk setup WhatsApp.
+- Kredensial Meta Cloud API bisa diisi dari panel WhatsApp Settings (token, phone_number_id, app_secret, verify token), tersimpan di policy `whatsapp_runtime_config`, ter-mask (`***`) di semua API settings, dan dipakai gateway lewat `resolve_whatsapp_settings` — tanpa script dan tanpa redeploy env.
+- Status live Cloud API: `cloud_configured`, `has_access_token`, `has_app_secret`, `phone_number_id` terekspos aman (secret tidak pernah dikembalikan).
+
+### Technical Decisions
+- Jalur WhatsApp mandiri = Meta Cloud API resmi. Bridge QR tetap jalur demo karena Vercel serverless tidak bisa menjalankan proses bridge; tunnel/script hanya untuk booth demo.
+- Gateway demo menyimpan hash password akun hasil register di `auth.users.raw_user_meta_data` (kolom shim yang sudah ada). Tanpa ini, login setelah cold start serverless gagal karena registry in-memory hilang, dan insert `public.users` melanggar FK `users_id_fkey` ke `auth.users`.
+- Multi-tenancy penuh (isolasi data per owner) belum dikerjakan: akun owner baru saat ini berbagi data toko yang sama seperti akun demo. Dicatat sebagai follow-up, bukan dikerjakan diam-diam setengah jalan.
+
+### Discoveries
+- 3 test backend sudah gagal sebelum fase ini (terverifikasi di worktree baseline `origin/main`): `test_unknown_customer_and_non_order_replies_are_warm_and_friendly`, `test_operator_takeover_pauses_ai_and_dashboard_summary`, `test_failed_transcription_is_recorded_and_customer_is_asked_to_repeat`. Semuanya terkait perilaku tidak membalas pesan santai/gagal transkripsi — perlu keputusan produk terpisah, bukan regresi Phase 16.
+- PowerShell memotong JSON inline untuk `curl.exe`; smoke test API live harus memakai `--data-binary @file`.
+
+### Problems and Limitations
+- Akun smoke `smoke.phase16@example.com` yang dibuat saat uji pertama masih ada di DB demo tanpa hash tersimpan (metadata ditulis mulai deploy perbaikan); akun uji kedua `smoke2.phase16@example.com` berfungsi penuh.
+- Setup Cloud API tetap butuh langkah sekali di Meta (buat aplikasi, daftar nomor, verifikasi webhook) — itu syarat platform Meta, tidak bisa dihindari dari sisi OrderDesk.
+
+### Follow-up
+- Perbaiki 3 test gagal lama (keputusan produk: apakah pesan santai dari pelanggan terdaftar harus dibalas).
+- Multi-tenancy per owner bila jumlah pemilik bisnis nyata bertambah.
+- Push sudah dilakukan setelah author commit ditulis ulang ke noreply GitHub (GH007); deploy CLI berikutnya butuh author gmail atau `vercel git connect`.

@@ -29,6 +29,15 @@ All 12 locations + shared components redesigned with libadwaita design system (h
 - Verifikasi: `lint` bersih (0 error/warning), `typecheck` bersih, `test` 7 passed, `build` OK (12 halaman); ter-deploy ke `https://orderdesk-web.vercel.app` (HTTP 200).
 - Checklist detail: [`docs/development/PHASE15B_TASKS.md`](PHASE15B_TASKS.md).
 
+#### Phase 16: Self-Registration Owner + WhatsApp Self-Setup — Completed (17 Dec 2026)
+
+- Pemilik bisnis baru bisa daftar sendiri di `/register` (`POST /api/v1/auth/register`, role owner, langsung dapat sesi login), tanpa dibuatkan admin. Endpoint hanya aktif di luar production; di production akun dibuat admin lewat `POST /api/v1/users`.
+- Gateway demo diperbaiki agar akun hasil register benar-benar bisa login: baris `auth.users` (shim Supabase) dibuat saat register di Postgres, dan hash password disimpan di `raw_user_meta_data` agar login tetap jalan setelah cold start serverless. Terverifikasi live: register + login berikutnya HTTP 200.
+- WhatsApp tanpa script: kredensial Meta Cloud API (token akses, phone_number_id, app_secret, verify token) bisa diisi pemilik bisnis sendiri di panel WhatsApp Settings, tersimpan sebagai runtime config di DB (ter-mask di API), dan langsung dipakai gateway. Jalur web-bridge QR tetap tersedia untuk demo booth.
+- Verifikasi: backend `pytest` 189 passed + 3 failed yang **sudah gagal sebelum fase ini** (terbukti di baseline `origin/main`: test formatter percakapan santai, takeover operator, transkripsi gagal STT); `ruff` bersih, `mypy` bersih (201 files), frontend lint/typecheck bersih, test 8 passed, build OK termasuk route `/register`.
+- Ter-deploy ke Vercel: backend `orderdesk-api-tau` + frontend `orderdesk-web`.
+- Checklist detail: [`docs/development/PHASE16_TASKS.md`](PHASE16_TASKS.md).
+
 ## Previous Milestone Checklist (Phase 13 — In Progress, one step remains)
 
 - [x] Task 1: Amankan `apps/whatsapp-bridge` (`POST /send`, `GET /media/:id`, `POST /relink`) dengan `X-Bridge-Secret` & sinkronkan `WhatsAppWebBridgeGateway`.

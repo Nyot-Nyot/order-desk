@@ -10,8 +10,8 @@
 - [x] Task 2: Frontend halaman `/register` + `api.register` + `auth.register` + tautan dari login
 - [x] Task 3: Backend runtime WhatsApp — simpan kredensial Meta Cloud (token, phone_number_id, app_secret, verify_token) dengan masking, + test
 - [x] Task 4: Frontend panel WhatsApp mode Cloud — form kredensial Meta + panduan webhook, tanpa script
-- [ ] Task 5: Verifikasi penuh — pytest terkait, lint, typecheck, test, build frontend
-- [ ] Task 6: Deploy frontend + backend ke Vercel, commit, update PROGRESS/REFLECTION
+- [x] Task 5: Verifikasi penuh — pytest terkait, lint, typecheck, test, build frontend
+- [x] Task 6: Deploy frontend + backend ke Vercel, commit, update PROGRESS/REFLECTION
 
 ## Keputusan
 - Jalur WhatsApp mandiri tanpa script = **Meta Cloud API resmi** (kredensial dimasukkan pemilik bisnis sendiri di Settings). Jalur web-bridge QR tetap ada untuk demo booth.

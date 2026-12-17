@@ -22,6 +22,7 @@ def import_all_models() -> None:
     from modules.products.infrastructure import models as _product_models  # noqa: F401
     from modules.quotations.infrastructure import models as _quotation_models  # noqa: F401
     from modules.settings.infrastructure import models as _settings_models  # noqa: F401
+    from modules.tenants.infrastructure import models as _tenant_models  # noqa: F401
     from modules.users.infrastructure import models as _user_models  # noqa: F401
     from modules.workflows.infrastructure import models as _workflow_models  # noqa: F401
 

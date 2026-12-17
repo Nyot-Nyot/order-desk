@@ -14,10 +14,15 @@ class ConversationModel(Base):
 
     __tablename__ = "conversations"
     __table_args__ = (
-        UniqueConstraint("channel", "external_thread_id", name="uq_conversation_channel_thread"),
+        UniqueConstraint(
+            "channel", "external_thread_id", "tenant_id", name="uq_conversation_channel_thread"
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("tenants.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     customer_id: Mapped[UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("customers.id", ondelete="SET NULL"),
@@ -49,6 +54,9 @@ class MessageModel(Base):
     __tablename__ = "messages"
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("tenants.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     conversation_id: Mapped[UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("conversations.id", ondelete="CASCADE"),

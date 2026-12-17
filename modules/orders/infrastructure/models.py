@@ -26,6 +26,9 @@ class OrderTaskModel(Base):
     __tablename__ = "order_tasks"
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("tenants.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     task_number: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     customer_id: Mapped[UUID | None] = mapped_column(
         Uuid(as_uuid=True),
@@ -171,6 +174,9 @@ class SalesOrderModel(Base):
     __tablename__ = "sales_orders"
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("tenants.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     order_number: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     idempotency_key: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     order_task_id: Mapped[UUID] = mapped_column(

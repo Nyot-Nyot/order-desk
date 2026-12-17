@@ -18,6 +18,7 @@ from modules.integrations.whatsapp.adapter import MockWhatsAppGateway
 from modules.users.infrastructure.models import UserModel
 from modules.users.infrastructure.repositories import UserRepository
 from shared.database.base import Base
+from shared.database.schema import import_all_models
 from shared.database.session import create_db_engine, create_session_factory, get_db
 from shared.exceptions.errors import AuthenticationError
 from shared.security.rbac import Role
@@ -120,6 +121,7 @@ def db_session(tmp_path: Path) -> Generator[Session]:
     """Provide a clean SQLite-backed database session per test."""
     db_file = tmp_path / "test_orderdesk.db"
     engine = create_db_engine(f"sqlite:///{db_file}")
+    import_all_models()
     Base.metadata.create_all(engine)
     factory = create_session_factory(engine)
     session = factory()

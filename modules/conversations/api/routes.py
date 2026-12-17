@@ -31,6 +31,7 @@ from modules.integrations.whatsapp.policy import MessagingPolicy
 from modules.messaging.application.services import MessageIntakeService
 from modules.orders.application.ports import SalesOrderGateway
 from modules.orders.infrastructure.models import OrderTaskModel
+from modules.tenants.application.services import resolve_tenant_for_user
 from modules.users.domain.entities import AuthenticatedUser
 from shared.config import Settings, get_settings
 from shared.database.session import get_db
@@ -121,7 +122,9 @@ def list_conversations(
     offset: int = Query(default=0, ge=0),
 ) -> ApiResponse[PaginatedData[ConversationSummaryOut]]:
     """List WhatsApp/messaging conversation threads ordered by recent activity."""
-    items, total = ConversationService(db).list_conversations(
+    items, total = ConversationService(
+        db, tenant=resolve_tenant_for_user(db, _user.id)
+    ).list_conversations(
         status=status,
         limit=limit,
         offset=offset,
@@ -149,7 +152,9 @@ def get_conversation(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[ConversationDetailOut]:
     """Fetch conversation thread and chronological message history."""
-    conv = ConversationService(db).get_conversation(conversation_id)
+    conv = ConversationService(db, tenant=resolve_tenant_for_user(db, _user.id)).get_conversation(
+        conversation_id
+    )
     return ok(_to_detail(db, conv))
 
 
@@ -160,7 +165,9 @@ def takeover_conversation(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[ConversationDetailOut]:
     """Switch conversation into human_takeover mode so AI stops auto-replying."""
-    conv = ConversationService(db).takeover(conversation_id, operator=user)
+    conv = ConversationService(db, tenant=resolve_tenant_for_user(db, user.id)).takeover(
+        conversation_id, operator=user
+    )
     return ok(_to_detail(db, conv))
 
 
@@ -171,7 +178,9 @@ def release_conversation_takeover(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[ConversationDetailOut]:
     """Release human takeover and return conversation to automated AI handling."""
-    conv = ConversationService(db).release_takeover(conversation_id, operator=user)
+    conv = ConversationService(db, tenant=resolve_tenant_for_user(db, user.id)).release_takeover(
+        conversation_id, operator=user
+    )
     return ok(_to_detail(db, conv))
 
 
@@ -184,7 +193,9 @@ def send_operator_message(
     whatsapp: Annotated[WhatsAppGateway, Depends(get_whatsapp_gateway)],
 ) -> ApiResponse[MessageOut]:
     """Send a manual outbound reply as a human operator via WhatsApp."""
-    msg = ConversationService(db, whatsapp=whatsapp).send_operator_message(
+    msg = ConversationService(
+        db, whatsapp=whatsapp, tenant=resolve_tenant_for_user(db, user.id)
+    ).send_operator_message(
         conversation_id,
         text=body.text,
         operator=user,
@@ -206,6 +217,10 @@ def quick_register_conversation_customer(
     stt_provider: Annotated[STTProvider, Depends(get_stt_provider)],
 ) -> ApiResponse[ConversationDetailOut]:
     """Register an unknown WhatsApp visitor inline and reprocess their latest order."""
+    # Tenant guard: the conversation must belong to the caller's tenant.
+    ConversationService(db, tenant=resolve_tenant_for_user(db, user.id)).get_conversation(
+        conversation_id
+    )
     intake = MessageIntakeService(
         db,
         whatsapp=whatsapp,

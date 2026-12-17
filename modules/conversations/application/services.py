@@ -9,6 +9,7 @@ from modules.audit.domain.enums import ActorType
 from modules.conversations.infrastructure.models import ConversationModel, MessageModel
 from modules.conversations.infrastructure.repositories import ConversationRepository
 from modules.integrations.whatsapp.contracts import WhatsAppGateway
+from modules.tenants.infrastructure.models import TenantModel
 from modules.users.domain.entities import AuthenticatedUser
 from shared.database.base import utc_now
 from shared.exceptions.errors import NotFoundError
@@ -24,9 +25,11 @@ class ConversationService:
         repo: ConversationRepository | None = None,
         whatsapp: WhatsAppGateway | None = None,
         audit: AuditService | None = None,
+        tenant: TenantModel | None = None,
     ) -> None:
         self._db = db
-        self._repo = repo or ConversationRepository(db)
+        self._tenant = tenant
+        self._repo = repo or ConversationRepository(db, tenant=tenant)
         self._whatsapp = whatsapp
         self._audit = audit or AuditService(db)
 
@@ -57,6 +60,7 @@ class ConversationService:
         conv.unread_count = 0
         self._repo.add_message(
             MessageModel(
+                tenant_id=conv.tenant_id,
                 conversation_id=conv.id,
                 direction="outbound",
                 sender_type="system",
@@ -88,6 +92,7 @@ class ConversationService:
         conv.status = "open"
         self._repo.add_message(
             MessageModel(
+                tenant_id=conv.tenant_id,
                 conversation_id=conv.id,
                 direction="outbound",
                 sender_type="system",
@@ -131,6 +136,7 @@ class ConversationService:
 
         msg = self._repo.add_message(
             MessageModel(
+                tenant_id=conv.tenant_id,
                 conversation_id=conv.id,
                 order_task_id=order_task_id,
                 external_message_id=ext_id,

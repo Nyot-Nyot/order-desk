@@ -7,17 +7,26 @@ from sqlalchemy.orm import Session
 
 from modules.approvals.domain.enums import ApprovalStatus
 from modules.approvals.infrastructure.models import ApprovalModel
+from modules.tenants.application.services import tenant_id_filter
+from modules.tenants.infrastructure.models import TenantModel
 
 
 class ApprovalRepository:
     """Data access layer for human approval queue."""
 
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, tenant: TenantModel | None = None) -> None:
         self._db = db
+        self._tenant = tenant
 
     def get_by_id(self, approval_id: UUID) -> ApprovalModel | None:
         """Fetch an approval request by UUID."""
-        return self._db.get(ApprovalModel, approval_id)
+        if self._tenant is None:
+            return self._db.get(ApprovalModel, approval_id)
+        stmt = select(ApprovalModel).where(
+            ApprovalModel.id == approval_id,
+            tenant_id_filter(ApprovalModel.tenant_id, self._tenant),
+        )
+        return self._db.scalar(stmt)
 
     def list_approvals(
         self,
@@ -32,6 +41,8 @@ class ApprovalRepository:
         count_stmt = select(func.count()).select_from(ApprovalModel)
 
         filters = []
+        if self._tenant is not None:
+            filters.append(tenant_id_filter(ApprovalModel.tenant_id, self._tenant))
         if status:
             filters.append(ApprovalModel.status == status)
         if order_task_id is not None:

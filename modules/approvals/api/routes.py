@@ -13,6 +13,7 @@ from modules.approvals.application.services import ApprovalService
 from modules.approvals.infrastructure.models import ApprovalModel
 from modules.customers.infrastructure.models import CustomerModel
 from modules.orders.infrastructure.models import OrderTaskModel
+from modules.tenants.application.services import resolve_tenant_for_user
 from modules.users.domain.entities import AuthenticatedUser
 from shared.database.session import get_db
 from shared.schemas.api import ApiResponse, PaginatedData, PaginatedMeta, ok
@@ -84,7 +85,9 @@ def list_approvals(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ApiResponse[PaginatedData[ApprovalResponse]]:
     """List approval queue items."""
-    items, total = ApprovalService(db).list_approvals(
+    items, total = ApprovalService(
+        db, tenant=resolve_tenant_for_user(db, _current_user.id)
+    ).list_approvals(
         status=status,
         order_task_id=order_task_id,
         limit=limit,
@@ -115,7 +118,9 @@ def get_approval(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[ApprovalResponse]:
     """Retrieve details of a single approval request."""
-    rec = ApprovalService(db).get_approval(approval_id)
+    rec = ApprovalService(db, tenant=resolve_tenant_for_user(db, _current_user.id)).get_approval(
+        approval_id
+    )
     return ok(_to_approval_response(rec, db=db))
 
 
@@ -130,7 +135,7 @@ def approve_request(
     payload: ApprovalDecisionRequest | None = None,
 ) -> ApiResponse[ApprovalResponse]:
     """Approve a pending restricted action (Owner and Manager only)."""
-    rec = ApprovalService(db).approve(
+    rec = ApprovalService(db, tenant=resolve_tenant_for_user(db, current_user.id)).approve(
         approval_id,
         actor=current_user,
         note=payload.note if payload else None,
@@ -149,7 +154,7 @@ def reject_request(
     payload: ApprovalDecisionRequest | None = None,
 ) -> ApiResponse[ApprovalResponse]:
     """Reject a pending approval request (Owner and Manager only)."""
-    rec = ApprovalService(db).reject(
+    rec = ApprovalService(db, tenant=resolve_tenant_for_user(db, current_user.id)).reject(
         approval_id,
         actor=current_user,
         note=payload.note if payload else None,

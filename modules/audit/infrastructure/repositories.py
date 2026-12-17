@@ -6,13 +6,16 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from modules.audit.infrastructure.models import AuditLogModel
+from modules.tenants.application.services import tenant_id_filter
+from modules.tenants.infrastructure.models import TenantModel
 
 
 class AuditRepository:
     """Data access layer for append-only audit logs."""
 
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, tenant: TenantModel | None = None) -> None:
         self._db = db
+        self._tenant = tenant
 
     def append(self, log: AuditLogModel) -> AuditLogModel:
         """Append a new audit record."""
@@ -33,6 +36,8 @@ class AuditRepository:
         count_stmt = select(func.count()).select_from(AuditLogModel)
 
         filters = []
+        if self._tenant is not None:
+            filters.append(tenant_id_filter(AuditLogModel.tenant_id, self._tenant))
         if order_task_id is not None:
             filters.append(AuditLogModel.order_task_id == order_task_id)
         if entity_type:

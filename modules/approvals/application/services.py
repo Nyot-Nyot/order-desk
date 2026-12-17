@@ -14,6 +14,7 @@ from modules.customers.application.services import CustomerService
 from modules.orders.application.services import OrderDraftService
 from modules.orders.domain.rules import WorkflowState
 from modules.quotations.infrastructure.repositories import QuotationRepository
+from modules.tenants.infrastructure.models import TenantModel
 from modules.users.domain.entities import AuthenticatedUser
 from modules.workflows.application.services import WorkflowService
 from shared.database.base import utc_now
@@ -34,11 +35,13 @@ class ApprovalService:
         quotations: QuotationRepository | None = None,
         audit: AuditService | None = None,
         workflows: WorkflowService | None = None,
+        tenant: TenantModel | None = None,
     ) -> None:
         self._db = db
-        self._repo = repo or ApprovalRepository(db)
-        self._customers = customers or CustomerService(db)
-        self._orders = orders or OrderDraftService(db, customers=self._customers)
+        self._tenant = tenant
+        self._repo = repo or ApprovalRepository(db, tenant=tenant)
+        self._customers = customers or CustomerService(db, tenant=tenant)
+        self._orders = orders or OrderDraftService(db, customers=self._customers, tenant=tenant)
         self._quotations = quotations or QuotationRepository(db)
         self._audit = audit or AuditService(db)
         self._workflows = workflows or WorkflowService(db, audit=self._audit, orders=self._orders)
@@ -98,6 +101,7 @@ class ApprovalService:
             created.append(
                 self._repo.create(
                     ApprovalModel(
+                        tenant_id=task.tenant_id,
                         order_task_id=task.id,
                         quotation_id=qt.id,
                         approval_type=ApprovalType.TRANSACTION_LIMIT_EXCEEDED.value,
@@ -121,6 +125,7 @@ class ApprovalService:
                 created.append(
                     self._repo.create(
                         ApprovalModel(
+                            tenant_id=task.tenant_id,
                             order_task_id=task.id,
                             quotation_id=qt.id,
                             approval_type=ApprovalType.UNVERIFIED_CUSTOMER.value,

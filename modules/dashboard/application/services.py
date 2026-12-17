@@ -5,7 +5,7 @@ from decimal import Decimal
 from urllib.parse import urlparse
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, func, or_, select, text, update
+from sqlalchemy import delete, func, or_, select, text, true, update
 from sqlalchemy.orm import Session
 
 from modules.agent.application.ports import AIProvider
@@ -34,6 +34,8 @@ from modules.orders.infrastructure.models import (
     SalesOrderModel,
 )
 from modules.quotations.infrastructure.models import CustomerConfirmationModel, QuotationModel
+from modules.tenants.application.services import tenant_id_filter
+from modules.tenants.infrastructure.models import TenantModel
 from modules.workflows.infrastructure.models import (
     OutboxEventModel,
     ToolExecutionModel,
@@ -98,8 +100,15 @@ ATTENTION_STATES = (
 class DashboardService:
     """Computes operational KPIs, exception queues, and recent audit activity."""
 
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, tenant: TenantModel | None = None) -> None:
         self._db = db
+        self._tenant = tenant
+
+    def _tf(self, column):  # noqa: ANN001, ANN202
+        """Tenant filter expression, or always-true when unscoped."""
+        if self._tenant is None:
+            return true()
+        return tenant_id_filter(column, self._tenant)
 
     def get_summary(self) -> dict[str, object]:
         """Return overview metrics for TDD 11.8 GET /dashboard/summary."""
@@ -112,7 +121,8 @@ class DashboardService:
                     or_(
                         OrderTaskModel.created_at >= today_start,
                         OrderTaskModel.created_at >= today_start_naive,
-                    )
+                    ),
+                    self._tf(OrderTaskModel.tenant_id),
                 )
             )
             or 0
@@ -124,7 +134,8 @@ class DashboardService:
                     or_(
                         OrderTaskModel.requires_attention.is_(True),
                         OrderTaskModel.workflow_state.in_(ATTENTION_STATES),
-                    )
+                    ),
+                    self._tf(OrderTaskModel.tenant_id),
                 )
             )
             or 0
@@ -132,7 +143,10 @@ class DashboardService:
 
         pending_approvals = int(
             self._db.scalar(
-                select(func.count(ApprovalModel.id)).where(ApprovalModel.status == "pending")
+                select(func.count(ApprovalModel.id)).where(
+                    ApprovalModel.status == "pending",
+                    self._tf(ApprovalModel.tenant_id),
+                )
             )
             or 0
         )
@@ -142,6 +156,7 @@ class DashboardService:
                 select(func.count(OrderTaskModel.id)).where(
                     OrderTaskModel.workflow_state == WorkflowState.COMPLETED.value,
                     OrderTaskModel.requires_attention.is_(False),
+                    self._tf(OrderTaskModel.tenant_id),
                 )
             )
             or 0
@@ -153,7 +168,8 @@ class DashboardService:
                     or_(
                         SalesOrderModel.created_at >= today_start,
                         SalesOrderModel.created_at >= today_start_naive,
-                    )
+                    ),
+                    self._tf(SalesOrderModel.tenant_id),
                 )
             )
             or 0
@@ -162,16 +178,17 @@ class DashboardService:
         open_conversations = int(
             self._db.scalar(
                 select(func.count(ConversationModel.id)).where(
-                    ConversationModel.status.in_(("open", "human_takeover", "waiting_customer"))
+                    ConversationModel.status.in_(("open", "human_takeover", "waiting_customer")),
+                    self._tf(ConversationModel.tenant_id),
                 )
             )
             or 0
         )
 
         state_rows = self._db.execute(
-            select(OrderTaskModel.workflow_state, func.count(OrderTaskModel.id)).group_by(
-                OrderTaskModel.workflow_state
-            )
+            select(OrderTaskModel.workflow_state, func.count(OrderTaskModel.id))
+            .where(self._tf(OrderTaskModel.tenant_id))
+            .group_by(OrderTaskModel.workflow_state)
         ).all()
         state_counts = {str(state): int(cnt) for state, cnt in state_rows}
 
@@ -193,11 +210,17 @@ class DashboardService:
             OrderTaskModel.requires_attention.is_(True),
             OrderTaskModel.workflow_state.in_(ATTENTION_STATES),
         )
-        total = int(self._db.scalar(select(func.count(OrderTaskModel.id)).where(condition)) or 0)
+        tenant_condition = self._tf(OrderTaskModel.tenant_id)
+        total = int(
+            self._db.scalar(
+                select(func.count(OrderTaskModel.id)).where(condition, tenant_condition)
+            )
+            or 0
+        )
         rows = list(
             self._db.scalars(
                 select(OrderTaskModel)
-                .where(condition)
+                .where(condition, tenant_condition)
                 .order_by(OrderTaskModel.updated_at.desc())
                 .offset(offset)
                 .limit(limit)
@@ -230,10 +253,16 @@ class DashboardService:
 
     def list_activity(self, *, limit: int = 50, offset: int = 0) -> tuple[list[AuditLogModel], int]:
         """Return recent audit activity logs for the operations overview feed."""
-        total = int(self._db.scalar(select(func.count(AuditLogModel.id))) or 0)
+        total = int(
+            self._db.scalar(
+                select(func.count(AuditLogModel.id)).where(self._tf(AuditLogModel.tenant_id))
+            )
+            or 0
+        )
         rows = list(
             self._db.scalars(
                 select(AuditLogModel)
+                .where(self._tf(AuditLogModel.tenant_id))
                 .order_by(AuditLogModel.created_at.desc())
                 .offset(offset)
                 .limit(limit)
@@ -314,13 +343,9 @@ class DashboardService:
                 connected = bool(health["connected"])
                 fallback_status = "online" if bridge_reachable else "offline"
                 bridge_status = str(health["status"] or fallback_status)
-                last_error = (
-                    str(health["last_error"]) if health.get("last_error") else None
-                )
+                last_error = str(health["last_error"]) if health.get("last_error") else None
                 if not bridge_reachable and last_error:
-                    last_error = friendly_bridge_error(
-                        effective.whatsapp_bridge_url, last_error
-                    )
+                    last_error = friendly_bridge_error(effective.whatsapp_bridge_url, last_error)
                 raw_phone = str(health.get("phone") or "").strip()
                 digits = "".join(ch for ch in raw_phone if ch.isdigit())
                 if digits:

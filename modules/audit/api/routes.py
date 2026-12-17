@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from apps.api.dependencies import require_permission
 from modules.audit.api.schemas import AuditLogResponse
 from modules.audit.application.services import AuditService
+from modules.tenants.application.services import resolve_tenant_for_user
 from modules.users.domain.entities import AuthenticatedUser
 from shared.database.session import get_db
 from shared.schemas.api import ApiResponse, PaginatedData, PaginatedMeta, ok
@@ -29,7 +30,7 @@ def list_audit_logs(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ApiResponse[PaginatedData[AuditLogResponse]]:
     """Query append-only audit logs."""
-    items, total = AuditService(db).list_logs(
+    items, total = AuditService(db, tenant=resolve_tenant_for_user(db, _current_user.id)).list_logs(
         order_task_id=order_task_id,
         entity_type=entity_type,
         limit=limit,

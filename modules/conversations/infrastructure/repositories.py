@@ -9,13 +9,21 @@ from sqlalchemy.orm import Session, selectinload
 from modules.conversations.infrastructure.models import ConversationModel, MessageModel
 from modules.orders.domain.rules import WorkflowState
 from modules.orders.infrastructure.models import OrderTaskModel
+from modules.tenants.application.services import tenant_id_filter
+from modules.tenants.infrastructure.models import TenantModel
 
 
 class ConversationRepository:
     """Data access layer for conversations and persisted messages."""
 
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, tenant: TenantModel | None = None) -> None:
         self._db = db
+        self._tenant = tenant
+
+    def _scoped(self, stmt, column=ConversationModel.tenant_id):  # noqa: ANN001, ANN202
+        if self._tenant is None:
+            return stmt
+        return stmt.where(tenant_id_filter(column, self._tenant))
 
     def get_by_id(self, conversation_id: UUID) -> ConversationModel | None:
         """Fetch conversation with chronological messages loaded."""
@@ -24,9 +32,11 @@ class ConversationRepository:
             .options(selectinload(ConversationModel.messages))
             .where(ConversationModel.id == conversation_id)
         )
-        return self._db.scalar(stmt)
+        return self._db.scalar(self._scoped(stmt))
 
-    def get_by_thread(self, *, channel: str, external_thread_id: str) -> ConversationModel | None:
+    def get_by_thread(
+        self, *, channel: str, external_thread_id: str, tenant_id: UUID | None = None
+    ) -> ConversationModel | None:
         """Fetch conversation by channel and normalized thread identifier."""
         stmt = (
             select(ConversationModel)
@@ -36,6 +46,10 @@ class ConversationRepository:
                 ConversationModel.external_thread_id == external_thread_id,
             )
         )
+        if tenant_id is not None:
+            stmt = stmt.where(ConversationModel.tenant_id == tenant_id)
+        elif self._tenant is not None:
+            stmt = self._scoped(stmt)
         return self._db.scalar(stmt)
 
     def list_conversations(
@@ -48,6 +62,10 @@ class ConversationRepository:
         """List conversations ordered by most recent message."""
         stmt = select(ConversationModel).options(selectinload(ConversationModel.messages))
         count_stmt = select(func.count()).select_from(ConversationModel)
+        if self._tenant is not None:
+            tenant_filter = tenant_id_filter(ConversationModel.tenant_id, self._tenant)
+            stmt = stmt.where(tenant_filter)
+            count_stmt = count_stmt.where(tenant_filter)
         if status:
             stmt = stmt.where(ConversationModel.status == status)
             count_stmt = count_stmt.where(ConversationModel.status == status)

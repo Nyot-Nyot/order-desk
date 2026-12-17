@@ -20,6 +20,7 @@ from modules.dashboard.api.schemas import (
 )
 from modules.dashboard.application.services import DashboardService
 from modules.orders.application.ports import SalesOrderGateway
+from modules.tenants.application.services import resolve_tenant_for_user
 from modules.users.domain.entities import AuthenticatedUser
 from shared.config import Settings, get_settings
 from shared.database.session import get_db
@@ -35,7 +36,7 @@ def get_dashboard_summary(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[DashboardSummaryOut]:
     """Return high-level operational dashboard counters and workflow breakdown."""
-    data = DashboardService(db).get_summary()
+    data = DashboardService(db, tenant=resolve_tenant_for_user(db, _user.id)).get_summary()
     return ok(DashboardSummaryOut.model_validate(data))
 
 
@@ -47,7 +48,9 @@ def get_dashboard_exceptions(
     offset: int = Query(default=0, ge=0),
 ) -> ApiResponse[PaginatedData[ExceptionItemOut]]:
     """Return order tasks needing operator intervention or clarification."""
-    items, total = DashboardService(db).list_exceptions(limit=limit, offset=offset)
+    items, total = DashboardService(
+        db, tenant=resolve_tenant_for_user(db, _user.id)
+    ).list_exceptions(limit=limit, offset=offset)
     return ok(
         PaginatedData(
             items=[ExceptionItemOut.model_validate(item) for item in items],
@@ -64,7 +67,9 @@ def get_dashboard_activity(
     offset: int = Query(default=0, ge=0),
 ) -> ApiResponse[PaginatedData[ActivityItemOut]]:
     """Return recent append-only audit activity entries."""
-    items, total = DashboardService(db).list_activity(limit=limit, offset=offset)
+    items, total = DashboardService(db, tenant=resolve_tenant_for_user(db, _user.id)).list_activity(
+        limit=limit, offset=offset
+    )
     return ok(
         PaginatedData(
             items=[ActivityItemOut.model_validate(item) for item in items],
@@ -80,7 +85,9 @@ def get_system_status(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ApiResponse[SystemStatusOut]:
     """Return sanitized runtime integration & demo booth status."""
-    status_data = DashboardService(db).get_system_status(settings)
+    status_data = DashboardService(
+        db, tenant=resolve_tenant_for_user(db, _user.id)
+    ).get_system_status(settings)
     return ok(SystemStatusOut.model_validate(status_data))
 
 
@@ -126,7 +133,9 @@ def get_whatsapp_live_status(
 ) -> ApiResponse[WhatsAppLiveOut]:
     """Return live WhatsApp bridge status, QR pairing image (managers+), and visitor link."""
     include_qr = has_permission(user.role, Permission.MANAGE_AUTOMATION_POLICIES)
-    res = DashboardService(db).get_whatsapp_live_status(settings, include_qr=include_qr)
+    res = DashboardService(
+        db, tenant=resolve_tenant_for_user(db, user.id)
+    ).get_whatsapp_live_status(settings, include_qr=include_qr)
     return ok(WhatsAppLiveOut.model_validate(res))
 
 
@@ -140,7 +149,9 @@ def update_whatsapp_live_config(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ApiResponse[WhatsAppLiveOut]:
     """Update runtime demo WhatsApp transport/bridge URL without redeploying backend."""
-    res = DashboardService(db).update_whatsapp_live_config(
+    res = DashboardService(
+        db, tenant=resolve_tenant_for_user(db, user.id)
+    ).update_whatsapp_live_config(
         settings=settings,
         actor_id=user.id,
         whatsapp_mode=body.whatsapp_mode,
@@ -163,5 +174,7 @@ def relink_whatsapp_bridge(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ApiResponse[WhatsAppLiveOut]:
     """Clear current WhatsApp Web session and trigger a fresh pairing QR code."""
-    res = DashboardService(db).relink_whatsapp_bridge(settings=settings, actor_id=user.id)
+    res = DashboardService(db, tenant=resolve_tenant_for_user(db, user.id)).relink_whatsapp_bridge(
+        settings=settings, actor_id=user.id
+    )
     return ok(WhatsAppLiveOut.model_validate(res))

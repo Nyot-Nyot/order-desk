@@ -260,3 +260,36 @@ def test_create_user_works_with_a_gateway_backed_by_the_users_table(
     profiles = db_session.query(UserModel).filter_by(email="new.staff@orderdesk.test").all()
     assert len(profiles) == 1
     assert profiles[0].id == profile.id
+
+
+def test_local_demo_registered_user_signs_in_with_own_password(
+    db_session: Session,
+) -> None:
+    """Accounts registered through the demo gateway keep their chosen password.
+
+    Regression: the demo gateway only accepted the shared demo password, so a
+    self-registered owner could never sign in with the password they picked.
+    """
+    import pytest
+
+    from modules.auth.infrastructure.local_demo_auth import LocalDemoAuthGateway
+    from shared.exceptions.errors import AuthenticationError
+
+    settings = get_settings()
+    gateway = LocalDemoAuthGateway(settings, db_session)
+    service = UserProvisioningService(db_session, gateway=gateway)
+
+    profile, temporary_password = service.create_user(
+        email="owner.baru@orderdesk.test",
+        password="rahasia123",
+        full_name="Owner Baru",
+        role=Role.OWNER,
+    )
+    assert temporary_password is None
+    assert profile.role_id == "owner"
+
+    session = gateway.sign_in_with_password("owner.baru@orderdesk.test", "rahasia123")
+    assert session.user_id == profile.id
+
+    with pytest.raises(AuthenticationError):
+        gateway.sign_in_with_password("owner.baru@orderdesk.test", "bukan-passwordnya")

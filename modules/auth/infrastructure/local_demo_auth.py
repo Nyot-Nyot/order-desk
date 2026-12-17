@@ -1,9 +1,11 @@
 """Local non-production AuthGateway for offline demo and evaluation environments."""
 
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from uuid import UUID, uuid4
 
 import jwt
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from modules.auth.application.ports import AuthSession, VerifiedIdentity
@@ -27,7 +29,11 @@ class LocalDemoAuthGateway:
                 status_code=500,
             )
         self._settings = settings
+        self._db = db
         self._users = UserRepository(db)
+        # Passwords of accounts registered through this gateway instance
+        # (demo mode only; seeded accounts keep using the shared demo password).
+        self._registered_password_hashes: dict[str, str] = {}
 
     def _issue_access_token(self, user: UserModel) -> str:
         now = datetime.now(UTC)
@@ -56,11 +62,29 @@ class LocalDemoAuthGateway:
         }
         return jwt.encode(payload, self._settings.local_demo_jwt_secret, algorithm="HS256")
 
+    def _ensure_auth_user_row(self, user_id: UUID, email: str) -> None:
+        """Create the Supabase-shim ``auth.users`` row required by the FK on Postgres."""
+        bind = self._db.bind
+        if bind is None or bind.dialect.name != "postgresql":
+            return
+        self._db.execute(
+            text(
+                "insert into auth.users (id, email) values (:id, :email) "
+                "on conflict (id) do nothing"
+            ),
+            {"id": user_id, "email": email},
+        )
+
     def sign_in_with_password(self, email: str, password: str) -> AuthSession:
         """Authenticate seeded demo user using configured demo password."""
         normalized = email.strip().lower()
         user = self._users.get_by_email(normalized)
-        if user is None or password != self._settings.local_demo_password:
+        registered_hash = self._registered_password_hashes.get(normalized)
+        if registered_hash is not None:
+            password_ok = sha256(password.encode()).hexdigest() == registered_hash
+        else:
+            password_ok = password == self._settings.local_demo_password
+        if user is None or not password_ok:
             raise AuthenticationError(
                 message="Invalid email or password",
                 code="INVALID_CREDENTIALS",
@@ -147,6 +171,7 @@ class LocalDemoAuthGateway:
         normalized = email.strip().lower()
         existing = self._users.get_by_email(normalized)
         if existing is not None:
+            self._registered_password_hashes[normalized] = sha256(password.encode()).hexdigest()
             return existing.id
         self._users.ensure_default_roles()
         user = UserModel(
@@ -156,7 +181,12 @@ class LocalDemoAuthGateway:
             role_id="staff",
             is_active=True,
         )
+        # On the Neon/Postgres demo database, public.users.id references
+        # auth.users(id) (Supabase compatibility shim) — create that row first,
+        # mirroring scripts/seed_demo.py.
+        self._ensure_auth_user_row(user.id, normalized)
         self._users.add(user)
+        self._registered_password_hashes[normalized] = sha256(password.encode()).hexdigest()
         return user.id
 
     def list_accounts(self) -> list[VerifiedIdentity]:

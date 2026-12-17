@@ -42,30 +42,41 @@ select
   'default'
 on conflict (slug) do nothing;
 
--- tenant_id columns on top-level business tables.
-do $$
-declare
-  target_table text;
-begin
-  foreach target_table in array array[
-    'customers', 'products', 'order_tasks', 'quotations', 'sales_orders',
-    'approvals', 'conversations', 'messages', 'audit_logs', 'price_lists'
-  ]
-  loop
-    execute format(
-      'alter table public.%I add column if not exists tenant_id uuid references public.tenants(id) on delete set null',
-      target_table
-    );
-    execute format(
-      'create index if not exists idx_%s_tenant_id on public.%I(tenant_id)',
-      target_table, target_table
-    );
-    execute format(
-      'update public.%I set tenant_id = (select id from public.tenants where slug = ''default'' limit 1) where tenant_id is null',
-      target_table
-    );
-  end loop;
-end $$;
+-- tenant_id columns on top-level business tables (static DDL so the file runs
+-- unchanged through both the psycopg migration runner and psql).
+alter table public.customers add column if not exists tenant_id uuid references public.tenants(id) on delete set null;
+alter table public.products add column if not exists tenant_id uuid references public.tenants(id) on delete set null;
+alter table public.order_tasks add column if not exists tenant_id uuid references public.tenants(id) on delete set null;
+alter table public.quotations add column if not exists tenant_id uuid references public.tenants(id) on delete set null;
+alter table public.sales_orders add column if not exists tenant_id uuid references public.tenants(id) on delete set null;
+alter table public.approvals add column if not exists tenant_id uuid references public.tenants(id) on delete set null;
+alter table public.conversations add column if not exists tenant_id uuid references public.tenants(id) on delete set null;
+alter table public.messages add column if not exists tenant_id uuid references public.tenants(id) on delete set null;
+alter table public.audit_logs add column if not exists tenant_id uuid references public.tenants(id) on delete set null;
+alter table public.price_lists add column if not exists tenant_id uuid references public.tenants(id) on delete set null;
+
+create index if not exists idx_customers_tenant_id on public.customers(tenant_id);
+create index if not exists idx_products_tenant_id on public.products(tenant_id);
+create index if not exists idx_order_tasks_tenant_id on public.order_tasks(tenant_id);
+create index if not exists idx_quotations_tenant_id on public.quotations(tenant_id);
+create index if not exists idx_sales_orders_tenant_id on public.sales_orders(tenant_id);
+create index if not exists idx_approvals_tenant_id on public.approvals(tenant_id);
+create index if not exists idx_conversations_tenant_id on public.conversations(tenant_id);
+create index if not exists idx_messages_tenant_id on public.messages(tenant_id);
+create index if not exists idx_audit_logs_tenant_id on public.audit_logs(tenant_id);
+create index if not exists idx_price_lists_tenant_id on public.price_lists(tenant_id);
+
+-- Backfill legacy rows into the default tenant.
+update public.customers set tenant_id = (select id from public.tenants where slug = 'default' limit 1) where tenant_id is null;
+update public.products set tenant_id = (select id from public.tenants where slug = 'default' limit 1) where tenant_id is null;
+update public.order_tasks set tenant_id = (select id from public.tenants where slug = 'default' limit 1) where tenant_id is null;
+update public.quotations set tenant_id = (select id from public.tenants where slug = 'default' limit 1) where tenant_id is null;
+update public.sales_orders set tenant_id = (select id from public.tenants where slug = 'default' limit 1) where tenant_id is null;
+update public.approvals set tenant_id = (select id from public.tenants where slug = 'default' limit 1) where tenant_id is null;
+update public.conversations set tenant_id = (select id from public.tenants where slug = 'default' limit 1) where tenant_id is null;
+update public.messages set tenant_id = (select id from public.tenants where slug = 'default' limit 1) where tenant_id is null;
+update public.audit_logs set tenant_id = (select id from public.tenants where slug = 'default' limit 1) where tenant_id is null;
+update public.price_lists set tenant_id = (select id from public.tenants where slug = 'default' limit 1) where tenant_id is null;
 
 -- Per-tenant uniqueness for codes that used to be global.
 alter table public.customers drop constraint if exists customers_customer_code_key;

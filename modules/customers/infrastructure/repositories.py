@@ -1,11 +1,12 @@
 """Customers repository operations."""
 
-from typing import Any, cast
+from typing import Any, TypeVar, cast
 from uuid import UUID
 
 from sqlalchemy import Delete, delete, func, or_, select, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
+from sqlalchemy.sql import Select
 
 from modules.approvals.infrastructure.models import ApprovalModel
 from modules.audit.infrastructure.models import AuditLogModel
@@ -27,6 +28,8 @@ from modules.workflows.infrastructure.models import (
     WorkflowEventModel,
 )
 
+_T = TypeVar("_T")
+
 
 class CustomerRepository:
     """Data access layer for customer accounts."""
@@ -35,7 +38,11 @@ class CustomerRepository:
         self._db = db
         self._tenant = tenant
 
-    def _scoped(self, stmt, column=CustomerModel.tenant_id):  # noqa: ANN001, ANN202
+    def _scoped(
+        self,
+        stmt: Select[_T],
+        column=CustomerModel.tenant_id,  # noqa: ANN001
+    ) -> Select[_T]:
         if self._tenant is None:
             return stmt
         return stmt.where(tenant_id_filter(column, self._tenant))

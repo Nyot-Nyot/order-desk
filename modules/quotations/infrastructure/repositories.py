@@ -1,14 +1,18 @@
 """Quotations repository operations."""
 
+from typing import TypeVar
 from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.sql import Select
 
 from modules.quotations.domain.enums import QuotationStatus
 from modules.quotations.infrastructure.models import CustomerConfirmationModel, QuotationModel
 from modules.tenants.application.services import tenant_id_filter
 from modules.tenants.infrastructure.models import TenantModel
+
+_T = TypeVar("_T")
 
 
 class QuotationRepository:
@@ -18,7 +22,11 @@ class QuotationRepository:
         self._db = db
         self._tenant = tenant
 
-    def _scoped(self, stmt, column=QuotationModel.tenant_id):  # noqa: ANN001, ANN202
+    def _scoped(
+        self,
+        stmt: Select[_T],
+        column=QuotationModel.tenant_id,  # noqa: ANN001
+    ) -> Select[_T]:
         if self._tenant is None:
             return stmt
         return stmt.where(tenant_id_filter(column, self._tenant))

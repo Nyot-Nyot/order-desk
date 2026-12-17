@@ -1,9 +1,11 @@
 """Orders repository operations."""
 
+from typing import TypeVar
 from uuid import UUID
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.sql import Select
 
 from modules.customers.infrastructure.models import CustomerModel
 from modules.orders.infrastructure.models import (
@@ -14,6 +16,8 @@ from modules.orders.infrastructure.models import (
 from modules.tenants.application.services import tenant_id_filter
 from modules.tenants.infrastructure.models import TenantModel
 
+_T = TypeVar("_T")
+
 
 class OrderRepository:
     """Data access layer for order tasks, drafts, and items."""
@@ -22,7 +26,11 @@ class OrderRepository:
         self._db = db
         self._tenant = tenant
 
-    def _scoped(self, stmt, column=OrderTaskModel.tenant_id):  # noqa: ANN001, ANN202
+    def _scoped(
+        self,
+        stmt: Select[_T],
+        column=OrderTaskModel.tenant_id,  # noqa: ANN001
+    ) -> Select[_T]:
         if self._tenant is None:
             return stmt
         return stmt.where(tenant_id_filter(column, self._tenant))

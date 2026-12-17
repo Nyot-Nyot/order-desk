@@ -33,7 +33,7 @@ create index if not exists idx_tenants_slug on public.tenants(slug);
 create index if not exists idx_tenant_whatsapp_phone_number_id
   on public.tenant_whatsapp_configs(whatsapp_phone_number_id);
 
--- Default tenant for all pre-Phase-17 data (owner = first owner account).
+-- Default tenant untuk seluruh data sebelum Phase 17 (owner = akun owner pertama).
 insert into public.tenants (id, owner_id, name, slug)
 select
   '00000000-0000-5000-8000-000000000017'::uuid,

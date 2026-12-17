@@ -73,8 +73,14 @@ def test_registered_owners_are_fully_isolated(client: TestClient) -> None:
     assert {p["id"] for p in list_b} == {product_b["id"]}
 
     # Cross-tenant detail access is hidden (404).
-    assert client.get(f"/api/v1/products/{product_b['id']}", headers=_headers(token_a)).status_code == 404
-    assert client.get(f"/api/v1/products/{product_a['id']}", headers=_headers(token_b)).status_code == 404
+    assert (
+        client.get(f"/api/v1/products/{product_b['id']}", headers=_headers(token_a)).status_code
+        == 404
+    )
+    assert (
+        client.get(f"/api/v1/products/{product_a['id']}", headers=_headers(token_b)).status_code
+        == 404
+    )
 
     # --- Customers: same code allowed per tenant, lists isolated ---
     cust_a = client.post(
@@ -115,7 +121,9 @@ def test_registered_owners_are_fully_isolated(client: TestClient) -> None:
         headers=_headers(token_a),
         json={
             "customer_identifier": "CUS-001",
-            "items": [{"product_query": "Beras A", "sku": "SKU-001", "quantity": 2, "unit": "karung"}],
+            "items": [
+                {"product_query": "Beras A", "sku": "SKU-001", "quantity": 2, "unit": "karung"}
+            ],
         },
     )
     assert draft.status_code == 200, draft.text
@@ -123,7 +131,9 @@ def test_registered_owners_are_fully_isolated(client: TestClient) -> None:
 
     orders_b = client.get("/api/v1/orders", headers=_headers(token_b)).json()["data"]["items"]
     assert all(o["id"] != order_a["id"] for o in orders_b)
-    assert client.get(f"/api/v1/orders/{order_a['id']}", headers=_headers(token_b)).status_code == 404
+    assert (
+        client.get(f"/api/v1/orders/{order_a['id']}", headers=_headers(token_b)).status_code == 404
+    )
 
     orders_a = client.get("/api/v1/orders", headers=_headers(token_a)).json()["data"]["items"]
     assert any(o["id"] == order_a["id"] for o in orders_a)
@@ -173,6 +183,8 @@ def test_whatsapp_config_is_per_tenant(client: TestClient) -> None:
     )
     assert put_b.status_code == 200, put_b.text
 
-    status_a = client.get("/api/v1/dashboard/whatsapp-live", headers=_headers(token_a)).json()["data"]
+    status_a = client.get("/api/v1/dashboard/whatsapp-live", headers=_headers(token_a)).json()[
+        "data"
+    ]
     assert status_a["phone_number_id"] == "111111"
     assert status_a["cloud_configured"] is True

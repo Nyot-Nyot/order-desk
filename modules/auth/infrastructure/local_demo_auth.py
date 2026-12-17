@@ -1,5 +1,6 @@
 """Local non-production AuthGateway for offline demo and evaluation environments."""
 
+import json
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from uuid import UUID, uuid4
@@ -62,26 +63,61 @@ class LocalDemoAuthGateway:
         }
         return jwt.encode(payload, self._settings.local_demo_jwt_secret, algorithm="HS256")
 
-    def _ensure_auth_user_row(self, user_id: UUID, email: str) -> None:
-        """Create the Supabase-shim ``auth.users`` row required by the FK on Postgres."""
+    def _is_postgres(self) -> bool:
         bind = self._db.bind
-        if bind is None or bind.dialect.name != "postgresql":
+        return bind is not None and bind.dialect.name == "postgresql"
+
+    @staticmethod
+    def _hash_password(password: str) -> str:
+        return sha256(password.encode()).hexdigest()
+
+    def _ensure_auth_user_row(self, user_id: UUID, email: str, password_hash: str) -> None:
+        """Create the Supabase-shim ``auth.users`` row required by the FK on Postgres.
+
+        The registered password hash is kept in ``raw_user_meta_data`` so logins
+        survive serverless cold starts (demo mode only).
+        """
+        if not self._is_postgres():
             return
         self._db.execute(
             text(
-                "insert into auth.users (id, email) values (:id, :email) "
-                "on conflict (id) do nothing"
+                "insert into auth.users (id, email, raw_user_meta_data) "
+                "values (:id, :email, cast(:meta as jsonb)) "
+                "on conflict (id) do update set raw_user_meta_data = excluded.raw_user_meta_data"
             ),
-            {"id": user_id, "email": email},
+            {
+                "id": user_id,
+                "email": email,
+                "meta": json.dumps({"orderdesk_password_hash": password_hash}),
+            },
         )
+
+    def _stored_password_hash(self, user_id: UUID) -> str | None:
+        """Read the persisted demo password hash for a user, when available."""
+        if not self._is_postgres():
+            return None
+        try:
+            row = self._db.execute(
+                text("select raw_user_meta_data from auth.users where id = :id"),
+                {"id": user_id},
+            ).first()
+        except Exception:  # noqa: BLE001 - shim table may not exist everywhere
+            self._db.rollback()
+            return None
+        if row is None or not isinstance(row[0], dict):
+            return None
+        value = row[0].get("orderdesk_password_hash")
+        return value if isinstance(value, str) else None
 
     def sign_in_with_password(self, email: str, password: str) -> AuthSession:
         """Authenticate seeded demo user using configured demo password."""
         normalized = email.strip().lower()
         user = self._users.get_by_email(normalized)
         registered_hash = self._registered_password_hashes.get(normalized)
+        if registered_hash is None and user is not None:
+            registered_hash = self._stored_password_hash(user.id)
         if registered_hash is not None:
-            password_ok = sha256(password.encode()).hexdigest() == registered_hash
+            password_ok = self._hash_password(password) == registered_hash
         else:
             password_ok = password == self._settings.local_demo_password
         if user is None or not password_ok:
@@ -169,9 +205,11 @@ class LocalDemoAuthGateway:
     ) -> UUID:
         """Create a local demo account backed by the public.users table."""
         normalized = email.strip().lower()
+        password_hash = self._hash_password(password)
         existing = self._users.get_by_email(normalized)
         if existing is not None:
-            self._registered_password_hashes[normalized] = sha256(password.encode()).hexdigest()
+            self._registered_password_hashes[normalized] = password_hash
+            self._ensure_auth_user_row(existing.id, normalized, password_hash)
             return existing.id
         self._users.ensure_default_roles()
         user = UserModel(
@@ -184,9 +222,9 @@ class LocalDemoAuthGateway:
         # On the Neon/Postgres demo database, public.users.id references
         # auth.users(id) (Supabase compatibility shim) — create that row first,
         # mirroring scripts/seed_demo.py.
-        self._ensure_auth_user_row(user.id, normalized)
+        self._ensure_auth_user_row(user.id, normalized, password_hash)
         self._users.add(user)
-        self._registered_password_hashes[normalized] = sha256(password.encode()).hexdigest()
+        self._registered_password_hashes[normalized] = password_hash
         return user.id
 
     def list_accounts(self) -> list[VerifiedIdentity]:

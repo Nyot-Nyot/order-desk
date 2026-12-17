@@ -21,6 +21,14 @@ All 12 locations + shared components redesigned with libadwaita design system (h
 - [x] Task 7: Browser Verification — semua 12 halaman, 0 error konsol, 0 request gagal
 - [x] Task 8: Documentation & Commit — update `PROGRESS.md` & `REFLECTION.md`, commit semua perubahan
 
+#### Phase 15b: Unslop & Accessibility — Completed (17 Dec 2026)
+
+- Badge status non-pill (radius 8px, teks berwarna di atas latar sangat terang) menggantikan HeroUI `Chip` di semua tempat; warna inline hardcoded dipindah ke CSS design tokens di `globals.css`.
+- Aksesibilitas: skip link ke `#main-content`, `focus-ring` (focus-visible hijau toko) di semua tombol/input/link, label form terlihat, teks relatif waktu Indonesia penuh ("baru saja", "5 menit lalu").
+- Memperbaiki error parsing JSX lama yang memblokir build (`conversations`, `orders/[id]`, `settings`, `products`) dan mengembalikan UI yang sempat hilang saat rewrite awal: modal produk/impor CSV/alias & tester kata kunci di `/products`, tombol Edit + pesan aksi di `/customers`, panel WhatsApp Langsung + modal Buat Pengguna di `/settings`.
+- Verifikasi: `lint` bersih (0 error/warning), `typecheck` bersih, `test` 7 passed, `build` OK (12 halaman); ter-deploy ke `https://orderdesk-web.vercel.app` (HTTP 200).
+- Checklist detail: [`docs/development/PHASE15B_TASKS.md`](PHASE15B_TASKS.md).
+
 ## Previous Milestone Checklist (Phase 13 — In Progress, one step remains)
 
 - [x] Task 1: Amankan `apps/whatsapp-bridge` (`POST /send`, `GET /media/:id`, `POST /relink`) dengan `X-Bridge-Secret` & sinkronkan `WhatsAppWebBridgeGateway`.
@@ -89,7 +97,7 @@ All 12 locations + shared components redesigned with libadwaita design system (h
 - **Secret bridge sempat terekspos di UI Settings (sudah diperbaiki & terdeploy 16 Dec 2026).** Tabel Automation Policies menampilkan `bridge_secret` mentah; sekarang API mengembalikannya sebagai `***` dan nilai tersimpan tidak tertimpa saat UI menyimpan ulang nilai yang sudah di-mask (`fix(settings)` + regression test). Karena akun demo Owner bersifat publik, presenter tetap harus menjalankan `whatsapp_live.ps1 -AutoConfigure` pada hari demo — skrip itu membuat secret baru secara otomatis sehingga secret lama tidak lagi berlaku. Jangan bagikan URL tunnel (`trycloudflare.com`): halaman `/pairing` pada URL tersebut menampilkan QR pairing.
 - Live external verification masih terbatas environment: Docker lokal, Redis, Meta Cloud API, dan NVIDIA NIM nyata belum diuji end-to-end di deploy demo (mode `mock` aktif untuk stabilitas demo booth); `supabase_mcp` ke `jznbhhajjsdprkgtyuih` mengalami connection timeout sehingga deploy live menggunakan Neon Postgres Free.
 - Commit Phase 12–13 masih berada di local `main` (belum di-push ke `origin/main` sebelum diminta eksplisit oleh user). Pengecualian: perbaikan masking `bridge_secret` sudah terdeploy ke backend Vercel live melalui Vercel CLI (`orderdesk-api`) dan terverifikasi di URL publik.
-- **Vercel frontend deployment diblokir** (`TEAM_ACCESS_REQUIRED`): commit author tidak memiliki akses ke tim Vercel. Perlu undangan commit author ke tim atau deploy dari commit oleh anggota tim. Lokal: lint, typecheck, test, build semua lolos untuk semua 12 halaman. Browser verification pada URL live perlu dilakukan setelah deploy berhasil.
+- **Vercel frontend deployment teratasi (17 Dec 2026).** Penyebab `TEAM_ACCESS_REQUIRED` adalah email author commit (`Nyot-Nyot@users.noreply.github.com`) tidak cocok dengan akun Vercel pemilik project. Setelah `git config user.email dzakisultan012@gmail.com` + amend author commit, `vercel deploy --prod` dari `frontend/` berhasil; URL produksi `https://orderdesk-web.vercel.app` terverifikasi HTTP 200.
 
 ## Notes
 

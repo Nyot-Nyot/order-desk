@@ -467,3 +467,35 @@ Status: Completed
 
 ### Follow-up
 - Push local `main` (Phase 12–15 commits) to `origin/main` when requested by the user.
+
+---
+
+## Milestone: Phase 15b — Unslop & Accessibility
+
+Status: Completed
+
+### Implemented
+- Design tokens di `globals.css` (radius sm/md/lg 8/12/16px, palet netral + hijau toko `#2E7D32`, warna status, focus ring) + `borderRadius` di `tailwind.config.ts`.
+- `StatusBadge` non-pill (span 8px radius, specialist success/warning/danger/muted) menggantikan HeroUI `Chip`; `TimelineList`, `ChatBubble`, `WhatsAppLivePanel` juga bebas pill.
+- Aksesibilitas: skip link di `AppShell` (`#main-content`), kelas `focus-ring` pada kontrol interaktif, label form `field-label`, `role` alert/status/region pada PageStates.
+- Bahasa Indonesia penuh di permukaan yang tersisa: `formatRelativeTime` ("baru saja", "menit lalu", "jam lalu", "hari lalu"), TimelineList, ChatBubble delivery labels.
+- Perbaikan build lama: parsing JSX di `conversations`, `orders/[id]`, `settings`, `products`; `onPress` pada `<button>` polos dihapus/diganti `onClick` memakai parser TypeScript (bukan regex).
+- Fitur yang hilang saat rewrite awal dikembalikan: modal produk + impor CSV + alias & konversi satuan + uji kata kunci (`/products`), tombol Edit pelanggan + pesan aksi (`/customers`), panel WhatsApp Langsung + modal Buat Pengguna dengan sandi sementara (`/settings`).
+- Verifikasi penuh hijau: lint 0 warning, typecheck bersih, test 7 passed, build 12 halaman OK; deploy produksi berhasil ke `https://orderdesk-web.vercel.app`.
+
+### Technical Decisions
+- Mobbin MCP tidak dipakai: butuh langganan Pro/Team berbayar + OAuth browser. Redesign manual mengikuti prinsip libadwaita yang sudah ditetapkan di Phase 15 (tanpa pill/gradien/glow, satu aksen, sentence case).
+- Penghapusan `onPress` dari `<button>` polos dilakukan dengan AST (TypeScript compiler API) agar handler multi-line dengan kurung kurawal bersarang tidak rusak — regex terbukti merusak JSX.
+- Modal dibuat sebagai div `fixed inset-0` + `role=dialog` mengikuti pola yang sama di semua halaman, konsisten dan tidak bergantung pada HeroUI Modal.
+
+### Discoveries
+- Skrip berbasis regex untuk menghapus atribut JSX merusak file (handler multi-line, kurung tak berpasangan). Selalu pakai parser untuk edit struktural massal.
+- Penyebab `TEAM_ACCESS_REQUIRED` di Vercel CLI adalah email author commit, bukan kepemilikan project: samakan `git user.email` dengan akun Vercel, amend author, lalu deploy berhasil.
+
+### Problems and Limitations
+- Verifikasi browser untuk semua 12 halaman pada URL live baru sebatas smoke-check HTTP 200 di lima route utama; pemeriksaan interaksi visual per halaman tidak dilakukan di sesi ini.
+- Phase 13 tetap menunggu scan QR dengan HP fisik untuk verifikasi WhatsApp nyata end-to-end.
+
+### Follow-up
+- Push local `main` (Phase 12–15b commits) to `origin/main` when requested by the user.
+- Opsional: jalankan `vercel git connect` agar push ke GitHub otomatis ter-deploy.

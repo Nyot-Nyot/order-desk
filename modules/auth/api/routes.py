@@ -1,8 +1,10 @@
 """Authentication REST endpoints (/api/v1/auth/*)."""
 
+from dataclasses import replace
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
 
 from apps.api.dependencies import (
     extract_bearer_token,
@@ -20,9 +22,11 @@ from modules.auth.api.schemas import (
     UserProfileResponse,
 )
 from modules.auth.application.services import AuthService
+from modules.tenants.application.services import resolve_tenant_for_user
 from modules.users.application.services import UserProvisioningService
 from modules.users.domain.entities import AuthenticatedUser
 from shared.config import Settings, get_settings
+from shared.database.session import get_db
 from shared.exceptions.errors import AuthorizationError
 from shared.schemas.api import ApiResponse, ok
 from shared.security.rbac import Role
@@ -37,16 +41,25 @@ def _to_user_profile(user: AuthenticatedUser) -> UserProfileResponse:
         full_name=user.full_name,
         role=user.role,
         is_active=user.is_active,
+        tenant_id=user.tenant_id,
+        tenant_name=user.tenant_name,
     )
+
+
+def _with_tenant(db: Session, user: AuthenticatedUser) -> AuthenticatedUser:
+    tenant = resolve_tenant_for_user(db, user.id)
+    return replace(user, tenant_id=tenant.id, tenant_name=tenant.name)
 
 
 @router.post("/login", response_model=ApiResponse[LoginResponse])
 def login(
     payload: LoginRequest,
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[LoginResponse]:
     """Authenticate a dashboard user via Supabase Auth."""
     session, user = auth_service.login(email=payload.email, password=payload.password)
+    user = _with_tenant(db, user)
     return ok(
         LoginResponse(
             access_token=session.access_token,
@@ -64,6 +77,7 @@ def register(
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
     provisioning: Annotated[UserProvisioningService, Depends(get_user_provisioning_service)],
     settings: Annotated[Settings, Depends(get_settings)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[LoginResponse]:
     """Register a new business owner account and start a session immediately.
 
@@ -83,6 +97,7 @@ def register(
         role=Role.OWNER,
     )
     session, user = auth_service.login(email=payload.email, password=payload.password)
+    user = _with_tenant(db, user)
     return ok(
         LoginResponse(
             access_token=session.access_token,

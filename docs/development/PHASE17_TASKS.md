@@ -12,7 +12,7 @@ Sumber rencana: `C:\Users\dzaki\.opencode\plan\phase17.md`
 ## Task Checklist
 
 - [x] Task 17.1: Modul tenants — tabel `tenants` + `tenant_whatsapp_configs`, kolom `tenant_id`, migrasi SQL + backfill, registry skema
-- [ ] Task 17.2: Tenant context — `AuthenticatedUser.tenant_id` terisi di `get_current_user`; helper resolusi tenant (milik user / default)
+- [x] Task 17.2: Tenant context — `AuthenticatedUser.tenant_id` terisi di `get_current_user`; helper resolusi tenant (milik user / default)
 - [ ] Task 17.3: Scoping API — products, customers, orders, conversations, approvals, dashboard, activity (list/detail/create), + test isolasi
 - [ ] Task 17.4: Registrasi membuat tenant — `POST /auth/register` buat tenant dari `tenant_name`, respons login memuat `tenant_id`/`tenant_name`, + test
 - [ ] Task 17.5: WhatsApp per-tenant — resolve settings dari config tenant, status/update endpoint per tenant, webhook routing via `phone_number_id`, masking per tenant, + test

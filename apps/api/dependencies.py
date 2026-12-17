@@ -1,6 +1,7 @@
 """FastAPI dependency injection helpers for DB, Auth, and RBAC."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Annotated
 
 from fastapi import Depends, Header
@@ -23,6 +24,8 @@ from modules.orders.infrastructure.gateway import (
     InternalDatabaseSalesOrderGateway,
     WebhookSalesOrderGateway,
 )
+from modules.tenants.application.services import resolve_tenant_for_user
+from modules.tenants.infrastructure.models import TenantModel
 from modules.users.application.services import UserProvisioningService
 from modules.users.domain.entities import AuthenticatedUser
 from modules.users.infrastructure.repositories import UserRepository
@@ -113,9 +116,24 @@ def extract_bearer_token(authorization: Annotated[str | None, Header()] = None) 
 def get_current_user(
     token: Annotated[str, Depends(extract_bearer_token)],
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> AuthenticatedUser:
-    """Resolve and verify the currently authenticated OrderDesk user."""
-    return auth_service.authenticate_token(token)
+    """Resolve and verify the currently authenticated OrderDesk user.
+
+    The returned user carries the resolved tenant (their own tenant, or the
+    legacy default tenant) for tenant-scoped queries.
+    """
+    user = auth_service.authenticate_token(token)
+    tenant = resolve_tenant_for_user(db, user.id)
+    return replace(user, tenant_id=tenant.id, tenant_name=tenant.name)
+
+
+def get_current_tenant(
+    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> TenantModel:
+    """Return the tenant the currently authenticated user operates in."""
+    return resolve_tenant_for_user(db, user.id)
 
 
 def require_permission(permission: Permission) -> Callable[[AuthenticatedUser], AuthenticatedUser]:

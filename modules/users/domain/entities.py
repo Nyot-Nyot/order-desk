@@ -15,3 +15,5 @@ class AuthenticatedUser:
     full_name: str
     role: Role
     is_active: bool
+    tenant_id: UUID | None = None
+    tenant_name: str | None = None

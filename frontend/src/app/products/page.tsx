@@ -1,32 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  Button,
-  Card,
-  CardBody,
-  Chip,
-  Divider,
-  Input,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Table,
-  TableBody,
-  TableCell,
-  TableColumn,
-  TableHeader,
-  TableRow,
-} from "@heroui/react";
-import { Plus, RefreshCw, Search, Upload } from "lucide-react";
+import Link from "next/link";
+import { Pencil, Plus, RefreshCw, Search, Upload } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState, ErrorState, LoadingState } from "@/components/PageStates";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api, ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { formatQuantity } from "@/lib/format";
 import { hasPermission } from "@/lib/rbac";
 import type {
   ProductImportResult,
@@ -102,6 +83,33 @@ export default function ProductsPage() {
     setProductModalOpen(true);
   };
 
+  const openDetail = async (product: ProductRecord) => {
+    setSelected(product);
+    setAliasNotice(null);
+    setNewAlias("");
+    if (!token) return;
+    try {
+      const rules = await api.listUnitConversions(token, product.sku);
+      setConversions(rules);
+    } catch {
+      setConversions([]);
+    }
+  };
+
+  const handleTestSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !testQuery.trim()) return;
+    setTesting(true);
+    try {
+      const res = await api.searchProducts(token, testQuery.trim());
+      setTestResult(res);
+    } catch {
+      setTestResult(null);
+    } finally {
+      setTesting(false);
+    }
+  };
+
   const handleSaveProductSubmit = async () => {
     if (!token) return;
     setSavingProduct(true);
@@ -157,7 +165,7 @@ export default function ProductsPage() {
       });
       setProducts(res.items);
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "Gagal memuat katalog produk");
+      setError(err instanceof ApiClientError ? err.message : "Gagal memuat daftar produk");
     } finally {
       setLoading(false);
     }
@@ -167,45 +175,12 @@ export default function ProductsPage() {
     void loadProducts();
   }, [loadProducts]);
 
-  const runSearchTest = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!token || !testQuery.trim()) return;
-    setTesting(true);
-    try {
-      const res = await api.searchProducts(token, testQuery.trim());
-      setTestResult(res);
-    } catch {
-      setTestResult(null);
-    } finally {
-      setTesting(false);
-    }
-  };
-
-  const openDetail = async (product: ProductRecord) => {
-    setSelected(product);
-    setAliasNotice(null);
-    setNewAlias("");
-    if (!token) return;
-    try {
-      const rules = await api.listUnitConversions(token, product.sku);
-      setConversions(rules);
-    } catch {
-      setConversions([]);
-    }
-  };
-
-  const handleAddAlias = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAddAlias = async () => {
     if (!token || !selected || !newAlias.trim()) return;
     setSavingAlias(true);
     setAliasNotice(null);
     try {
-      const res = await api.addProductAlias(token, selected.id, newAlias.trim());
-      setAliasNotice(
-        res.is_ambiguous
-          ? `Alias ditambahi, ditandai ambigu dengan SKU: ${res.ambiguous_with_skus.join(", ")}`
-          : "Alias ditambahi ke produk.",
-      );
+      await api.addProductAlias(token, selected.id, newAlias.trim());
       setNewAlias("");
       const updated = await api.listProducts(token, { search: selected.sku, limit: 10 });
       const refreshed = updated.items.find((p) => p.id === selected.id) ?? null;
@@ -227,7 +202,7 @@ export default function ProductsPage() {
       setImportResult(res);
       await loadProducts();
     } catch (err) {
-      setImportError(err instanceof ApiClientError ? err.message : "Gagal mengimpor CSV");
+      setImportError(err instanceof ApiClientError ? err.message : "Impor CSV gagal");
     } finally {
       setImporting(false);
     }
@@ -236,107 +211,113 @@ export default function ProductsPage() {
   return (
     <AppShell
       title="Katalog Produk"
-      subtitle="Daftar barang, nama alias yang sering disebut pelanggan, dan aturan satuan kemasan"
+      subtitle="Produk, SKU, alias, dan satuan yang tersedia untuk order pelanggan"
       actions={
         <div className="flex items-center gap-2">
           {canManage && (
             <>
-              <Button
-                size="sm"
-                color="primary"
-                variant="flat"
-                startContent={<Plus className="h-3.5 w-3.5" />}
-                onPress={openCreateProduct}
+              <button
+                type="button"
+                className="focus-ring inline-flex items-center gap-2 rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors"
+                onClick={openCreateProduct}
               >
+                <Plus className="h-3.5 w-3.5" />
                 Tambah Produk
-              </Button>
-              <Button
-                size="sm"
-                color="primary"
-                variant="flat"
-                startContent={<Upload className="h-3.5 w-3.5" />}
-                onPress={() => {
+              </button>
+              <button
+                type="button"
+                className="focus-ring inline-flex items-center gap-2 rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors"
+                onClick={() => {
                   setImportResult(null);
                   setImportError(null);
                   setCsvFile(null);
                   setImportOpen(true);
                 }}
               >
+                <Upload className="h-3.5 w-3.5" />
                 Impor CSV
-              </Button>
+              </button>
             </>
           )}
-          <Button
-            size="sm"
-            variant="bordered"
-            startContent={<RefreshCw className="h-4 w-4" />}
-            onPress={loadProducts}
-            isLoading={loading}
+          <button
+            type="button"
+            className="focus-ring inline-flex items-center gap-2 rounded-md border border-divider bg-content1 px-3 py-2 text-xs font-medium text-default-600 hover:bg-default-50 transition-colors"
+            onClick={loadProducts}
+            disabled={loading}
           >
+            <RefreshCw className="h-3.5 w-3.5" />
             Muat Ulang
-          </Button>
+          </button>
         </div>
       }
     >
       <div className="space-y-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <Input
+        <div className="relative w-full max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-default-400" />
+          <input
+            type="search"
             value={search}
-            onValueChange={setSearch}
-            placeholder="Cari nama produk atau kode…"
-            variant="bordered"
-            size="sm"
-            className="max-w-sm"
-            startContent={<Search className="h-4 w-4 text-slate-400" />}
-            isClearable
-            onClear={() => setSearch("")}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari nama produk, SKU, atau alias…"
+            className="focus-ring w-full rounded-md border border-divider bg-content1 pl-10 pr-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+            aria-label="Cari produk"
           />
-
-          <form onSubmit={runSearchTest} className="flex items-center gap-2">
-            <Input
-              value={testQuery}
-              onValueChange={setTestQuery}
-              placeholder="Uji kata kunci (contoh: minyak kuning)…"
-              variant="bordered"
-              size="sm"
-              className="w-64"
-            />
-            <Button type="submit" size="sm" variant="flat" color="primary" isLoading={testing}>
-              Uji Coba
-            </Button>
-          </form>
         </div>
 
+        <form onSubmit={handleTestSearch} className="flex flex-wrap items-end gap-2">
+          <div className="space-y-1">
+            <label htmlFor="uji-kata-kunci" className="field-label">
+              Uji kata kunci pelanggan
+            </label>
+            <input
+              id="uji-kata-kunci"
+              type="text"
+              value={testQuery}
+              onChange={(e) => setTestQuery(e.target.value)}
+              placeholder="Contoh: minyak kuning"
+              className="focus-ring w-64 rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+            />
+          </div>
+          <button
+            type="submit"
+            className="focus-ring inline-flex items-center gap-2 rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:pointer-events-none"
+            disabled={testing || !testQuery.trim()}
+          >
+            {testing ? "Menguji…" : "Uji Coba"}
+          </button>
+        </form>
+
         {testResult && (
-          <Card className="border border-divider bg-content1 rounded-md">
-            <CardBody className="space-y-2 p-4">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-slate-900">
-                  Pratinjau cocok untuk &ldquo;{testResult.query}&rdquo;
-                </p>
-                {testResult.is_ambiguous ? (
-                  <Chip size="sm" color="warning" variant="flat">
-                    Netra — Memicu Klarifikasi
-                  </Chip>
-                ) : (
-                  <Chip size="sm" color="success" variant="flat">
-                    Tidak Netra
-                  </Chip>
-                )}
+          <div className="rounded-md border border-divider bg-content1 p-4 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-foreground">
+                Pratinjau cocok untuk &ldquo;{testResult.query}&rdquo;
+              </p>
+              <span
+                className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${
+                  testResult.is_ambiguous
+                    ? "border-warning bg-warning-50 text-warning-700"
+                    : "border-success bg-success-50 text-success-700"
+                }`}
+              >
+                {testResult.is_ambiguous ? "Netra — Memicu Klarifikasi" : "Tidak Netra"}
+              </span>
+            </div>
+            {testResult.candidates.length === 0 ? (
+              <p className="text-xs text-default-500">Tidak ada produk yang cocok.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {testResult.candidates.map((c) => (
+                  <span
+                    key={c.product.id}
+                    className="inline-flex items-center gap-1 rounded-sm border border-divider bg-content1 px-2 py-1 text-[11px] font-medium text-default-600"
+                  >
+                    {c.product.sku}: {c.product.name} ({c.match_type}, {c.score.toFixed(2)})
+                  </span>
+                ))}
               </div>
-              {testResult.candidates.length === 0 ? (
-                <p className="text-xs text-slate-500">Tidak ada catalog yang cocok.</p>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {testResult.candidates.map((c) => (
-                    <Chip key={c.product.id} size="sm" variant="bordered">
-                      {c.product.sku}: {c.product.name} ({c.match_type}, {c.score.toFixed(2)})
-                    </Chip>
-                  ))}
-                </div>
-              )}
-            </CardBody>
-          </Card>
+            )}
+          </div>
         )}
 
         {loading && products.length === 0 ? (
@@ -345,355 +326,460 @@ export default function ProductsPage() {
           <ErrorState message={error} onRetry={loadProducts} />
         ) : products.length === 0 ? (
           <EmptyState
-            title="Tidak ada produk di katalog"
-            description="Impor produk via CSV atau sesuaikan kueri pencarian."
+            title="Belum ada produk"
+            description="Produk baru akan muncul di sini setelah diimpor atau ditambahkan secara manual."
           />
         ) : (
-          <Table
-            aria-label="Tabel katalog produk"
-            isStriped
-            classNames={{
-              wrapper: "border border-divider bg-content1 rounded-md",
-              th: "bg-default-50 text-default-500 text-xs font-semibold",
-            }}
-          >
-            <TableHeader>
-              <TableColumn>SKU</TableColumn>
-              <TableColumn>Nama Produk</TableColumn>
-              <TableColumn>Satuan</TableColumn>
-              <TableColumn>Alias</TableColumn>
-              <TableColumn>Status</TableColumn>
-              <TableColumn align="end">Aksi</TableColumn>
-            </TableHeader>
-            <TableBody>
-              {products.map((prod) => (
-                <TableRow key={prod.id}>
-                  <TableCell className="font-mono text-xs font-semibold text-slate-900">
-                    {prod.sku}
-                  </TableCell>
-                  <TableCell>
-                    <div>
-                      <p className="text-sm font-medium text-slate-900">{prod.name}</p>
-                      {prod.brand && <p className="text-xs text-slate-500">{prod.brand}</p>}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-xs text-slate-600">
-                    Dasar: <strong>{prod.base_unit}</strong> &middot; Jual:{" "}
-                    <strong>{prod.selling_unit}</strong>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1">
+          <div className="rounded-md border border-divider bg-content1 overflow-hidden">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>SKU / Nama</th>
+                  <th className="w-24">Merek</th>
+                  <th className="w-24 text-right">Satuan Jual</th>
+                  <th className="w-24 text-right">Alias</th>
+                  <th className="w-20">Status</th>
+                  <th className="w-40 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {products.map((prod) => (
+                  <tr key={prod.id} className="group">
+                    <td className="min-w-0">
+                      <div>
+                        <Link
+                          href={`/products/${prod.id}`}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            void openDetail(prod);
+                          }}
+                          className="text-sm font-semibold text-foreground hover:underline"
+                        >
+                          {prod.name}
+                        </Link>
+                        <span className="font-mono text-[11px] text-default-500 block">
+                          {prod.sku}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="text-xs text-default-600">
+                      {prod.brand ?? "—"}
+                    </td>
+                    <td className="text-sm text-default-600 text-right tabular-nums">
+                      {prod.selling_unit}
+                    </td>
+                    <td className="max-w-xs truncate">
                       {prod.aliases.length === 0 ? (
-                        <span className="text-xs text-slate-400">Tidak ada</span>
+                        <span className="text-xs text-default-400">Tidak ada</span>
                       ) : (
-                        prod.aliases.slice(0, 3).map((a) => (
-                          <Chip key={a.id} size="sm" variant="flat">
-                            {a.alias}
-                          </Chip>
-                        )))
-                      }
-                      {prod.aliases.length > 3 && (
-                        <Chip size="sm" variant="bordered">
-                          +{prod.aliases.length - 3} lainnya
-                        </Chip>
+                        <>
+                          {prod.aliases.slice(0, 3).map((a) => (
+                            <span key={a.id} className="inline-flex items-center gap-1 rounded-sm border border-divider bg-content1 px-1.5 py-0.5 text-[10px] font-medium text-default-600">
+                              {a.alias}
+                            </span>
+                          ))}
+                          {prod.aliases.length > 3 && (
+                            <span className="inline-flex items-center gap-1 rounded-sm border border-divider bg-content1 px-1.5 py-0.5 text-[10px] font-medium text-default-600">
+                              +{prod.aliases.length - 3} lainnya
+                            </span>
+                          )}
+                        </>
                       )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge status={prod.status} />
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1">
-                      <Button size="sm" variant="light" color="primary" onPress={() => openDetail(prod)}>
-                        Alias &amp; Satuan
-                      </Button>
-                      {canManage && (
-                        <Button size="sm" variant="light" color="primary" onPress={() => openEditProduct(prod)}>
-                          Edit
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                    </td>
+                    <td>
+                      <StatusBadge status={prod.status} />
+                    </td>
+                    <td className="text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          className="focus-ring rounded-sm border border-divider bg-content1 px-2 py-1 text-[11px] font-medium text-default-600 hover:bg-default-50 hover:text-primary transition-colors"
+                          onClick={() => void openDetail(prod)}
+                        >
+                          Alias &amp; Satuan
+                        </button>
+                        {canManage && (
+                          <button
+                            type="button"
+                            className="focus-ring inline-flex items-center gap-1 rounded-sm border border-divider bg-content1 px-2 py-1 text-[11px] font-medium text-default-600 hover:bg-default-50 hover:text-primary transition-colors"
+                            onClick={() => openEditProduct(prod)}
+                            aria-label="Edit produk"
+                          >
+                            <Pencil className="h-3 w-3" />
+                            Edit
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {selected && (
+          <div className="rounded-md border border-divider bg-content1 p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-sm font-semibold text-foreground">
+                Detail Produk: {selected.name}
+              </h2>
+              <button
+                type="button"
+                className="focus-ring rounded-sm border border-divider bg-content1 p-1.5 text-default-400 hover:bg-default-50 transition-colors"
+                onClick={() => setSelected(null)}
+                aria-label="Tutup detail"
+              >
+                <span className="sr-only">Tutup</span>
+                <span className="block h-6 w-6" dangerouslySetInnerHTML={{ __html: '&times;' }} />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+              <div>
+                <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                  SKU
+                </p>
+                <p className="font-mono text-sm text-foreground">{selected.sku}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                  Nama
+                </p>
+                <p className="text-sm text-foreground">{selected.name}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                  Merek
+                </p>
+                <p className="text-sm text-default-600">{selected.brand ?? "—"}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                  Satuan Dasar
+                </p>
+                <p className="text-sm text-foreground">{selected.base_unit}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                  Satuan Jual
+                </p>
+                <p className="text-sm text-foreground">{selected.selling_unit}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                  Status
+                </p>
+                <StatusBadge status={selected.status} />
+              </div>
+              {selected.description && (
+                <div className="col-span-2">
+                  <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                    Deskripsi
+                  </p>
+                  <p className="text-sm text-default-600 break-words">
+                    {selected.description}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4 border-t border-divider pt-4 space-y-3">
+              <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                Alias Produk
+              </p>
+              {selected.aliases.length === 0 ? (
+                <p className="text-xs text-default-500">Belum ada alias. Tambahkan kata lain yang dipakai pelanggan untuk produk ini.</p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {selected.aliases.map((a) => (
+                    <span
+                      key={a.id}
+                      className="inline-flex items-center gap-1 rounded-sm border border-divider bg-content1 px-2 py-1 text-[11px] font-medium text-default-600"
+                    >
+                      {a.alias}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {canManage && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleAddAlias();
+                  }}
+                  className="flex flex-wrap items-end gap-2"
+                >
+                  <div className="space-y-1">
+                    <label htmlFor="alias-baru" className="field-label">
+                      Alias baru
+                    </label>
+                    <input
+                      id="alias-baru"
+                      type="text"
+                      value={newAlias}
+                      onChange={(e) => setNewAlias(e.target.value)}
+                      placeholder="Contoh: minyak kuning"
+                      className="focus-ring w-56 rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="focus-ring inline-flex items-center gap-2 rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:pointer-events-none"
+                    disabled={savingAlias || !newAlias.trim()}
+                  >
+                    {savingAlias ? "Menyimpan…" : "Tambah Alias"}
+                  </button>
+                </form>
+              )}
+              {aliasNotice && (
+                <div className="rounded-sm border border-danger bg-danger-50 px-3 py-2 text-xs text-danger-700" role="alert">
+                  {aliasNotice}
+                </div>
+              )}
+            </div>
+
+            {conversions.length > 0 && (
+              <div className="mt-4 border-t border-divider pt-4">
+                <p className="text-[11px] font-semibold text-default-500 uppercase tracking-wider">
+                  Konversi Satuan
+                </p>
+                <table className="data-table mt-2">
+                  <thead>
+                    <tr>
+                      <th className="text-left">Dari</th>
+                      <th className="text-right">Ke</th>
+                      <th className="text-right">Faktor</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {conversions.map((conv) => (
+                      <tr key={conv.id}>
+                        <td className="text-xs text-default-600">{conv.from_unit}</td>
+                        <td className="text-right font-mono text-xs text-default-600">{conv.to_unit}</td>
+                        <td className="text-right font-mono text-xs text-foreground tabular-nums">
+                          {conv.factor}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         )}
       </div>
 
-      {/* Product Detail Modal */}
-      <Modal isOpen={selected !== null} onClose={() => setSelected(null)} size="lg">
-        <ModalContent>
-          {selected && (
-            <>
-              <ModalHeader className="flex items-center justify-between">
-                <div>
-                  <p className="text-base font-semibold text-slate-900">{selected.name}</p>
-                  <p className="font-mono text-xs text-slate-500">
-                    SKU: {selected.sku} &middot; Dasar: {selected.base_unit} &middot; Jual:{" "}
-                    {selected.selling_unit}
-                  </p>
-                </div>
-                <StatusBadge status={selected.status} />
-              </ModalHeader>
-              <ModalBody className="space-y-4 p-4">
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Alias Terkonfigurasi ({selected.aliases.length})
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {selected.aliases.length === 0 ? (
-                      <p className="text-xs text-slate-500">Belum ada alias terdaftar.</p>
-                    ) : (
-                      selected.aliases.map((a) => (
-                        <Chip key={a.id} size="sm" variant="flat" color="primary">
-                          {a.alias}
-                        </Chip>
-                      ))
-                    )}
-                  </div>
-                  {canManage && (
-                    <form onSubmit={handleAddAlias} className="flex items-center gap-2 pt-2">
-                      <Input
-                        value={newAlias}
-                        onValueChange={setNewAlias}
-                        placeholder="Tambah alias informal (contoh: minyak kuning)…"
-                        size="sm"
-                        variant="bordered"
-                      />
-                      <Button
-                        type="submit"
-                        size="sm"
-                        color="primary"
-                        isLoading={savingAlias}
-                        isDisabled={!newAlias.trim()}
-                        startContent={<Plus className="h-3 w-3" />}
-                      >
-                        Tambah
-                      </Button>
-                    </form>
-                  )}
-                  {aliasNotice && (
-                    <p className="text-xs text-slate-800 bg-default-100 rounded-md px-3 py-2">
-                      {aliasNotice}
-                    </p>
-                  )}
-                </div>
-
-                <Divider />
-
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Aturan Konversi Satuan ({conversions.length})
-                  </p>
-                  {conversions.length === 0 ? (
-                    <p className="text-xs text-slate-500">
-                      Tidak ada aturan konversi satuan untuk SKU ini.
-                    </p>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {conversions.map((rule) => (
-                        <div
-                          key={rule.id}
-                          className="flex items-center justify-between rounded-lg border border-divider px-3 py-2 text-xs"
-                        >
-                          <span className="font-mono text-slate-800">
-                            1 {rule.from_unit} = {formatQuantity(rule.factor)} {rule.to_unit}
-                          </span>
-                          <Chip size="sm" variant="flat">
-                            {rule.product_id ? "Spesifik Produk" : "Global"}
-                          </Chip>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </ModalBody>
-              <ModalFooter>
-                <Button variant="light" onPress={() => setSelected(null)}>
-                  Tutup
-                </Button>
-              </ModalFooter>
-            </>
-          )}
-        </ModalContent>
-      </Modal>
-
-      {/* CSV Import Modal */}
-      <Modal isOpen={importOpen} onClose={() => setImportOpen(false)} size="md">
-        <ModalContent>
-          <ModalHeader className="text-base font-semibold text-slate-900">
-            Impor CSV Produk
-          </ModalHeader>
-          <ModalBody className="space-y-3">
-            <p className="text-xs text-slate-600">
-              Kolom yang diperlukan: <code>sku</code>, <code>name</code>, <code>base_unit</code>,{" "}
-              <code>selling_unit</code>, optional <code>brand</code>, <code>description</code>,{" "}
-              <code>status</code>, <code>aliases</code>.
-            </p>
-            <input
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(e) => setCsvFile(e.target.files?.[0] ?? null)}
-              className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-default-100 file:px-3 file:py-1.5 file:text-xs file:font-medium"
-            />
-            {importError && (
-              <div className="rounded-lg border border-divider bg-content1 p-2.5 text-xs text-default-500">
-                {importError}
+      <div
+        id="product-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="product-modal-title"
+        className={`fixed inset-0 z-50 flex items-center justify-center ${productModalOpen ? "block" : "hidden"}`}
+      >
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setProductModalOpen(false)} />
+        <div className="relative mx-4 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+          <div className="rounded-md border border-divider bg-content1 p-6 shadow-lg">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 id="product-modal-title" className="text-base font-semibold text-foreground">
+                  {productMode === "create" ? "Tambah Produk" : "Edit Produk"}
+                </h3>
+                <p className="text-[11px] text-default-500">
+                  {productMode === "create"
+                    ? "Tambahkan produk baru ke katalog."
+                    : "Perbarui detail produk yang ada. SKU tidak dapat diubah."}
+                </p>
               </div>
-            )}
-            {importResult && (
-              <div className="rounded-lg border border-divider bg-default-50 p-3 text-xs space-y-1">
-                <p>Dibuat: {importResult.created}</p>
-                <p>Ditolak: {importResult.rejected}</p>
-              </div>
-            )}
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="light" onPress={() => setImportOpen(false)}>
-              Tutup
-            </Button>
-            <Button
-              color="primary"
-              isDisabled={!csvFile}
-              isLoading={importing}
-              onPress={handleImport}
-            >
-              Unggah &amp; Impor
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
-
-      {productError && (
-        <div className="mb-3 rounded-lg border border-divider bg-content1 p-3 text-xs text-default-500">
-          {productError}
-        </div>
-      )}
-
-      <Modal isOpen={productModalOpen} onClose={() => setProductModalOpen(false)} size="lg">
-        <ModalContent>
-          <ModalHeader className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                {productMode === "create" ? "Buat Produk" : "Edit Produk"}
-              </h2>
-              <p className="text-xs text-slate-500">
-                {productMode === "create"
-                  ? "Tambah SKU baru ke katalog secara manual."
-                  : "Perbarui detail katalog produk."}
-              </p>
+              <button
+                type="button"
+                className="focus-ring rounded-md border border-divider bg-content1 p-2 text-default-400 hover:bg-default-50 hover:text-default-600 transition-colors"
+                onClick={() => setProductModalOpen(false)}
+                aria-label="Tutup modal"
+              >
+                <span className="sr-only">Tutup</span>
+                <span className="block h-6 w-6" dangerouslySetInnerHTML={{ __html: "&times;" }} />
+              </button>
             </div>
-          </ModalHeader>
-          <ModalBody className="space-y-4 p-4">
-            <form onSubmit={handleSaveProduct} className="space-y-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="col-span-2 sm:col-span-1">
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                    SKU
-                  </label>
-                  <Input
-                    value={pcSku}
-                    onValueChange={setPcSku}
-                    placeholder="Contoh: SKU-001"
-                    size="sm"
-                    variant="bordered"
-                    disabled={productMode === "edit"}
-                  />
-                </div>
-                <div className="col-span-2 sm:col-span-1">
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                    Status
-                  </label>
-                  <Input
-                    value={pcStatus}
-                    onValueChange={setPcStatus}
-                    placeholder="active"
-                    size="sm"
-                    variant="bordered"
-                  />
-                </div>
+            <form id="product-form" onSubmit={handleSaveProduct} className="space-y-3">
+              <div className="space-y-1">
+                <label htmlFor="pc-sku" className="field-label">SKU</label>
+                <input
+                  id="pc-sku"
+                  type="text"
+                  value={pcSku}
+                  onChange={(e) => setPcSku(e.target.value)}
+                  placeholder="Contoh: BRG-001"
+                  disabled={productMode === "edit"}
+                  className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors disabled:opacity-50"
+                />
               </div>
-              <div className="space-y-2">
-                <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                  Nama Produk
-                </label>
-                <Input
+              <div className="space-y-1">
+                <label htmlFor="pc-name" className="field-label">Nama Produk</label>
+                <input
+                  id="pc-name"
+                  type="text"
                   value={pcName}
-                  onValueChange={setPcName}
-                  placeholder="Contoh: Minyak Goreng 1 Liter"
-                  size="sm"
-                  variant="bordered"
+                  onChange={(e) => setPcName(e.target.value)}
+                  placeholder="Contoh: Beras Premium 5 kg"
+                  className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
                 />
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="col-span-2 sm:col-span-1">
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                    Satuan Dasar
-                  </label>
-                  <Input
+                <div className="space-y-1">
+                  <label htmlFor="pc-brand" className="field-label">Merek (opsional)</label>
+                  <input
+                    id="pc-brand"
+                    type="text"
+                    value={pcBrand}
+                    onChange={(e) => setPcBrand(e.target.value)}
+                    className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="pc-status" className="field-label">Status</label>
+                  <select
+                    id="pc-status"
+                    value={pcStatus}
+                    onChange={(e) => setPcStatus(e.target.value)}
+                    className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground focus:border-primary transition-colors"
+                  >
+                    <option value="active">Aktif</option>
+                    <option value="inactive">Nonaktif</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="pc-base-unit" className="field-label">Satuan Dasar</label>
+                  <input
+                    id="pc-base-unit"
+                    type="text"
                     value={pcBaseUnit}
-                    onValueChange={setPcBaseUnit}
-                    placeholder="pcs"
-                    size="sm"
-                    variant="bordered"
+                    onChange={(e) => setPcBaseUnit(e.target.value)}
+                    placeholder="Contoh: pcs"
+                    className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
                   />
                 </div>
-                <div className="col-span-2 sm:col-span-1">
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                    Satuan Jual
-                  </label>
-                  <Input
+                <div className="space-y-1">
+                  <label htmlFor="pc-selling-unit" className="field-label">Satuan Jual</label>
+                  <input
+                    id="pc-selling-unit"
+                    type="text"
                     value={pcSellingUnit}
-                    onValueChange={setPcSellingUnit}
-                    placeholder="box"
-                    size="sm"
-                    variant="bordered"
+                    onChange={(e) => setPcSellingUnit(e.target.value)}
+                    placeholder="Contoh: dus"
+                    className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
                   />
                 </div>
               </div>
-              <div className="space-y-2">
-                <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                  Merek
-                </label>
-                <Input
-                  value={pcBrand}
-                  onValueChange={setPcBrand}
-                  placeholder="Contoh: Bimoli"
-                  size="sm"
-                  variant="bordered"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
-                  Deskripsi
-                </label>
-                <Input
+              <div className="space-y-1">
+                <label htmlFor="pc-desc" className="field-label">Deskripsi (opsional)</label>
+                <input
+                  id="pc-desc"
+                  type="text"
                   value={pcDescription}
-                  onValueChange={setPcDescription}
-                  placeholder="Deskripsi produk (opsional)"
-                  size="sm"
-                  variant="bordered"
+                  onChange={(e) => setPcDescription(e.target.value)}
+                  className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
                 />
               </div>
+              {productError && (
+                <div className="rounded-sm border border-danger bg-danger-50 px-3 py-2 text-xs text-danger-700" role="alert">
+                  {productError}
+                </div>
+              )}
             </form>
-          </ModalBody>
-          <ModalFooter className="pt-4">
-            <Button variant="light" onPress={() => setProductModalOpen(false)}>
-              Batal
-            </Button>
-            <Button
-              type="submit"
-              color="primary"
-              isLoading={savingProduct}
-              isDisabled={savingProduct}
-              onPress={handleSaveProductSubmit}
-            >
-              {productMode === "create" ? "Buat Produk" : "Simpan Perubahan"}
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                className="focus-ring inline-flex items-center justify-center rounded-md border border-divider bg-content1 px-3 py-2 text-xs font-medium text-default-600 hover:bg-default-50 transition-colors"
+                onClick={() => setProductModalOpen(false)}
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                form="product-form"
+                className="focus-ring inline-flex items-center justify-center rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:pointer-events-none"
+                disabled={savingProduct}
+              >
+                {savingProduct ? "Menyimpan…" : "Simpan Produk"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div
+        id="product-import-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="product-import-title"
+        className={`fixed inset-0 z-50 flex items-center justify-center ${importOpen ? "block" : "hidden"}`}
+      >
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setImportOpen(false)} />
+        <div className="relative mx-4 w-full max-w-md">
+          <div className="rounded-md border border-divider bg-content1 p-6 shadow-lg">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 id="product-import-title" className="text-base font-semibold text-foreground">
+                  Impor Produk dari CSV
+                </h3>
+                <p className="text-[11px] text-default-500">
+                  Kolom: sku, name, brand, description, base_unit, selling_unit, status.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="focus-ring rounded-md border border-divider bg-content1 p-2 text-default-400 hover:bg-default-50 hover:text-default-600 transition-colors"
+                onClick={() => setImportOpen(false)}
+                aria-label="Tutup modal"
+              >
+                <span className="sr-only">Tutup</span>
+                <span className="block h-6 w-6" dangerouslySetInnerHTML={{ __html: "&times;" }} />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <label htmlFor="product-csv" className="field-label">File CSV</label>
+                <input
+                  id="product-csv"
+                  type="file"
+                  accept=".csv"
+                  onChange={(e) => {
+                    if (e.target.files?.[0]) setCsvFile(e.target.files[0]);
+                  }}
+                  className="focus-ring w-full rounded-md border border-divider bg-content1 pl-3 py-2 text-sm text-foreground focus:border-primary transition-colors"
+                />
+              </div>
+              {importError && (
+                <div className="rounded-sm border border-danger bg-danger-50 px-3 py-2 text-xs text-danger-700" role="alert">
+                  {importError}
+                </div>
+              )}
+              {importResult && (
+                <div className="rounded-sm border border-success bg-success-50 px-3 py-2 text-xs text-success-800" role="status">
+                  Impor selesai: {importResult.created} berhasil dibuat, {importResult.rejected} ditolak.
+                </div>
+              )}
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                className="focus-ring inline-flex items-center justify-center rounded-md border border-divider bg-content1 px-3 py-2 text-xs font-medium text-default-600 hover:bg-default-50 transition-colors"
+                onClick={() => setImportOpen(false)}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="focus-ring inline-flex items-center justify-center rounded-md border border-primary bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:pointer-events-none"
+                onClick={() => void handleImport()}
+                disabled={importing || !csvFile}
+              >
+                {importing ? "Mengimpor…" : "Impor CSV"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     </AppShell>
   );
 }

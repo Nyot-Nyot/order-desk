@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Lock, Mail, User } from "lucide-react";
+import { Eye, EyeOff, Lock, Mail, Store, User } from "lucide-react";
 import { ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -11,6 +11,7 @@ export default function RegisterPage() {
   const router = useRouter();
   const { user, token, isLoading, register } = useAuth();
   const [fullName, setFullName] = useState("");
+  const [tenantName, setTenantName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -37,7 +38,7 @@ export default function RegisterPage() {
     }
     setSubmitting(true);
     try {
-      await register(email.trim(), password, fullName.trim());
+      await register(email.trim(), password, fullName.trim(), tenantName);
       router.replace("/settings");
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -97,6 +98,25 @@ export default function RegisterPage() {
                 autoComplete="name"
               />
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <label htmlFor="register-tenant" className="field-label">
+              Nama Toko (opsional)
+            </label>
+            <div className="relative">
+              <Store className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-default-400" />
+              <input
+                id="register-tenant"
+                type="text"
+                placeholder="Contoh: Toko Berkah Jaya"
+                value={tenantName}
+                onChange={(e) => setTenantName(e.target.value)}
+                className="focus-ring w-full rounded-md border border-divider bg-content1 pl-10 pr-3 py-2 text-sm text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                autoComplete="organization"
+              />
+            </div>
+            <p className="field-hint">Kosongkan bila nama toko sama dengan nama lengkap Anda.</p>
           </div>
 
           <div className="space-y-2">

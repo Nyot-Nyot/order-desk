@@ -196,6 +196,22 @@ export function WhatsAppLivePanel({
         </button>
       </div>
 
+      {live?.whatsapp_mode === "mock" && (
+        <div className="callout callout-warning">
+          <div className="callout-icon">
+            <Smartphone className="h-3.5 w-3.5 text-warning-700" />
+          </div>
+          <div className="callout-content">
+            <p className="callout-title">WhatsApp toko Anda belum terhubung</p>
+            <p className="callout-desc">
+              Pilih jalur Meta Cloud API pada formulir di bawah, isi kredensial aplikasi Meta
+              milik Anda, lalu simpan. Pelanggan kemudian bisa chat ke nomor WhatsApp bisnis Anda
+              dan pesanannya masuk otomatis ke OrderDesk — tanpa script atau tunnel.
+            </p>
+          </div>
+        </div>
+      )}
+
       {live?.connected && live.wa_me_url && (
         <div className="space-y-2 rounded-sm border border-success bg-success-50/70 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

@@ -115,6 +115,7 @@ test("register posts owner credentials and returns a login session", async () =>
       email: "toko.baru@orderdesk.test",
       password: "rahasia123",
       full_name: "Toko Baru",
+      tenant_name: "Toko Berkah Jaya",
     });
     assert.equal(session.user.role, "owner");
     assert.equal(session.access_token, "owner-access");
@@ -128,6 +129,7 @@ test("register posts owner credentials and returns a login session", async () =>
     email: "toko.baru@orderdesk.test",
     password: "rahasia123",
     full_name: "Toko Baru",
+    tenant_name: "Toko Berkah Jaya",
   });
 });
 

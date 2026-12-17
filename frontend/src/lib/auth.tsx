@@ -14,7 +14,7 @@ interface AuthContextValue {
   user: UserProfile | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, fullName: string) => Promise<void>;
+  register: (email: string, password: string, fullName: string, tenantName?: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -72,8 +72,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(session.user);
   }, []);
 
-  const register = useCallback(async (email: string, password: string, fullName: string) => {
-    const session = await api.register({ email, password, full_name: fullName });
+  const register = useCallback(async (email: string, password: string, fullName: string, tenantName?: string) => {
+    const session = await api.register({
+      email,
+      password,
+      full_name: fullName,
+      tenant_name: tenantName?.trim() ? tenantName.trim() : null,
+    });
     window.localStorage.setItem(ACCESS_TOKEN_KEY, session.access_token);
     window.localStorage.setItem(REFRESH_TOKEN_KEY, session.refresh_token);
     setToken(session.access_token);

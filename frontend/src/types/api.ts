@@ -29,6 +29,8 @@ export interface UserProfile {
   full_name: string;
   role: Role;
   is_active: boolean;
+  tenant_id: string | null;
+  tenant_name: string | null;
 }
 
 export interface LoginResponse {
@@ -43,6 +45,7 @@ export interface RegisterRequest {
   email: string;
   password: string;
   full_name: string;
+  tenant_name?: string | null;
 }
 
 export interface CreateUserRequest {

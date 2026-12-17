@@ -275,6 +275,10 @@ function SettingsContent() {
                   <p className="field-label">Peran</p>
                   <p className="font-medium text-foreground">{user.role}</p>
                 </div>
+                <div>
+                  <p className="field-label">Toko Anda</p>
+                  <p className="font-medium text-foreground">{user.tenant_name ?? "—"}</p>
+                </div>
                 <div className="col-span-2">
                   <p className="field-label">Email</p>
                   <p className="font-mono text-xs text-default-800">{user.email}</p>

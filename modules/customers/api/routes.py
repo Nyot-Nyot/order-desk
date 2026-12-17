@@ -18,6 +18,7 @@ from modules.customers.api.schemas import (
 )
 from modules.customers.application.services import CustomerService
 from modules.customers.infrastructure.models import CustomerModel
+from modules.tenants.application.services import resolve_tenant_for_user
 from modules.users.domain.entities import AuthenticatedUser
 from shared.config import get_settings
 from shared.database.session import get_db
@@ -52,7 +53,7 @@ def list_customers(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ApiResponse[PaginatedData[CustomerResponse]]:
     """List customer accounts with optional search and status filter."""
-    service = CustomerService(db)
+    service = CustomerService(db, tenant=resolve_tenant_for_user(db, _current_user.id))
     items, total = service.list_customers(search=search, status=status, limit=limit, offset=offset)
     return ok(
         PaginatedData(
@@ -69,7 +70,9 @@ def get_customer(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[CustomerResponse]:
     """Fetch a single customer by UUID or customer_code."""
-    customer = CustomerService(db).get_customer(customer_id)
+    customer = CustomerService(
+        db, tenant=resolve_tenant_for_user(db, _current_user.id)
+    ).get_customer(customer_id)
     return ok(_to_customer_response(customer))
 
 
@@ -82,7 +85,9 @@ def create_customer(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[CreateCustomerResponse]:
     """Create a single customer account manually (Owner and Manager only)."""
-    customer = CustomerService(db).create_customer(
+    customer = CustomerService(
+        db, tenant=resolve_tenant_for_user(db, _current_user.id)
+    ).create_customer(
         customer_code=payload.customer_code,
         name=payload.name,
         whatsapp_number=payload.whatsapp_number,
@@ -112,7 +117,9 @@ def update_customer(
         raise NotFoundError(
             code="CUSTOMER_NOT_FOUND", message=f"Customer '{customer_id}' was not found"
         ) from exc
-    customer = CustomerService(db).update_customer(
+    customer = CustomerService(
+        db, tenant=resolve_tenant_for_user(db, _current_user.id)
+    ).update_customer(
         customer_uuid,
         name=payload.name,
         whatsapp_number=payload.whatsapp_number,
@@ -150,7 +157,9 @@ def delete_customer(
             code="CUSTOMER_NOT_FOUND", message=f"Customer '{customer_id}' was not found"
         ) from exc
     allow_force = get_settings().app_env.strip().lower() != "production"
-    result = CustomerService(db).delete_customer(
+    result = CustomerService(
+        db, tenant=resolve_tenant_for_user(db, current_user.id)
+    ).delete_customer(
         customer_uuid,
         actor_id=current_user.id,
         force=force,
@@ -184,7 +193,9 @@ async def import_customers(
             message="CSV file must be UTF-8 encoded",
         ) from exc
 
-    result = CustomerService(db).import_csv(text)
+    result = CustomerService(db, tenant=resolve_tenant_for_user(db, _current_user.id)).import_csv(
+        text
+    )
     return ok(
         CustomerImportResponse(
             created=result.created,

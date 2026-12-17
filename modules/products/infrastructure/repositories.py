@@ -10,13 +10,21 @@ from modules.products.infrastructure.models import (
     ProductModel,
     UnitConversionModel,
 )
+from modules.tenants.application.services import tenant_id_filter
+from modules.tenants.infrastructure.models import TenantModel
 
 
 class ProductRepository:
     """Data access layer for products, aliases, and unit conversions."""
 
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, tenant: TenantModel | None = None) -> None:
         self._db = db
+        self._tenant = tenant
+
+    def _scoped(self, stmt, column=ProductModel.tenant_id):  # noqa: ANN001, ANN202
+        if self._tenant is None:
+            return stmt
+        return stmt.where(tenant_id_filter(column, self._tenant))
 
     def get_by_id(self, product_id: UUID) -> ProductModel | None:
         """Fetch product by UUID with aliases loaded."""
@@ -25,7 +33,7 @@ class ProductRepository:
             .options(selectinload(ProductModel.aliases))
             .where(ProductModel.id == product_id)
         )
-        return self._db.scalar(stmt)
+        return self._db.scalar(self._scoped(stmt))
 
     def get_by_sku(self, sku: str) -> ProductModel | None:
         """Fetch product by exact SKU (trimmed)."""
@@ -34,7 +42,7 @@ class ProductRepository:
             .options(selectinload(ProductModel.aliases))
             .where(func.lower(ProductModel.sku) == sku.strip().lower())
         )
-        return self._db.scalar(stmt)
+        return self._db.scalar(self._scoped(stmt))
 
     def list_products(
         self,
@@ -49,6 +57,8 @@ class ProductRepository:
         count_stmt = select(func.count()).select_from(ProductModel)
 
         filters = []
+        if self._tenant is not None:
+            filters.append(tenant_id_filter(ProductModel.tenant_id, self._tenant))
         if status:
             filters.append(ProductModel.status == status)
         if search and search.strip():
@@ -83,9 +93,10 @@ class ProductRepository:
         stmt = (
             select(ProductAliasModel)
             .options(selectinload(ProductAliasModel.product))
+            .join(ProductModel, ProductAliasModel.product_id == ProductModel.id)
             .where(ProductAliasModel.normalized_alias == normalized_alias)
         )
-        return list(self._db.scalars(stmt).all())
+        return list(self._db.scalars(self._scoped(stmt)).all())
 
     def add_alias(self, alias: ProductAliasModel) -> ProductAliasModel:
         """Persist a new product alias."""
@@ -115,14 +126,14 @@ class ProductRepository:
         )
         if not include_inactive:
             stmt = stmt.where(ProductModel.status == "active")
-        return list(self._db.scalars(stmt.order_by(ProductModel.sku.asc())).all())
+        return list(self._db.scalars(self._scoped(stmt).order_by(ProductModel.sku.asc())).all())
 
     def list_all_for_fuzzy(self, *, include_inactive: bool = False) -> list[ProductModel]:
         """Load products with aliases for deterministic fuzzy fallback matching."""
         stmt = select(ProductModel).options(selectinload(ProductModel.aliases))
         if not include_inactive:
             stmt = stmt.where(ProductModel.status == "active")
-        return list(self._db.scalars(stmt.order_by(ProductModel.sku.asc())).all())
+        return list(self._db.scalars(self._scoped(stmt).order_by(ProductModel.sku.asc())).all())
 
     def get_unit_conversion(
         self,
@@ -157,6 +168,16 @@ class ProductRepository:
                 or_(
                     UnitConversionModel.product_id == product_id,
                     UnitConversionModel.product_id.is_(None),
+                )
+            )
+        elif self._tenant is not None:
+            # No product selected: global rules plus this tenant's product rules.
+            stmt = stmt.outerjoin(
+                ProductModel, UnitConversionModel.product_id == ProductModel.id
+            ).where(
+                or_(
+                    UnitConversionModel.product_id.is_(None),
+                    tenant_id_filter(ProductModel.tenant_id, self._tenant),
                 )
             )
         return list(self._db.scalars(stmt.order_by(UnitConversionModel.from_unit.asc())).all())

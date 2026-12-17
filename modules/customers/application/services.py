@@ -16,6 +16,7 @@ from modules.customers.domain.rules import (
 )
 from modules.customers.infrastructure.models import CustomerModel
 from modules.customers.infrastructure.repositories import CustomerRepository
+from modules.tenants.infrastructure.models import TenantModel
 from shared.exceptions.errors import (
     AuthorizationError,
     ConflictError,
@@ -69,9 +70,19 @@ class CustomerIdentificationResult:
 class CustomerService:
     """Business operations for B2B customer master data."""
 
-    def __init__(self, db: Session, repo: CustomerRepository | None = None) -> None:
+    def __init__(
+        self,
+        db: Session,
+        repo: CustomerRepository | None = None,
+        tenant: TenantModel | None = None,
+    ) -> None:
         self._db = db
-        self._repo = repo or CustomerRepository(db)
+        self._tenant = tenant
+        self._repo = repo or CustomerRepository(db, tenant=tenant)
+
+    @property
+    def _tenant_id(self) -> UUID | None:
+        return self._tenant.id if self._tenant is not None else None
 
     def list_customers(
         self,
@@ -184,6 +195,7 @@ class CustomerService:
 
             self._repo.create(
                 CustomerModel(
+                    tenant_id=self._tenant_id,
                     customer_code=code,
                     name=name,
                     whatsapp_number=normalized_phone,
@@ -236,6 +248,7 @@ class CustomerService:
 
         customer = self._repo.create(
             CustomerModel(
+                tenant_id=self._tenant_id,
                 customer_code=cleaned_code,
                 name=cleaned_name,
                 whatsapp_number=normalized_phone,

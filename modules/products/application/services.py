@@ -21,6 +21,7 @@ from modules.products.infrastructure.models import (
     UnitConversionModel,
 )
 from modules.products.infrastructure.repositories import ProductRepository
+from modules.tenants.infrastructure.models import TenantModel
 from shared.exceptions.errors import ConflictError, NotFoundError, ValidationAppError
 
 REQUIRED_PRODUCT_COLUMNS = frozenset(
@@ -90,9 +91,19 @@ class UnitConversionResult:
 class ProductService:
     """Business operations for catalog, aliases, search, and unit conversions."""
 
-    def __init__(self, db: Session, repo: ProductRepository | None = None) -> None:
+    def __init__(
+        self,
+        db: Session,
+        repo: ProductRepository | None = None,
+        tenant: TenantModel | None = None,
+    ) -> None:
         self._db = db
-        self._repo = repo or ProductRepository(db)
+        self._tenant = tenant
+        self._repo = repo or ProductRepository(db, tenant=tenant)
+
+    @property
+    def _tenant_id(self) -> UUID | None:
+        return self._tenant.id if self._tenant is not None else None
 
     def list_products(
         self,
@@ -463,6 +474,7 @@ class ProductService:
                 continue
 
             product = ProductModel(
+                tenant_id=self._tenant_id,
                 sku=sku,
                 name=name,
                 brand=brand,
@@ -529,6 +541,7 @@ class ProductService:
 
         product = self._repo.create(
             ProductModel(
+                tenant_id=self._tenant_id,
                 sku=cleaned_sku,
                 name=cleaned_name,
                 brand=brand.strip() if brand else None,

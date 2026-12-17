@@ -19,6 +19,8 @@ from modules.orders.infrastructure.models import (
     SalesOrderModel,
 )
 from modules.quotations.infrastructure.models import CustomerConfirmationModel, QuotationModel
+from modules.tenants.application.services import tenant_id_filter
+from modules.tenants.infrastructure.models import TenantModel
 from modules.workflows.infrastructure.models import (
     OutboxEventModel,
     ToolExecutionModel,
@@ -29,17 +31,29 @@ from modules.workflows.infrastructure.models import (
 class CustomerRepository:
     """Data access layer for customer accounts."""
 
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, tenant: TenantModel | None = None) -> None:
         self._db = db
+        self._tenant = tenant
+
+    def _scoped(self, stmt, column=CustomerModel.tenant_id):  # noqa: ANN001, ANN202
+        if self._tenant is None:
+            return stmt
+        return stmt.where(tenant_id_filter(column, self._tenant))
 
     def get_by_id(self, customer_id: UUID) -> CustomerModel | None:
         """Return customer by UUID."""
-        return self._db.get(CustomerModel, customer_id)
+        if self._tenant is None:
+            return self._db.get(CustomerModel, customer_id)
+        stmt = select(CustomerModel).where(
+            CustomerModel.id == customer_id,
+            tenant_id_filter(CustomerModel.tenant_id, self._tenant),
+        )
+        return self._db.scalar(stmt)
 
     def get_by_code(self, customer_code: str) -> CustomerModel | None:
         """Return customer by unique customer_code."""
         stmt = select(CustomerModel).where(CustomerModel.customer_code == customer_code.strip())
-        return self._db.scalar(stmt)
+        return self._db.scalar(self._scoped(stmt))
 
     def find_by_whatsapp(self, normalized_number: str) -> list[CustomerModel]:
         """Return all customer rows matching a normalized WhatsApp number."""
@@ -48,7 +62,7 @@ class CustomerRepository:
             .where(CustomerModel.whatsapp_number == normalized_number)
             .order_by(CustomerModel.customer_code.asc())
         )
-        return list(self._db.scalars(stmt).all())
+        return list(self._db.scalars(self._scoped(stmt)).all())
 
     def list_customers(
         self,
@@ -63,6 +77,8 @@ class CustomerRepository:
         count_stmt = select(func.count()).select_from(CustomerModel)
 
         filters = []
+        if self._tenant is not None:
+            filters.append(tenant_id_filter(CustomerModel.tenant_id, self._tenant))
         if status:
             filters.append(CustomerModel.status == status)
         if search and search.strip():
@@ -102,11 +118,7 @@ class CustomerRepository:
             ("sales_orders", SalesOrderModel),
         ):
             customer_column = model.__table__.c.customer_id
-            stmt = (
-                select(func.count())
-                .select_from(model)
-                .where(customer_column == customer_id)
-            )
+            stmt = select(func.count()).select_from(model).where(customer_column == customer_id)
             counts[label] = int(self._db.scalar(stmt) or 0)
         return counts
 
@@ -183,9 +195,7 @@ class CustomerRepository:
         )
         _delete(
             "approvals",
-            delete(ApprovalModel).where(
-                ApprovalModel.order_task_id.in_(select(task_ids.c.id))
-            ),
+            delete(ApprovalModel).where(ApprovalModel.order_task_id.in_(select(task_ids.c.id))),
         )
         _delete(
             "quotations",
@@ -221,21 +231,15 @@ class CustomerRepository:
         )
         _delete(
             "order_items",
-            delete(OrderItemModel).where(
-                OrderItemModel.order_draft_id.in_(select(draft_ids.c.id))
-            ),
+            delete(OrderItemModel).where(OrderItemModel.order_draft_id.in_(select(draft_ids.c.id))),
         )
         _delete(
             "order_drafts",
-            delete(OrderDraftModel).where(
-                OrderDraftModel.__table__.c.customer_id == customer_id
-            ),
+            delete(OrderDraftModel).where(OrderDraftModel.__table__.c.customer_id == customer_id),
         )
         _delete(
             "order_tasks",
-            delete(OrderTaskModel).where(
-                OrderTaskModel.__table__.c.customer_id == customer_id
-            ),
+            delete(OrderTaskModel).where(OrderTaskModel.__table__.c.customer_id == customer_id),
         )
         return counts
 
@@ -246,4 +250,6 @@ class CustomerRepository:
             .where(CustomerModel.whatsapp_number == normalized_number)
             .values(whatsapp_conflict=has_conflict)
         )
+        if self._tenant is not None:
+            stmt = stmt.where(tenant_id_filter(CustomerModel.tenant_id, self._tenant))
         self._db.execute(stmt)

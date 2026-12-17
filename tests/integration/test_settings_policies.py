@@ -189,3 +189,61 @@ def test_whatsapp_runtime_bridge_secret_is_masked_and_preserved(
     stored = AutomationPolicyRepository(db_session).get_by_key(WHATSAPP_RUNTIME_POLICY_KEY)
     assert stored is not None
     assert stored.policy_value["bridge_secret"] == real_secret
+
+
+def test_whatsapp_cloud_credentials_self_setup_and_masking(
+    client: TestClient,
+    db_session: Session,
+    fake_auth: FakeAuthGateway,
+) -> None:
+    """Owner can save Meta Cloud credentials from the dashboard (no script/env redeploy).
+
+    Secrets must be masked in the policies API, blank resubmission must preserve
+    stored secrets, and live status must report the cloud as configured.
+    """
+    _, owner_token = seed_user(
+        db_session, fake_auth, email="owner-cloud@test.test", role=Role.OWNER
+    )
+    headers = {"Authorization": f"Bearer {owner_token}"}
+    access_token = "EAAG-meta-access-token-value"
+    app_secret = "meta-app-secret-value"
+
+    put_resp = client.put(
+        "/api/v1/dashboard/whatsapp-live",
+        headers=headers,
+        json={
+            "whatsapp_mode": "cloud",
+            "whatsapp_access_token": access_token,
+            "whatsapp_phone_number_id": "1234567890",
+            "whatsapp_app_secret": app_secret,
+            "whatsapp_verify_token": "orderdesk-verify-token",
+        },
+    )
+    assert put_resp.status_code == 200, put_resp.text
+    data = put_resp.json()["data"]
+    assert data["whatsapp_mode"] == "cloud"
+    assert data["cloud_configured"] is True
+    assert data["connected"] is True
+    assert data["has_access_token"] is True
+    assert data["has_app_secret"] is True
+    assert data["phone_number_id"] == "1234567890"
+    assert access_token not in put_resp.text
+    assert app_secret not in put_resp.text
+
+    list_resp = client.get("/api/v1/settings/policies", headers=headers)
+    assert list_resp.status_code == 200, list_resp.text
+    assert access_token not in list_resp.text
+    assert app_secret not in list_resp.text
+
+    # Re-saving with masked/blank secrets preserves the stored credentials.
+    resave_resp = client.put(
+        "/api/v1/dashboard/whatsapp-live",
+        headers=headers,
+        json={
+            "whatsapp_mode": "cloud",
+            "whatsapp_access_token": "***",
+            "whatsapp_app_secret": "***",
+        },
+    )
+    assert resave_resp.status_code == 200, resave_resp.text
+    assert resave_resp.json()["data"]["cloud_configured"] is True

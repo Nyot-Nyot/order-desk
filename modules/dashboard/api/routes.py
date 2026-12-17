@@ -146,6 +146,10 @@ def update_whatsapp_live_config(
         whatsapp_mode=body.whatsapp_mode,
         bridge_url=body.bridge_url,
         bridge_secret=body.bridge_secret,
+        whatsapp_access_token=body.whatsapp_access_token,
+        whatsapp_phone_number_id=body.whatsapp_phone_number_id,
+        whatsapp_app_secret=body.whatsapp_app_secret,
+        whatsapp_verify_token=body.whatsapp_verify_token,
     )
     return ok(WhatsAppLiveOut.model_validate(res))
 

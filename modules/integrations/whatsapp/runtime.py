@@ -21,30 +21,36 @@ _VALID_MODES = {"mock", "web_bridge", "cloud"}
 # edit round-trip), the stored secret must be preserved, never overwritten
 # with the mask itself.
 BRIDGE_SECRET_MASK = "***"
+# Policy keys whose values are credentials and must never be returned raw.
+SECRET_POLICY_KEYS = ("bridge_secret", "whatsapp_access_token", "whatsapp_app_secret")
 
 
 def mask_whatsapp_runtime_policy_value(value: object) -> object:
-    """Return a copy of a runtime-config policy value with the bridge secret masked."""
+    """Return a copy of a runtime-config policy value with all secrets masked."""
     if not isinstance(value, dict):
         return value
     masked = dict(value)
-    secret = masked.get("bridge_secret")
-    if isinstance(secret, str) and secret.strip():
-        masked["bridge_secret"] = BRIDGE_SECRET_MASK
+    for key in SECRET_POLICY_KEYS:
+        secret = masked.get(key)
+        if isinstance(secret, str) and secret.strip():
+            masked[key] = BRIDGE_SECRET_MASK
     return masked
 
 
 def restore_masked_bridge_secret(
     existing: object, incoming: dict[str, object]
 ) -> dict[str, object]:
-    """Preserve the stored bridge secret when an update carries only the mask."""
-    if incoming.get("bridge_secret") != BRIDGE_SECRET_MASK:
-        return incoming
+    """Preserve stored secrets when an update carries only the mask."""
+    restored = dict(incoming)
+    changed = False
     if isinstance(existing, dict):
-        secret = existing.get("bridge_secret")
-        if isinstance(secret, str) and secret.strip():
-            return {**incoming, "bridge_secret": secret}
-    return incoming
+        for key in SECRET_POLICY_KEYS:
+            if restored.get(key) == BRIDGE_SECRET_MASK:
+                secret = existing.get(key)
+                if isinstance(secret, str) and secret.strip():
+                    restored[key] = secret
+                    changed = True
+    return restored if changed else incoming
 
 
 def _validate_bridge_url(raw_url: str) -> str:
@@ -87,6 +93,21 @@ def resolve_whatsapp_settings(settings: Settings, db: Session) -> Settings:
     ):
         updates["whatsapp_bridge_secret"] = bridge_secret.strip()
 
+    # Meta Cloud API credentials (self-setup without env redeploy).
+    for policy_key, setting_name in (
+        ("whatsapp_access_token", "whatsapp_access_token"),
+        ("whatsapp_app_secret", "whatsapp_app_secret"),
+        ("whatsapp_phone_number_id", "whatsapp_phone_number_id"),
+        ("whatsapp_verify_token", "whatsapp_verify_token"),
+    ):
+        raw_value = raw.get(policy_key)
+        if (
+            isinstance(raw_value, str)
+            and raw_value.strip()
+            and raw_value.strip() != BRIDGE_SECRET_MASK
+        ):
+            updates[setting_name] = raw_value.strip()
+
     if not updates:
         return settings
     return settings.model_copy(update=updates)
@@ -100,6 +121,10 @@ def update_whatsapp_runtime_config(
     whatsapp_mode: str,
     bridge_url: str | None = None,
     bridge_secret: str | None = None,
+    whatsapp_access_token: str | None = None,
+    whatsapp_phone_number_id: str | None = None,
+    whatsapp_app_secret: str | None = None,
+    whatsapp_verify_token: str | None = None,
 ) -> Settings:
     """Persist runtime WhatsApp transport settings for live booth demos."""
     if settings.app_env.strip().lower() == "production":
@@ -144,12 +169,34 @@ def update_whatsapp_runtime_config(
     else:
         resolved_secret = bridge_secret.strip()
 
+    def _resolve_secret(key: str, incoming: str | None) -> str:
+        if incoming is None or incoming.strip() == BRIDGE_SECRET_MASK:
+            return str(existing_val.get(key) or "")
+        return incoming.strip()
+
+    resolved_access_token = _resolve_secret("whatsapp_access_token", whatsapp_access_token)
+    resolved_app_secret = _resolve_secret("whatsapp_app_secret", whatsapp_app_secret)
+    resolved_phone_id = (
+        str(existing_val.get("whatsapp_phone_number_id") or "")
+        if whatsapp_phone_number_id is None
+        else whatsapp_phone_number_id.strip()
+    )
+    resolved_verify_token = (
+        str(existing_val.get("whatsapp_verify_token") or "")
+        if whatsapp_verify_token is None or not whatsapp_verify_token.strip()
+        else whatsapp_verify_token.strip()
+    )
+
     repo.upsert(
         policy_key=WHATSAPP_RUNTIME_POLICY_KEY,
         policy_value={
             "whatsapp_mode": normalized_mode,
             "bridge_url": resolved_url,
             "bridge_secret": resolved_secret,
+            "whatsapp_access_token": resolved_access_token,
+            "whatsapp_phone_number_id": resolved_phone_id,
+            "whatsapp_app_secret": resolved_app_secret,
+            "whatsapp_verify_token": resolved_verify_token,
         },
         description="Runtime WhatsApp bridge settings for non-production live booth demos",
         is_active=True,
@@ -164,6 +211,9 @@ def update_whatsapp_runtime_config(
             "whatsapp_mode": normalized_mode,
             "bridge_url": resolved_url,
             "has_bridge_secret": bool(resolved_secret),
+            "has_whatsapp_access_token": bool(resolved_access_token),
+            "has_whatsapp_app_secret": bool(resolved_app_secret),
+            "whatsapp_phone_number_id": resolved_phone_id or None,
         },
     )
     db.commit()

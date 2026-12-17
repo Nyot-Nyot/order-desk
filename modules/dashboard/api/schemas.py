@@ -101,6 +101,10 @@ class WhatsAppLiveOut(BaseModel):
     qr_data_url: str | None
     last_error: str | None
     webhook_path: str
+    cloud_configured: bool = False
+    has_access_token: bool = False
+    has_app_secret: bool = False
+    phone_number_id: str | None = None
 
 
 class WhatsAppLiveUpdateRequest(BaseModel):
@@ -109,3 +113,7 @@ class WhatsAppLiveUpdateRequest(BaseModel):
     whatsapp_mode: str = Field(pattern="^(mock|web_bridge|cloud)$")
     bridge_url: str | None = Field(default=None, max_length=300)
     bridge_secret: str | None = Field(default=None, max_length=200)
+    whatsapp_access_token: str | None = Field(default=None, max_length=2000)
+    whatsapp_phone_number_id: str | None = Field(default=None, max_length=100)
+    whatsapp_app_secret: str | None = Field(default=None, max_length=500)
+    whatsapp_verify_token: str | None = Field(default=None, max_length=200)

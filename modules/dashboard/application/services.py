@@ -297,8 +297,12 @@ class DashboardService:
         qr_data_url: str | None = None
         last_error: str | None = None
 
+        cloud_configured = bool(
+            effective.whatsapp_access_token and effective.whatsapp_phone_number_id
+        )
         if wa_mode == "cloud":
-            bridge_status = "cloud_configured" if effective.whatsapp_access_token else "offline"
+            bridge_status = "cloud_configured" if cloud_configured else "offline"
+            connected = cloud_configured
         elif wa_mode == "web_bridge":
             if not effective.whatsapp_bridge_url.strip():
                 bridge_status = "offline"
@@ -344,6 +348,10 @@ class DashboardService:
             "qr_data_url": qr_data_url,
             "last_error": last_error,
             "webhook_path": f"{settings.api_v1_prefix}/webhooks/whatsapp",
+            "cloud_configured": cloud_configured if wa_mode == "cloud" else False,
+            "has_access_token": bool(effective.whatsapp_access_token),
+            "has_app_secret": bool(effective.whatsapp_app_secret),
+            "phone_number_id": effective.whatsapp_phone_number_id or None,
         }
 
     def update_whatsapp_live_config(
@@ -354,6 +362,10 @@ class DashboardService:
         whatsapp_mode: str,
         bridge_url: str | None,
         bridge_secret: str | None,
+        whatsapp_access_token: str | None = None,
+        whatsapp_phone_number_id: str | None = None,
+        whatsapp_app_secret: str | None = None,
+        whatsapp_verify_token: str | None = None,
     ) -> dict[str, object]:
         """Update non-production runtime WhatsApp transport settings and inspect live bridge."""
         update_whatsapp_runtime_config(
@@ -363,6 +375,10 @@ class DashboardService:
             whatsapp_mode=whatsapp_mode,
             bridge_url=bridge_url,
             bridge_secret=bridge_secret,
+            whatsapp_access_token=whatsapp_access_token,
+            whatsapp_phone_number_id=whatsapp_phone_number_id,
+            whatsapp_app_secret=whatsapp_app_secret,
+            whatsapp_verify_token=whatsapp_verify_token,
         )
         return self.get_whatsapp_live_status(settings, include_qr=True)
 

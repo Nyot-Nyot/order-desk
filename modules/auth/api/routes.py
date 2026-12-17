@@ -22,7 +22,7 @@ from modules.auth.api.schemas import (
     UserProfileResponse,
 )
 from modules.auth.application.services import AuthService
-from modules.tenants.application.services import resolve_tenant_for_user
+from modules.tenants.application.services import create_tenant_for_user, resolve_tenant_for_user
 from modules.users.application.services import UserProvisioningService
 from modules.users.domain.entities import AuthenticatedUser
 from shared.config import Settings, get_settings
@@ -90,12 +90,18 @@ def register(
             code="REGISTRATION_DISABLED",
             message="Pendaftaran akun mandiri dinonaktifkan pada environment production",
         )
-    provisioning.create_user(
+    profile, _temporary_password = provisioning.create_user(
         email=payload.email,
         password=payload.password,
         full_name=payload.full_name,
         role=Role.OWNER,
     )
+    create_tenant_for_user(
+        db,
+        owner_id=profile.id,
+        name=payload.tenant_name or payload.full_name,
+    )
+    db.commit()
     session, user = auth_service.login(email=payload.email, password=payload.password)
     user = _with_tenant(db, user)
     return ok(

@@ -117,15 +117,32 @@ def test_business_owner_can_self_register_and_get_session(
         json={
             "email": "toko.baru@orderdesk.test",
             "password": "rahasia123",
-            "full_name": "Toko Baru",
+            "full_name": "Budi Santoso",
+            "tenant_name": "Toko Berkah Jaya",
         },
     )
     assert resp.status_code == 200
     data = resp.json()["data"]
     assert data["user"]["email"] == "toko.baru@orderdesk.test"
     assert data["user"]["role"] == "owner"
+    assert data["user"]["tenant_id"]
+    assert data["user"]["tenant_name"] == "Toko Berkah Jaya"
     assert data["access_token"]
     assert data["refresh_token"]
+
+    # A second registrant gets a different tenant.
+    second = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "toko.kedua@orderdesk.test",
+            "password": "rahasia123",
+            "full_name": "Sari Rahma",
+        },
+    )
+    assert second.status_code == 200
+    second_user = second.json()["data"]["user"]
+    assert second_user["tenant_id"] != data["user"]["tenant_id"]
+    assert second_user["tenant_name"] == "Sari Rahma"
 
     me = client.get(
         "/api/v1/auth/me",

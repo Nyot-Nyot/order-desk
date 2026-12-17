@@ -20,6 +20,11 @@ class RegisterRequest(BaseModel):
     email: str = Field(min_length=5, max_length=255)
     password: str = Field(min_length=8, max_length=255)
     full_name: str = Field(min_length=1, max_length=255)
+    tenant_name: str | None = Field(
+        default=None,
+        max_length=255,
+        description="Business/store name; defaults to full_name when omitted",
+    )
 
 
 class UserProfileResponse(BaseModel):

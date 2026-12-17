@@ -4,18 +4,28 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from apps.api.dependencies import extract_bearer_token, get_auth_service, get_current_user
+from apps.api.dependencies import (
+    extract_bearer_token,
+    get_auth_service,
+    get_current_user,
+    get_user_provisioning_service,
+)
 from modules.auth.api.schemas import (
     LoginRequest,
     LoginResponse,
     LogoutResponse,
     RefreshTokenRequest,
     RefreshTokenResponse,
+    RegisterRequest,
     UserProfileResponse,
 )
 from modules.auth.application.services import AuthService
+from modules.users.application.services import UserProvisioningService
 from modules.users.domain.entities import AuthenticatedUser
+from shared.config import Settings, get_settings
+from shared.exceptions.errors import AuthorizationError
 from shared.schemas.api import ApiResponse, ok
+from shared.security.rbac import Role
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -36,6 +46,42 @@ def login(
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
 ) -> ApiResponse[LoginResponse]:
     """Authenticate a dashboard user via Supabase Auth."""
+    session, user = auth_service.login(email=payload.email, password=payload.password)
+    return ok(
+        LoginResponse(
+            access_token=session.access_token,
+            refresh_token=session.refresh_token,
+            token_type=session.token_type,
+            expires_in=session.expires_in,
+            user=_to_user_profile(user),
+        )
+    )
+
+
+@router.post("/register", response_model=ApiResponse[LoginResponse])
+def register(
+    payload: RegisterRequest,
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+    provisioning: Annotated[UserProvisioningService, Depends(get_user_provisioning_service)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> ApiResponse[LoginResponse]:
+    """Register a new business owner account and start a session immediately.
+
+    Self-registration is only available outside production (consistent with the
+    demo-auth restriction). In production, accounts are provisioned by an admin
+    through ``POST /api/v1/users``.
+    """
+    if settings.app_env.strip().lower() == "production":
+        raise AuthorizationError(
+            code="REGISTRATION_DISABLED",
+            message="Pendaftaran akun mandiri dinonaktifkan pada environment production",
+        )
+    provisioning.create_user(
+        email=payload.email,
+        password=payload.password,
+        full_name=payload.full_name,
+        role=Role.OWNER,
+    )
     session, user = auth_service.login(email=payload.email, password=payload.password)
     return ok(
         LoginResponse(

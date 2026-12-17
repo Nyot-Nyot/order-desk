@@ -106,6 +106,47 @@ def test_owner_can_create_user_with_provisioned_identity_account(
     assert duplicate.json()["error"]["code"] == "USER_ALREADY_EXISTS"
 
 
+def test_business_owner_can_self_register_and_get_session(
+    client: TestClient,
+    db_session: Session,
+    fake_auth: FakeAuthGateway,
+) -> None:
+    """A new business owner can register without an existing account and is logged in."""
+    resp = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "toko.baru@orderdesk.test",
+            "password": "rahasia123",
+            "full_name": "Toko Baru",
+        },
+    )
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert data["user"]["email"] == "toko.baru@orderdesk.test"
+    assert data["user"]["role"] == "owner"
+    assert data["access_token"]
+    assert data["refresh_token"]
+
+    me = client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {data['access_token']}"},
+    )
+    assert me.status_code == 200
+    assert me.json()["data"]["email"] == "toko.baru@orderdesk.test"
+
+    # The same email cannot be registered twice.
+    duplicate = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "toko.baru@orderdesk.test",
+            "password": "rahasia123",
+            "full_name": "Toko Baru Lagi",
+        },
+    )
+    assert duplicate.status_code == 409
+    assert duplicate.json()["error"]["code"] == "USER_ALREADY_EXISTS"
+
+
 def test_manager_cannot_create_users(
     client: TestClient,
     db_session: Session,

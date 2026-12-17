@@ -14,6 +14,14 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=255)
 
 
+class RegisterRequest(BaseModel):
+    """Self-registration payload for a new business owner account."""
+
+    email: str = Field(min_length=5, max_length=255)
+    password: str = Field(min_length=8, max_length=255)
+    full_name: str = Field(min_length=1, max_length=255)
+
+
 class UserProfileResponse(BaseModel):
     """Authenticated user profile returned by auth endpoints."""
 

@@ -483,12 +483,20 @@ export interface WhatsAppLiveOut {
   qr_data_url: string | null;
   last_error: string | null;
   webhook_path: string;
+  cloud_configured: boolean;
+  has_access_token: boolean;
+  has_app_secret: boolean;
+  phone_number_id: string | null;
 }
 
 export interface WhatsAppLiveUpdateRequest {
   whatsapp_mode: "mock" | "web_bridge" | "cloud";
   bridge_url?: string | null;
   bridge_secret?: string | null;
+  whatsapp_access_token?: string | null;
+  whatsapp_phone_number_id?: string | null;
+  whatsapp_app_secret?: string | null;
+  whatsapp_verify_token?: string | null;
 }
 
 export interface QuickRegisterCustomerRequest {

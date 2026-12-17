@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Link2, QrCode, RefreshCw, Smartphone, Unplug } from "lucide-react";
-import { api, ApiClientError } from "@/lib/api";
+import { API_BASE_URL, api, ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import type { WhatsAppLiveOut } from "@/types/api";
@@ -24,6 +24,10 @@ export function WhatsAppLivePanel({
   const [modeInput, setModeInput] = useState<"mock" | "web_bridge" | "cloud">("web_bridge");
   const [urlInput, setUrlInput] = useState("");
   const [secretInput, setSecretInput] = useState("");
+  const [cloudTokenInput, setCloudTokenInput] = useState("");
+  const [cloudAppSecretInput, setCloudAppSecretInput] = useState("");
+  const [cloudPhoneIdInput, setCloudPhoneIdInput] = useState("");
+  const [cloudVerifyInput, setCloudVerifyInput] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,6 +45,9 @@ export function WhatsAppLivePanel({
         );
         if (res.bridge_url) {
           setUrlInput((prev) => prev || res.bridge_url || "");
+        }
+        if (res.phone_number_id) {
+          setCloudPhoneIdInput((prev) => prev || res.phone_number_id || "");
         }
         setError(null);
         onStatusChange?.(res);
@@ -78,15 +85,31 @@ export function WhatsAppLivePanel({
         whatsapp_mode: modeInput,
         bridge_url: modeInput === "web_bridge" ? urlInput.trim() || null : null,
         bridge_secret: secretInput.trim() ? secretInput.trim() : undefined,
+        whatsapp_access_token:
+          modeInput === "cloud" && cloudTokenInput.trim() ? cloudTokenInput.trim() : undefined,
+        whatsapp_phone_number_id:
+          modeInput === "cloud" ? cloudPhoneIdInput.trim() || null : undefined,
+        whatsapp_app_secret:
+          modeInput === "cloud" && cloudAppSecretInput.trim()
+            ? cloudAppSecretInput.trim()
+            : undefined,
+        whatsapp_verify_token:
+          modeInput === "cloud" && cloudVerifyInput.trim() ? cloudVerifyInput.trim() : undefined,
       });
       setLive(res);
       setSecretInput("");
+      setCloudTokenInput("");
+      setCloudAppSecretInput("");
       setNotice(
         modeInput === "web_bridge"
           ? res.connected
             ? `WhatsApp Bridge terhubung ke ${res.connected_phone || "nomor demo"}.`
             : "Bridge tersimpan. Scan kode QR di bawah dengan WhatsApp di HP demo."
-          : "Pengaturan jalur WhatsApp diperbarui.",
+          : modeInput === "cloud"
+            ? res.cloud_configured
+              ? "Meta Cloud API tersimpan dan aktif. Selesaikan verifikasi webhook di aplikasi Meta Anda."
+              : "Pengaturan Cloud API tersimpan. Lengkapi token akses dan ID nomor telepon."
+            : "Pengaturan jalur WhatsApp diperbarui.",
       );
       onStatusChange?.(res);
     } catch (err) {
@@ -126,14 +149,21 @@ export function WhatsAppLivePanel({
   }
 
   const statusChip = live?.connected
-    ? { color: "success" as const, label: `Terhubung (${live.connected_phone || "Aktif"})` }
+    ? {
+        color: "success" as const,
+        label: `Terhubung (${live.connected_phone || live.phone_number_id || "Aktif"})`,
+      }
     : live?.whatsapp_mode === "web_bridge" && live.bridge_reachable
       ? { color: "warning" as const, label: "Menunggu Scan QR" }
       : live?.whatsapp_mode === "web_bridge"
         ? { color: "danger" as const, label: "Bridge Belum Terjangkau" }
         : live?.whatsapp_mode === "cloud"
-          ? { color: "primary" as const, label: "Meta Cloud API" }
+          ? { color: "warning" as const, label: "Meta Cloud API Belum Lengkap" }
           : { color: "default" as const, label: "Mode Simulasi (Mock)" };
+
+  const webhookUrl = live
+    ? `${API_BASE_URL.replace(/\/api\/v1\/?$/, "")}${live.webhook_path}`
+    : "";
 
   return (
     <div className="space-y-3">
@@ -149,9 +179,7 @@ export function WhatsAppLivePanel({
                   ? "border-warning bg-warning-50 text-warning-700"
                   : statusChip.color === "danger"
                     ? "border-danger bg-danger-50 text-danger-700"
-                    : statusChip.color === "primary"
-                      ? "border-primary bg-primary-50 text-primary-700"
-                      : "border-divider bg-content1 text-default-600"
+                    : "border-divider bg-content1 text-default-600"
             }`}
           >
             {statusChip.label}
@@ -220,6 +248,25 @@ export function WhatsAppLivePanel({
               menerbitkan nomor Sales Order.
             </p>
           </div>
+        </div>
+      )}
+
+      {live?.whatsapp_mode === "cloud" && live.cloud_configured && (
+        <div className="rounded-sm border border-success bg-success-50/70 p-3 space-y-1.5">
+          <div className="flex items-center gap-1 text-[11px] font-semibold text-success-800">
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            <span>Meta Cloud API aktif</span>
+          </div>
+          <p className="text-[11px] text-success-800">
+            ID nomor telepon: <span className="font-mono font-semibold">{live.phone_number_id}</span>
+          </p>
+          <p className="text-[11px] text-default-600 break-all">
+            Webhook: <span className="font-mono">{webhookUrl}</span>
+          </p>
+          <p className="text-[11px] text-default-600">
+            Pastikan callback URL dan verify token di atas sudah diatur di aplikasi Meta Anda,
+            lalu berlangganan field <span className="font-mono">messages</span>.
+          </p>
         </div>
       )}
 
@@ -316,6 +363,87 @@ export function WhatsAppLivePanel({
                   onChange={(e) => setSecretInput(e.target.value)}
                   className="focus-ring w-full rounded-sm border border-divider bg-content1 pl-2 py-1.5 text-[11px] text-foreground placeholder-default-400 focus:border-primary transition-colors"
                 />
+              </div>
+            )}
+
+            {modeInput === "cloud" && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label htmlFor="wa-cloud-phone-id" className="field-label">
+                      ID Nomor Telepon (phone_number_id)
+                    </label>
+                    <input
+                      id="wa-cloud-phone-id"
+                      type="text"
+                      placeholder="Contoh: 1234567890"
+                      value={cloudPhoneIdInput}
+                      onChange={(e) => setCloudPhoneIdInput(e.target.value)}
+                      className="focus-ring w-full rounded-sm border border-divider bg-content1 pl-2 py-1.5 text-[11px] text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="wa-cloud-verify" className="field-label">
+                      Verify Token Webhook
+                    </label>
+                    <input
+                      id="wa-cloud-verify"
+                      type="text"
+                      placeholder="orderdesk-verify-token"
+                      value={cloudVerifyInput}
+                      onChange={(e) => setCloudVerifyInput(e.target.value)}
+                      className="focus-ring w-full rounded-sm border border-divider bg-content1 pl-2 py-1.5 text-[11px] text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="wa-cloud-token" className="field-label">
+                      {live.has_access_token
+                        ? "Token Akses Meta (kosongkan jika tidak diubah)"
+                        : "Token Akses Meta"}
+                    </label>
+                    <input
+                      id="wa-cloud-token"
+                      type="password"
+                      placeholder="EAAG…"
+                      value={cloudTokenInput}
+                      onChange={(e) => setCloudTokenInput(e.target.value)}
+                      className="focus-ring w-full rounded-sm border border-divider bg-content1 pl-2 py-1.5 text-[11px] text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="wa-cloud-secret" className="field-label">
+                      {live.has_app_secret
+                        ? "App Secret Meta (kosongkan jika tidak diubah)"
+                        : "App Secret Meta"}
+                    </label>
+                    <input
+                      id="wa-cloud-secret"
+                      type="password"
+                      placeholder="App secret aplikasi Meta"
+                      value={cloudAppSecretInput}
+                      onChange={(e) => setCloudAppSecretInput(e.target.value)}
+                      className="focus-ring w-full rounded-sm border border-divider bg-content1 pl-2 py-1.5 text-[11px] text-foreground placeholder-default-400 focus:border-primary transition-colors"
+                    />
+                  </div>
+                </div>
+                <div className="rounded-sm border border-divider bg-default-50 px-2.5 py-2 text-[11px] text-default-600 space-y-1">
+                  <p className="font-semibold text-default-800">Setup di Meta (sekali saja, tanpa script):</p>
+                  <p>
+                    1. Buat aplikasi di{" "}
+                    <span className="font-mono">developers.facebook.com</span>, tambahkan produk
+                    WhatsApp, dan daftarkan nomor bisnis Anda.
+                  </p>
+                  <p>
+                    2. Salin <strong>token akses</strong>, <strong>ID nomor telepon</strong>, dan{" "}
+                    <strong>app secret</strong> ke formulir ini, lalu simpan.
+                  </p>
+                  <p>
+                    3. Di konfigurasi Webhooks aplikasi Meta, isi callback URL:{" "}
+                    <span className="font-mono break-all">{webhookUrl}</span> dengan verify token
+                    yang sama seperti di atas, lalu subscribe field{" "}
+                    <span className="font-mono">messages</span>.
+                  </p>
+                </div>
               </div>
             )}
 

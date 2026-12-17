@@ -232,6 +232,7 @@ def quick_register_conversation_customer(
         auto_approve_max_total=settings.auto_approve_max_total,
         policy=MessagingPolicy.from_settings(settings),
         allow_demo_self_onboarding=settings.app_env.strip().lower() != "production",
+        tenant=resolve_tenant_for_user(db, user.id),
     )
     conv = intake.quick_register_customer(
         conversation_id=conversation_id,

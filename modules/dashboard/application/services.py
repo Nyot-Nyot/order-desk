@@ -278,7 +278,9 @@ class DashboardService:
         except Exception:  # pragma: no cover - defensive runtime check
             db_status = "error"
 
-        effective = resolve_whatsapp_settings(settings, self._db)
+        effective = resolve_whatsapp_settings(
+            settings, self._db, tenant_id=self._tenant.id if self._tenant else None
+        )
         wa_mode = effective.whatsapp_mode.strip().lower()
         bridge_status = "simulated"
         if wa_mode == "cloud":
@@ -308,7 +310,9 @@ class DashboardService:
         include_qr: bool = False,
     ) -> dict[str, object]:
         """Return detailed WhatsApp transport status, QR pairing data, and visitor wa.me link."""
-        effective = resolve_whatsapp_settings(settings, self._db)
+        effective = resolve_whatsapp_settings(
+            settings, self._db, tenant_id=self._tenant.id if self._tenant else None
+        )
         wa_mode = effective.whatsapp_mode.strip().lower()
         is_demo = settings.app_env.strip().lower() != "production"
         has_secret = bool(effective.whatsapp_bridge_secret or effective.whatsapp_app_secret)
@@ -404,6 +408,7 @@ class DashboardService:
             whatsapp_phone_number_id=whatsapp_phone_number_id,
             whatsapp_app_secret=whatsapp_app_secret,
             whatsapp_verify_token=whatsapp_verify_token,
+            tenant_id=self._tenant.id if self._tenant is not None else None,
         )
         return self.get_whatsapp_live_status(settings, include_qr=True)
 
@@ -419,7 +424,9 @@ class DashboardService:
                 code="DEMO_DISABLED_IN_PRODUCTION",
                 message="Relink bridge WhatsApp dinonaktifkan pada environment production",
             )
-        effective = resolve_whatsapp_settings(settings, self._db)
+        effective = resolve_whatsapp_settings(
+            settings, self._db, tenant_id=self._tenant.id if self._tenant else None
+        )
         if effective.whatsapp_mode.strip().lower() != "web_bridge":
             raise ValidationAppError(
                 code="WHATSAPP_BRIDGE_NOT_ACTIVE",

@@ -53,17 +53,20 @@ def _publish_outbox_event(db, whatsapp, event: OutboxEventModel) -> None:
         text = str(event.payload.get("message") or "")
         template_kind = "clarification"
     elif event.event_type == "quotation.ready":
-        order_task_id = event.payload.get("order_task_id") or str(
-            event.order_task_id or ""
-        )
+        order_task_id = event.payload.get("order_task_id") or str(event.order_task_id or "")
         text = f"Pesanan {order_task_id} telah tervalidasi dan siap untuk dikonfirmasi."
         template_kind = "quotation"
 
     if not recipient or not text:
         return
 
+    effective_whatsapp = whatsapp
+    if task is not None and task.tenant_id is not None:
+        effective_settings = resolve_whatsapp_settings(settings, db, tenant_id=task.tenant_id)
+        effective_whatsapp = build_whatsapp_gateway(effective_settings)
+
     result: OutboundSendResult = _deliver_outbound(
-        whatsapp=whatsapp,
+        whatsapp=effective_whatsapp,
         recipient=recipient,
         text=text,
         template_kind=template_kind,

@@ -64,18 +64,8 @@ def _validate_bridge_url(raw_url: str) -> str:
     return cleaned
 
 
-def resolve_whatsapp_settings(settings: Settings, db: Session) -> Settings:
-    """Apply active runtime WhatsApp overrides from DB in non-production environments."""
-    if settings.app_env.strip().lower() == "production":
-        return settings
-    try:
-        policy = AutomationPolicyRepository(db).get_by_key(WHATSAPP_RUNTIME_POLICY_KEY)
-    except SQLAlchemyError:
-        return settings
-    if policy is None or not policy.is_active or not isinstance(policy.policy_value, dict):
-        return settings
-
-    raw = policy.policy_value
+def _apply_raw_whatsapp_overrides(settings: Settings, raw: dict) -> Settings:
+    """Apply a raw WhatsApp override mapping onto settings (shared by global/tenant paths)."""
     updates: dict[str, object] = {}
     mode = str(raw.get("whatsapp_mode") or "").strip().lower()
     if mode in _VALID_MODES:
@@ -113,6 +103,44 @@ def resolve_whatsapp_settings(settings: Settings, db: Session) -> Settings:
     return settings.model_copy(update=updates)
 
 
+def resolve_whatsapp_settings(
+    settings: Settings, db: Session, tenant_id: UUID | None = None
+) -> Settings:
+    """Apply active runtime WhatsApp overrides from DB in non-production environments.
+
+    Per-tenant configuration (when ``tenant_id`` is given and a config row
+    exists) takes precedence over the legacy global policy.
+    """
+    if settings.app_env.strip().lower() == "production":
+        return settings
+    if tenant_id is not None:
+        try:
+            from modules.tenants.application.services import get_whatsapp_config
+
+            config = get_whatsapp_config(db, tenant_id)
+        except SQLAlchemyError:
+            config = None
+        if config is not None:
+            raw_tenant = {
+                "whatsapp_mode": config.whatsapp_mode,
+                "bridge_url": config.bridge_url,
+                "bridge_secret": config.bridge_secret,
+                "whatsapp_access_token": config.whatsapp_access_token,
+                "whatsapp_phone_number_id": config.whatsapp_phone_number_id,
+                "whatsapp_app_secret": config.whatsapp_app_secret,
+                "whatsapp_verify_token": config.whatsapp_verify_token,
+            }
+            return _apply_raw_whatsapp_overrides(settings, raw_tenant)
+    try:
+        policy = AutomationPolicyRepository(db).get_by_key(WHATSAPP_RUNTIME_POLICY_KEY)
+    except SQLAlchemyError:
+        return settings
+    if policy is None or not policy.is_active or not isinstance(policy.policy_value, dict):
+        return settings
+
+    return _apply_raw_whatsapp_overrides(settings, policy.policy_value)
+
+
 def update_whatsapp_runtime_config(
     db: Session,
     *,
@@ -125,6 +153,7 @@ def update_whatsapp_runtime_config(
     whatsapp_phone_number_id: str | None = None,
     whatsapp_app_secret: str | None = None,
     whatsapp_verify_token: str | None = None,
+    tenant_id: UUID | None = None,
 ) -> Settings:
     """Persist runtime WhatsApp transport settings for live booth demos."""
     if settings.app_env.strip().lower() == "production":
@@ -140,6 +169,21 @@ def update_whatsapp_runtime_config(
             message="Mode WhatsApp harus salah satu dari: mock, web_bridge, cloud",
         )
 
+    if tenant_id is not None:
+        return _update_tenant_whatsapp_config(
+            db,
+            settings=settings,
+            actor_id=actor_id,
+            tenant_id=tenant_id,
+            normalized_mode=normalized_mode,
+            bridge_url=bridge_url,
+            bridge_secret=bridge_secret,
+            whatsapp_access_token=whatsapp_access_token,
+            whatsapp_phone_number_id=whatsapp_phone_number_id,
+            whatsapp_app_secret=whatsapp_app_secret,
+            whatsapp_verify_token=whatsapp_verify_token,
+        )
+
     repo = AutomationPolicyRepository(db)
     existing = repo.get_by_key(WHATSAPP_RUNTIME_POLICY_KEY)
     existing_val = (
@@ -148,9 +192,11 @@ def update_whatsapp_runtime_config(
         else {}
     )
 
-    fallback_url = str(
-        existing_val.get("bridge_url") or settings.whatsapp_bridge_url or ""
-    ).strip().rstrip("/")
+    fallback_url = (
+        str(existing_val.get("bridge_url") or settings.whatsapp_bridge_url or "")
+        .strip()
+        .rstrip("/")
+    )
     resolved_url = (
         _validate_bridge_url(bridge_url)
         if bridge_url is not None and bridge_url.strip()
@@ -218,3 +264,100 @@ def update_whatsapp_runtime_config(
     )
     db.commit()
     return resolve_whatsapp_settings(settings, db)
+
+
+def _update_tenant_whatsapp_config(
+    db: Session,
+    *,
+    settings: Settings,
+    actor_id: UUID,
+    tenant_id: UUID,
+    normalized_mode: str,
+    bridge_url: str | None,
+    bridge_secret: str | None,
+    whatsapp_access_token: str | None,
+    whatsapp_phone_number_id: str | None,
+    whatsapp_app_secret: str | None,
+    whatsapp_verify_token: str | None,
+) -> Settings:
+    """Persist WhatsApp settings for one tenant (Phase 17 self-setup)."""
+    from modules.tenants.application.services import (
+        get_whatsapp_config,
+        upsert_whatsapp_config,
+    )
+
+    existing = get_whatsapp_config(db, tenant_id)
+    existing_val: dict[str, object] = {}
+    if existing is not None:
+        existing_val = {
+            "bridge_url": existing.bridge_url,
+            "bridge_secret": existing.bridge_secret,
+            "whatsapp_access_token": existing.whatsapp_access_token,
+            "whatsapp_app_secret": existing.whatsapp_app_secret,
+            "whatsapp_phone_number_id": existing.whatsapp_phone_number_id,
+            "whatsapp_verify_token": existing.whatsapp_verify_token,
+        }
+
+    fallback_url = str(existing_val.get("bridge_url") or settings.whatsapp_bridge_url or "")
+    fallback_url = fallback_url.strip().rstrip("/")
+    resolved_url = (
+        _validate_bridge_url(bridge_url)
+        if bridge_url is not None and bridge_url.strip()
+        else fallback_url
+    )
+    if normalized_mode == "web_bridge":
+        if not resolved_url:
+            raise ValidationAppError(
+                code="BRIDGE_URL_REQUIRED",
+                message="Masukkan URL publik bridge (misal URL Cloudflare Tunnel https://...trycloudflare.com).",
+            )
+        resolved_url = _validate_bridge_url(resolved_url)
+
+    def _resolve_secret(key: str, incoming: str | None) -> str:
+        if incoming is None or incoming.strip() == BRIDGE_SECRET_MASK:
+            return str(existing_val.get(key) or "")
+        return incoming.strip()
+
+    resolved_secret = _resolve_secret("bridge_secret", bridge_secret)
+    resolved_access_token = _resolve_secret("whatsapp_access_token", whatsapp_access_token)
+    resolved_app_secret = _resolve_secret("whatsapp_app_secret", whatsapp_app_secret)
+    resolved_phone_id = (
+        str(existing_val.get("whatsapp_phone_number_id") or "")
+        if whatsapp_phone_number_id is None
+        else whatsapp_phone_number_id.strip()
+    )
+    resolved_verify_token = (
+        str(existing_val.get("whatsapp_verify_token") or "")
+        if whatsapp_verify_token is None or not whatsapp_verify_token.strip()
+        else whatsapp_verify_token.strip()
+    )
+
+    upsert_whatsapp_config(
+        db,
+        tenant_id,
+        whatsapp_mode=normalized_mode,
+        bridge_url=resolved_url,
+        bridge_secret=resolved_secret,
+        whatsapp_access_token=resolved_access_token,
+        whatsapp_phone_number_id=resolved_phone_id,
+        whatsapp_app_secret=resolved_app_secret,
+        whatsapp_verify_token=resolved_verify_token,
+    )
+    AuditService(db).record(
+        actor_type=ActorType.USER,
+        actor_id=str(actor_id),
+        action="dashboard.whatsapp_runtime_updated",
+        entity_type="integration",
+        entity_id="whatsapp_live",
+        tenant_id=tenant_id,
+        details={
+            "whatsapp_mode": normalized_mode,
+            "bridge_url": resolved_url,
+            "has_bridge_secret": bool(resolved_secret),
+            "has_whatsapp_access_token": bool(resolved_access_token),
+            "has_whatsapp_app_secret": bool(resolved_app_secret),
+            "whatsapp_phone_number_id": resolved_phone_id or None,
+        },
+    )
+    db.commit()
+    return resolve_whatsapp_settings(settings, db, tenant_id=tenant_id)

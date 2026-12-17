@@ -39,6 +39,7 @@ from modules.orders.infrastructure.models import OrderTaskModel
 from modules.quotations.application.services import QuotationService
 from modules.quotations.domain.enums import ConfirmationDecision, QuotationStatus
 from modules.quotations.infrastructure.repositories import QuotationRepository
+from modules.tenants.infrastructure.models import TenantModel
 from modules.workflows.application.services import WorkflowService
 from shared.database.base import utc_now
 from shared.exceptions.errors import ConflictError, ExternalServiceError, ValidationAppError
@@ -150,19 +151,22 @@ class MessageIntakeService:
         auto_approve_max_total: Decimal = Decimal("5000000.00"),
         policy: MessagingPolicy | None = None,
         allow_demo_self_onboarding: bool = False,
+        tenant: TenantModel | None = None,
     ) -> None:
         self._db = db
+        self._tenant = tenant
         self._whatsapp = whatsapp
         self._ai = ai_provider
         self._stt = stt_provider
-        self._conv_repo = ConversationRepository(db)
-        self._customers = CustomerService(db)
+        self._conv_repo = ConversationRepository(db, tenant=tenant)
+        self._customers = CustomerService(db, tenant=tenant)
         self._orders = OrderDraftService(
             db,
             customers=self._customers,
             inventory_max_age_minutes=inventory_max_age_minutes,
+            tenant=tenant,
         )
-        self._qt_repo = QuotationRepository(db)
+        self._qt_repo = QuotationRepository(db, tenant=tenant)
         self._quotations = QuotationService(
             db,
             repo=self._qt_repo,
@@ -249,10 +253,12 @@ class MessageIntakeService:
         conv = self._conv_repo.get_by_thread(
             channel=msg.channel,
             external_thread_id=normalized_sender,
+            tenant_id=self._tenant.id if self._tenant is not None else None,
         )
         if conv is None:
             conv = self._conv_repo.create_conversation(
                 ConversationModel(
+                    tenant_id=self._tenant.id if self._tenant is not None else None,
                     customer_id=customer_id,
                     channel=msg.channel,
                     external_thread_id=normalized_sender,
@@ -271,6 +277,7 @@ class MessageIntakeService:
         is_processable = msg.message_type in ("text", "interactive", "audio")
         inbound_row = self._conv_repo.add_message(
             MessageModel(
+                tenant_id=conv.tenant_id,
                 conversation_id=conv.id,
                 external_message_id=msg.external_id,
                 direction="inbound",
@@ -816,6 +823,7 @@ class MessageIntakeService:
             error_message = f"{res.error_code}: {error_message}"
         self._conv_repo.add_message(
             MessageModel(
+                tenant_id=conv.tenant_id,
                 conversation_id=conv.id,
                 order_task_id=task_uuid,
                 external_message_id=res.external_message_id,

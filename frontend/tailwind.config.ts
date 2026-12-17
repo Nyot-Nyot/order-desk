@@ -67,6 +67,11 @@ const config: Config = {
         },
         focus: "#2E7D32",
       },
+      borderRadius: {
+        sm: "var(--radius-sm)",
+        md: "var(--radius-md)",
+        lg: "var(--radius-lg)",
+      },
     },
   },
   darkMode: "class",

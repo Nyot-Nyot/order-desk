@@ -1,8 +1,7 @@
 "use client";
 
 import React from "react";
-import { Chip } from "@heroui/react";
-import { Bot, Check, CheckCheck, AlertCircle, User, UserCheck, Info } from "lucide-react";
+import { AlertCircle, Bot, Check, CheckCheck, Info, User, UserCheck } from "lucide-react";
 import { formatDateTime } from "@/lib/format";
 import type { ConversationMessage } from "@/types/api";
 
@@ -14,15 +13,15 @@ function extractMessageText(message: ConversationMessage): string {
   const transcription = message.content?.transcription as { text?: unknown } | undefined;
   const transcript = typeof transcription?.text === "string" ? transcription.text.trim() : "";
   if (transcript) {
-    return `Voice note: ${transcript}`;
+    return `Catatan suara: ${transcript}`;
   }
   const media = message.content?.media as { transcription_status?: unknown } | undefined;
   const status = typeof media?.transcription_status === "string" ? media.transcription_status : "";
   if (status === "failed") {
-    return "Voice note (transcription failed)";
+    return "Catatan suara (transkripsi gagal)";
   }
   if (status === "unavailable") {
-    return "Voice note (transcription unavailable)";
+    return "Catatan suara (transkripsi tidak tersedia)";
   }
   return `[${message.message_type}] ${JSON.stringify(message.content)}`;
 }
@@ -34,10 +33,10 @@ export function ChatBubble({ message }: { message: ConversationMessage }) {
   if (sender === "system") {
     return (
       <div className="flex justify-center py-1">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-[11px] text-slate-600">
-          <Info className="h-3.5 w-3.5 text-slate-500" />
+        <div className="inline-flex items-center gap-1.5 rounded-sm border border-divider bg-default-100 px-3 py-1.5 text-[11px] text-default-500">
+          <Info className="h-3.5 w-3.5 text-default-500" />
           <span>{text}</span>
-          <span className="text-slate-400">&middot; {formatDateTime(message.received_at)}</span>
+          <span className="text-default-400">&middot; {formatDateTime(message.received_at)}</span>
         </div>
       </div>
     );
@@ -48,59 +47,52 @@ export function ChatBubble({ message }: { message: ConversationMessage }) {
 
   return (
     <div className={`flex flex-col ${isInbound ? "items-start" : "items-end"}`}>
-      <div className="mb-1 flex items-center gap-1.5 text-[11px] text-slate-500">
+      <div className="mb-1 flex items-center gap-1.5 text-[11px] text-default-500">
         {isInbound ? (
-          <Chip size="sm" variant="flat" color="default" startContent={<User className="h-3 w-3" />}>
-            Customer
-          </Chip>
+          <span className="inline-flex items-center gap-1 rounded-sm border border-divider bg-content1 px-2 py-0.5 text-[10px] font-semibold text-default-600">
+            <User className="h-3 w-3" />
+            Pelanggan
+          </span>
         ) : isOperator ? (
-          <Chip
-            size="sm"
-            variant="flat"
-            color="primary"
-            startContent={<UserCheck className="h-3 w-3" />}
-          >
-            Human Operator
-          </Chip>
+          <span className="inline-flex items-center gap-1 rounded-sm border border-primary bg-primary-50 px-2 py-0.5 text-[10px] font-semibold text-primary-700">
+            <UserCheck className="h-3 w-3" />
+            Operator
+          </span>
         ) : (
-          <Chip
-            size="sm"
-            variant="flat"
-            color="secondary"
-            startContent={<Bot className="h-3 w-3" />}
-          >
-            AI Agent
-          </Chip>
+          <span className="inline-flex items-center gap-1 rounded-sm border border-divider bg-content1 px-2 py-0.5 text-[10px] font-semibold text-default-600">
+            <Bot className="h-3 w-3" />
+            Asisten AI
+          </span>
         )}
         <span>{formatDateTime(message.received_at)}</span>
       </div>
 
       <div
-        className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap shadow-sm ${
+        className={`max-w-[80%] rounded-sm px-4 py-2.5 text-sm whitespace-pre-wrap shadow-sm ${
           isInbound
-            ? "rounded-tl-sm border border-divider bg-content1 text-foreground"
+            ? "border border-divider bg-content1 text-foreground"
             : isOperator
-              ? "rounded-tr-sm bg-primary text-primary-foreground"
-              : "rounded-tr-sm border border-primary-200 bg-primary-50 text-foreground"
+              ? "bg-primary text-primary-foreground"
+              : "border border-primary-200 bg-primary-50 text-foreground"
         }`}
       >
         {text}
       </div>
 
       {!isInbound && (
-        <div className="mt-1 flex items-center gap-1 text-[11px] text-slate-400">
+        <div className="mt-1 flex items-center gap-1 text-[11px] text-default-400">
           {message.delivery_status === "failed" ? (
-            <span className="inline-flex items-center gap-1 text-red-600">
+            <span className="inline-flex items-center gap-1 text-danger-700">
               <AlertCircle className="h-3 w-3" />
-              Failed{message.error_message ? `: ${message.error_message}` : ""}
+              Gagal{message.error_message ? `: ${message.error_message}` : ""}
             </span>
           ) : message.delivery_status === "read" || message.delivery_status === "delivered" ? (
-            <span className="inline-flex items-center gap-1 text-emerald-600">
+            <span className="inline-flex items-center gap-1 text-success-700">
               <CheckCheck className="h-3 w-3" />
               {message.delivery_status}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1 text-default-600">
               <Check className="h-3 w-3" />
               {message.delivery_status}
             </span>

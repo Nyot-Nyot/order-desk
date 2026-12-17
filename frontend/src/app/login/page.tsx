@@ -130,6 +130,13 @@ export default function LoginPage() {
           >
             {submitting ? "Memproses…" : "Masuk"}
           </button>
+
+          <p className="text-xs text-default-500 text-center">
+            Belum punya akun?{" "}
+            <a href="/register" className="font-medium text-primary hover:underline">
+              Daftar sebagai pemilik bisnis
+            </a>
+          </p>
         </form>
       </div>
     </div>

@@ -91,6 +91,46 @@ test("expired access token triggers refresh rotation and replays the request", a
   assert.equal(store.get(REFRESH_TOKEN_KEY), "new-refresh");
 });
 
+test("register posts owner credentials and returns a login session", async () => {
+  installBrowserStub();
+  const calls: Array<{ url: string; body: unknown }> = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
+    return jsonResponse(200, {
+      success: true,
+      data: {
+        access_token: "owner-access",
+        refresh_token: "owner-refresh",
+        token_type: "bearer",
+        expires_in: 3600,
+        user: { ...USER, email: "toko.baru@orderdesk.test", full_name: "Toko Baru" },
+      },
+    });
+  }) as typeof fetch;
+
+  try {
+    const session = await api.register({
+      email: "toko.baru@orderdesk.test",
+      password: "rahasia123",
+      full_name: "Toko Baru",
+    });
+    assert.equal(session.user.role, "owner");
+    assert.equal(session.access_token, "owner-access");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0]?.url.endsWith("/auth/register"));
+  assert.deepEqual(calls[0]?.body, {
+    email: "toko.baru@orderdesk.test",
+    password: "rahasia123",
+    full_name: "Toko Baru",
+  });
+});
+
 test("failed refresh clears the stored session and surfaces the original error", async () => {
   const store = installBrowserStub();
   store.set(ACCESS_TOKEN_KEY, "old-access");

@@ -7,7 +7,7 @@
 ## Task Checklist
 
 - [x] Task 1: Backend `POST /api/v1/auth/register` — buat akun owner baru + auto-login (non-production), + test
-- [ ] Task 2: Frontend halaman `/register` + `api.register` + `auth.register` + tautan dari login
+- [x] Task 2: Frontend halaman `/register` + `api.register` + `auth.register` + tautan dari login
 - [ ] Task 3: Backend runtime WhatsApp — simpan kredensial Meta Cloud (token, phone_number_id, app_secret, verify_token) dengan masking, + test
 - [ ] Task 4: Frontend panel WhatsApp mode Cloud — form kredensial Meta + panduan webhook, tanpa script
 - [ ] Task 5: Verifikasi penuh — pytest terkait, lint, typecheck, test, build frontend

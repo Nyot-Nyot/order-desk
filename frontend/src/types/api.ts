@@ -39,6 +39,12 @@ export interface LoginResponse {
   user: UserProfile;
 }
 
+export interface RegisterRequest {
+  email: string;
+  password: string;
+  full_name: string;
+}
+
 export interface CreateUserRequest {
   email: string;
   full_name: string;

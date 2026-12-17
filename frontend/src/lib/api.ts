@@ -24,6 +24,7 @@ import type {
   ProductSearchResult,
   QuickRegisterCustomerRequest,
   Quotation,
+  RegisterRequest,
   Role,
   SalesOrder,
   SimulateDemoMessageOut,
@@ -188,6 +189,9 @@ export const api = {
 
   login: (email: string, password: string) =>
     request<LoginResponse>("/auth/login", { method: "POST", body: { email, password } }),
+
+  register: (body: RegisterRequest) =>
+    request<LoginResponse>("/auth/register", { method: "POST", body }),
 
   refresh: (refreshToken: string) =>
     request<LoginResponse>("/auth/refresh", {

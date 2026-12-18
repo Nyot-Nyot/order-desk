@@ -45,7 +45,13 @@ def test_ambiguous_and_partial_stock_clarifications_hide_skus(db_session: Sessio
 
 
 def test_unknown_customer_and_non_order_replies_are_warm_and_friendly(db_session: Session) -> None:
-    """Unrecognized numbers receive onboarding prompts and inquiries never leak prompt goals."""
+    """Unrecognized numbers receive onboarding prompts; casual chat is never answered.
+
+    Product decision (18 Dec 2026): the agent only replies to messages with a
+    clear ordering/commercial intent. Casual or ambiguous messages (like asking
+    opening hours) are intentionally left unanswered instead of risking
+    replies to the owner's personal chats.
+    """
     seed_demo_data(db_session)
     wa = MockWhatsAppGateway()
     intake = MessageIntakeService(
@@ -110,7 +116,5 @@ def test_unknown_customer_and_non_order_replies_are_warm_and_friendly(db_session
             ],
         }
     )
-    assert len(wa.store.sent_messages) == 1
-    reply = str(wa.store.sent_messages[0]["text"])
-    assert "Respond politely" not in reply
-    assert "inquiry" not in reply
+    # Casual store-hours chatter with no active order: the agent stays silent.
+    assert wa.store.sent_messages == []

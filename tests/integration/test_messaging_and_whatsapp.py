@@ -352,12 +352,14 @@ def test_operator_takeover_pauses_ai_and_dashboard_summary(
     assert released.json()["data"]["status"] == "open"
 
     sent_before_release_msg = len(mock_whatsapp.store.sent_messages)
+    # A clear ordering message (not casual chatter — casual messages are
+    # intentionally left unanswered since the 18 Dec 2026 gating decision).
     resumed_msg = client.post(
         "/api/v1/webhooks/whatsapp",
         json=_wa_payload(
             sender="628999000111",
             message_id="wamid.unk.3",
-            text="Jam berapa toko buka?",
+            text="Mau ambil lagi 2 karung beras premium 5 kg",
         ),
     )
     assert resumed_msg.status_code == 200

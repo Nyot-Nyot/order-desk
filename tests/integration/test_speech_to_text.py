@@ -121,7 +121,12 @@ def test_failed_transcription_is_recorded_and_customer_is_asked_to_repeat(
     db_session: Session,
     mock_whatsapp,
 ) -> None:
-    """A transcription failure never aborts intake; the customer is asked for text."""
+    """A transcription failure never aborts intake.
+
+    Since the 18 Dec 2026 intent-gating decision the agent only replies when an
+    order conversation is active, so a failed transcription from a chat without
+    an active order is recorded silently instead of prompting for text.
+    """
     _seed_customer(db_session)
     secret = get_settings().whatsapp_app_secret
     raw = json.dumps(_audio_payload(sender="6281234567890", message_id="wamid-stt-2")).encode()
@@ -155,7 +160,8 @@ def test_failed_transcription_is_recorded_and_customer_is_asked_to_repeat(
     assert isinstance(media, dict)
     assert media["transcription_status"] == "failed"
     assert media["transcription_error"] == "media download failed"
-    assert any("teks" in sent["text"] for sent in mock_whatsapp.store.sent_messages)
+    # No active order conversation: the failure is recorded without an auto-reply.
+    assert mock_whatsapp.store.sent_messages == []
 
 
 def test_mock_stt_provider_returns_deterministic_transcript() -> None:

@@ -132,10 +132,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Registered first so the CORS middleware ends up outermost and can decorate
     # every response, including error responses produced by the logging middleware.
     app.add_middleware(BaseHTTPMiddleware, dispatch=request_context_middleware)
-    if cfg.cors_origins_list:
+    if cfg.cors_origins_list or cfg.cors_origin_regex.strip():
         app.add_middleware(
             CORSMiddleware,
             allow_origins=cfg.cors_origins_list,
+            allow_origin_regex=cfg.cors_origin_regex.strip() or None,
             allow_credentials=True,
             allow_methods=["*"],
             allow_headers=["*"],

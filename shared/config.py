@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     auto_seed_demo: bool = False
     api_v1_prefix: str = "/api/v1"
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    # Optional regex for wildcard CORS origins (e.g. Vercel preview deployments).
+    # Starlette matches allow_origins exactly; patterns need this separate knob.
+    cors_origin_regex: str = ""
 
     # Database
     database_url: str = "sqlite:///./orderdesk_dev.db"

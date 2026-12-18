@@ -19,6 +19,18 @@ Sumber rencana: `C:\Users\dzaki\.opencode\plan\phase17.md`
 - [x] Task 17.6: Frontend — field nama toko di /register, nama tenant di Pengaturan, kartu onboarding WhatsApp bila belum terhubung
 - [x] Task 17.7: Verifikasi penuh + migrasi live Neon + deploy Vercel (backend, lalu frontend) + smoke test 2 owner
 
+## Phase 17b — Isolasi Settings (18 Dec 2026)
+
+Pelaporan user: owner baru masih melihat data demo di Settings (daftar akun user, policy, config bridge WhatsApp). Probe live mengonfirmasi: data inti (produk/pelanggan/pesanan) sudah terisolasi, tetapi `GET /users` menampilkan semua akun demo, `GET /settings/policies` menampilkan policy demo, dan status WhatsApp menunjukkan bridge demo instance.
+
+- [x] 17b.1: Migrasi `20261218140000_phase17b_user_policy_tenancy.sql` — `users.tenant_id` + `automation_policies.tenant_id`, backfill (owner → tenantnya; sisanya → tenant default), unique index policy per tenant.
+- [x] 17b.2: Resolusi tenant prioritas `users.tenant_id` → tenant milik user → default; register mengaitkan akun owner ke tenantnya; `create_user`/sync menerima `tenant_id`.
+- [x] 17b.3: Users API per tenant — list ter-scope, create masuk tenant pembuat, ubah peran/sync lintas tenant = 404. Owner baru: daftar akun berisi dirinya sendiri.
+- [x] 17b.4: Automation policies per tenant (repo/service/route); `resolve_whatsapp_settings`: tenant non-default tanpa config = kondisi bersih "belum terhubung" (mock, tanpa secret/url instance) — tidak bisa minjam bridge demo; gateway outbound tenant-aware via auth opsional.
+- [x] 17b.5: `simulate_whatsapp_message` + `reset_demo_transactions` di-scope tenant (reset tidak lagi menghapus transaksi tenant lain / me-reset dataset demo untuk tenant non-default).
+- [x] 17b.6: Test isolasi tambahan (2 test baru, total 4 passed); full suite 196 passed + 3 gagal lama.
+- [x] 17b.7: Migrasi live + deploy backend/frontend + smoke live lulus (owner baru: 1 akun = dirinya, policies kosong, mode mock; demo owner: akun & bridge demo utuh).
+
 ## Verifikasi 17.7 (18 Dec 2026)
 
 - `ruff` bersih, `mypy` bersih (206 files), frontend typecheck/lint/test/build bersih, `pytest` hanya menyisakan 3 kegagalan lama yang sudah gagal sebelum Phase 17 (takeover operator, transkripsi STT, formatter pelanggan tak dikenal).

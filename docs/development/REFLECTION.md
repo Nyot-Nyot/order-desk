@@ -566,3 +566,31 @@ Status: Completed (18 Dec 2026)
 - Phase 18: Meta Embedded Signup (OAuth) agar koneksi WhatsApp cukup beberapa klik tanpa salin-tempel kredensial.
 - RLS per-tenant sebagai hardening kedua.
 - User yang dibuat admin (staff/manager) belum bisa ditugaskan ke tenant tertentu — mereka fallback ke tenant default. Butuh kolom `users.tenant_id` + pilihan tenant saat provisioning sebelum multi-owner sungguhan.
+
+---
+
+## Milestone: Phase 17b — Isolasi Settings per Tenant
+
+Status: Completed (18 Dec 2026)
+
+### Implemented
+- `users.tenant_id` dan `automation_policies.tenant_id` (migrasi 20261218140000): backfill owner -> tenantnya, sisanya -> tenant default; policy key unik per tenant.
+- Resolusi tenant: `users.tenant_id` -> tenant milik user -> default. Register mengaitkan akun owner ke tenantnya; provisioning admin assign tenant pembuat.
+- Users API per tenant: list ter-scope, create masuk tenant pembuat, role-change/sync lintas tenant 404.
+- `resolve_whatsapp_settings`: tenant non-default tanpa config = mock bersih (tanpa url/secret instance); fallback policy global hanya tenant default/anonymous.
+- Gateway outbound tenant-aware (auth opsional di dependency); simulate/reset demo booth di-scope tenant.
+
+### Technical Decisions
+- Tenant non-default tanpa config WhatsApp sengaja "dibekukan" ke mock, bukan env instance — mencegah tenant meminjam bridge demo dan membocorkan url/secret instance.
+- `get_whatsapp_gateway` tetap bisa dipanggil anonim (webhook Meta) lewat auth best-effort; gagal auth = anonymous, bukan 401.
+
+### Discoveries
+- Data inti (produk/pelanggan/pesanan) sudah terisolasi sejak Phase 17; kebocoran yang dilaporkan user seluruhnya berasal dari halaman Settings (users global, policies global, fallback WA global).
+- Bridge demo stuck "starting" tanpa QR karena creds.json lama (16 Des) dibaug resume; solusi: hapus folder `apps/whatsapp-bridge/session` lalu jalankan ulang `scripts/whatsapp_live.ps1 -AutoConfigure`.
+
+### Problems and Limitations
+- Email tetap unik global (belum per-tenant); dua toko tidak bisa punya akun dengan email sama.
+- User yang dibuat admin selalu masuk tenant pembuatnya; belum ada pemilihan tenant eksplisit saat provisioning.
+
+### Follow-up
+- Phase 18: Meta Embedded Signup; RLS per-tenant; pemilihan tenant saat provisioning user.

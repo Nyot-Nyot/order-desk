@@ -13,7 +13,14 @@
 - **Konfigurasi WhatsApp per tenant** (tabel `tenant_whatsapp_configs`): tiap toko menyimpan kredensial Meta Cloud API miliknya sendiri; webhook di-route ke tenant via `phone_number_id`. Config global lama tetap fallback untuk tenant default.
 - Frontend: field nama toko saat daftar, nama toko tampil di Pengaturan, kartu onboarding WhatsApp saat belum terhubung.
 - Migrasi live Neon terpasang & terverifikasi (backfill lengkap); backend + frontend ter-deploy ke Vercel; smoke test live 2 owner lulus (registrasi, isolasi data, isolasi config WhatsApp).
-- Test: `tests/integration/test_tenant_isolation.py` (2 passed) mencakup isolasi penuh dua owner; sisanya hanya 3 kegagalan lama yang sudah gagal sebelum fase ini.
+- Test: `tests/integration/test_tenant_isolation.py` mencakup isolasi penuh dua owner; sisanya hanya 3 kegagalan lama yang sudah gagal sebelum fase ini.
+
+### Phase 17b — Isolasi Settings per Tenant (Completed 18 Dec 2026)
+
+- Perbaikan laporan user: owner baru masih melihat data demo di Settings. Sekarang `users` dan `automation_policies` punya `tenant_id` (migrasi `20261218140000_phase17b_user_policy_tenancy.sql`): manajemen akun hanya menampilkan/mengelola akun bisnis sendiri — owner baru langsung melihat daftar akun yang berisi dirinya sendiri, staff yang dibuat masuk tenant pembuatnya, dan perubahan peran lintas tenant = 404.
+- Policy otomasi per tenant; tenant baru yang belum konfigurasi WhatsApp berstatus "belum terhubung" (mock) — bridge/secret demo instance tidak lagi terlihat maupun dipakai tenant lain.
+- Demo booth (`simulate`/`reset data`) di-scope tenant: reset milik owner baru tidak menghapus data tenant lain.
+- Verifikasi: 4 test isolasi passed, full suite 196 passed (3 gagal lama), migrasi live + deploy Vercel + smoke live lulus.
 
 ## Previous Milestone
 

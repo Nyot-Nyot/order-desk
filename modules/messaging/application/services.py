@@ -25,6 +25,7 @@ from modules.integrations.whatsapp.contracts import (
     WhatsAppGateway,
 )
 from modules.integrations.whatsapp.policy import MessagingPolicy
+from modules.messaging.application.store_questions import StoreQuestionService
 from modules.messaging.domain.customer_formatter import (
     format_ambiguous_order_nudge_message,
     format_approval_pending_message,
@@ -42,6 +43,7 @@ from modules.orders.application.sales_orders import SalesOrderService
 from modules.orders.application.services import OrderDraftService
 from modules.orders.domain.rules import ValidationStatus, WorkflowState
 from modules.orders.infrastructure.models import OrderTaskModel, SalesOrderModel
+from modules.products.application.services import ProductService
 from modules.quotations.application.services import QuotationService
 from modules.quotations.domain.enums import ConfirmationDecision, QuotationStatus
 from modules.quotations.infrastructure.repositories import QuotationRepository
@@ -57,6 +59,22 @@ _ORDER_HINT_RE = re.compile(
 _NON_STORE_REPLIES = frozenset(
     {"halo", "hai", "hi", "ok", "oke", "ya", "tidak", "setuju", "batal", "tes", "test"}
 )
+
+
+_ORDER_TAIL_RE = re.compile(
+    r"\b(?:pesan|order|mau beli|beli)\b"
+    r"|\b\d+(?:[.,]\d+)?\s*(?:karung|dus|sak|kg|pcs|buah|botol|karton|box|pack|liter|l)\b",
+    re.IGNORECASE,
+)
+
+
+def _extract_order_tail(text: str) -> str | None:
+    """Return the order details from lines after a store-name line, if any."""
+    lines = [ln.strip(" -–*,") for ln in text.strip().splitlines() if ln.strip(" -–*,")]
+    if len(lines) < 2:
+        return None
+    rest = "\n".join(lines[1:])
+    return rest if _ORDER_TAIL_RE.search(rest) else None
 
 
 def _parse_demo_onboarding_reply(text: str) -> tuple[str, str | None, str | None] | None:
@@ -136,10 +154,13 @@ def _is_group_thread(sender: str | None) -> bool:
     """Whether an inbound sender identifies a group/broadcast/channel thread."""
     lowered = (sender or "").strip().lower()
     return any(lowered.endswith(suffix) for suffix in _GROUP_THREAD_SUFFIXES)
+
+
 _REGISTRATION_HINT_RE = re.compile(
     r"\b(nama\s*(toko|perusahaan|outlet|pemesan)|toko|perusahaan|alamat)\s*[:=-]",
     re.IGNORECASE,
 )
+_ORDER_ACTION_RE = re.compile(r"\b(?:pesan|order|beli|kirim|tambah)\b", re.IGNORECASE)
 
 
 def _looks_like_order_intent(text: str) -> bool:
@@ -198,6 +219,8 @@ class MessageIntakeService:
         self._stt = stt_provider
         self._conv_repo = ConversationRepository(db, tenant=tenant)
         self._customers = CustomerService(db, tenant=tenant)
+        self._products_service = ProductService(db, tenant=tenant)
+        self._store_questions = StoreQuestionService(db, self._products_service, tenant=tenant)
         self._orders = OrderDraftService(
             db,
             customers=self._customers,
@@ -399,7 +422,7 @@ class MessageIntakeService:
             and conv.customer_id is None
             and conv.status == "waiting_customer"
         ):
-            parsed = _parse_demo_onboarding_reply(text)
+            parsed = self._parse_onboarding_reply(text)
             if parsed is not None:
                 store_name, delivery_address, order_text = parsed
                 return self._onboard_and_reprocess(
@@ -422,7 +445,22 @@ class MessageIntakeService:
         ):
             return None
 
-        if not _looks_like_order_intent(text):
+        store_question = self._store_questions.is_store_inquiry(text)
+        order_action = bool(_ORDER_ACTION_RE.search(text))
+        order_like = _looks_like_order_intent(text)
+
+        if store_question and (not order_action or not _ORDER_HINT_RE.search(text)):
+            # Store-related question (catalog list, price, stock, discount):
+            # answer directly from real records without an AI classification call.
+            self._send_agent_reply(
+                conv=conv,
+                recipient=normalized_sender,
+                text=self._store_questions.answer(text) or format_inquiry_guidance_message(),
+                order_task_id=None,
+            )
+            return None
+
+        if not order_like and not store_question:
             # Random/personal chatter with no active order: stay silent.
             # No reply, no draft, no onboarding prompt.
             return None
@@ -433,7 +471,8 @@ class MessageIntakeService:
         classification = self._ai.classify_intent(text, AgentContext())
         if (
             classification.intent == MessageIntent.NON_ORDER
-            or classification.intent in (
+            or classification.intent
+            in (
                 MessageIntent.DELIVERY_INQUIRY,
                 MessageIntent.DELIVERY_CONFIRMED,
             )
@@ -457,10 +496,13 @@ class MessageIntakeService:
             return None
 
         if classification.intent == MessageIntent.INQUIRY:
+            # Store-related question: answer with grounded catalog/price/stock
+            # data; fall back to the fixed guidance when nothing matches.
+            store_answer = self._store_questions.answer(text)
             self._send_agent_reply(
                 conv=conv,
                 recipient=normalized_sender,
-                text=format_inquiry_guidance_message(),
+                text=store_answer or format_inquiry_guidance_message(),
                 order_task_id=None,
             )
             return None
@@ -481,6 +523,27 @@ class MessageIntakeService:
             sender=normalized_sender,
             text=text,
         )
+
+    def _parse_onboarding_reply(self, text: str) -> tuple[str, str | None, str | None] | None:
+        """Parse a store-registration reply with the AI first, regex fallback.
+
+        The LLM rejects nonsense/slang/order-only replies that the deterministic
+        parser would happily accept as a store name (e.g. 'apalah'). When the AI
+        is unavailable or unsure, the legacy regex parser decides.
+        """
+        try:
+            ai_result = self._ai.parse_registration_reply(text)
+        except Exception:  # noqa: BLE001 - AI failure must not block onboarding
+            ai_result = None
+        if ai_result is not None and ai_result.is_registration and ai_result.store_name:
+            return (
+                ai_result.store_name.strip(),
+                ai_result.delivery_address.strip() if ai_result.delivery_address else None,
+                _extract_order_tail(text),
+            )
+        if ai_result is not None and not ai_result.is_registration and ai_result.confidence >= 0.6:
+            return None
+        return _parse_demo_onboarding_reply(text)
 
     def _handle_post_order_message(
         self,
@@ -552,9 +615,7 @@ class MessageIntakeService:
 
         return False
 
-    def _latest_sales_order_for_conversation(
-        self, conversation_id: UUID
-    ) -> SalesOrderModel | None:
+    def _latest_sales_order_for_conversation(self, conversation_id: UUID) -> SalesOrderModel | None:
         """Return the most recent sales order created from this conversation."""
         stmt = (
             select(SalesOrderModel)
@@ -595,9 +656,7 @@ class MessageIntakeService:
             .where(
                 MessageModel.conversation_id == conversation_id,
                 MessageModel.direction == "outbound",
-                MessageModel.content["text"].as_string().like(
-                    "%Kami siap membantu pesanan Anda%"
-                ),
+                MessageModel.content["text"].as_string().like("%Kami siap membantu pesanan Anda%"),
             )
             .limit(1)
         )

@@ -8,6 +8,7 @@ from modules.agent.domain.schemas import (
     IntentClassificationOutput,
     OrderExtractionOutput,
     ProductCandidateChoiceOutput,
+    RegistrationReplyOutput,
 )
 
 
@@ -20,6 +21,17 @@ class AIProvider(Protocol):
         context: AgentContext,
     ) -> IntentClassificationOutput:
         """Classify customer intent while treating message text as untrusted data."""
+        ...
+
+    def parse_registration_reply(
+        self,
+        message: str,
+    ) -> RegistrationReplyOutput:
+        """Extract store name / address from a reply to the onboarding prompt.
+
+        Used to reject nonsense or unrelated replies instead of registering
+        them as the visitor's store name.
+        """
         ...
 
     def extract_order(

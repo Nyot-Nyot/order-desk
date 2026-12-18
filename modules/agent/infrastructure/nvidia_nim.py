@@ -12,6 +12,7 @@ from modules.agent.domain.schemas import (
     IntentClassificationOutput,
     OrderExtractionOutput,
     ProductCandidateChoiceOutput,
+    RegistrationReplyOutput,
 )
 from shared.config import Settings
 from shared.exceptions.errors import ExternalServiceError
@@ -71,7 +72,9 @@ class NvidiaNimAIProvider:
             "- confirm_order: approves a pending quotation (e.g. 'setuju', 'gas', 'deal').\n"
             "- request_change: asks to modify a pending order/quotation.\n"
             "- cancel_order: cancels a pending order.\n"
-            "- inquiry: asks about catalog, prices, or stock availability of products.\n"
+            "- inquiry: asks about the store's catalog (what products it sells), prices, "
+            "stock availability, or asks for a discount/promotion/special price. The system "
+            "answers such questions with official catalog data; never promise a discount.\n"
             "- delivery_inquiry: asks about the shipment/status of an order already placed.\n"
             "- delivery_confirmed: states the goods have arrived/been received.\n"
             "- non_order: personal chat, small talk, greetings, jokes, forwarded content, "
@@ -125,6 +128,36 @@ class NvidiaNimAIProvider:
             max_retries=self._max_retries,
         )
 
+    def parse_registration_reply(
+        self,
+        message: str,
+    ) -> RegistrationReplyOutput:
+        """Validate/extract a store-registration reply with the LLM.
+
+        Rejects nonsense, slang, questions, and order-only messages so random
+        text never becomes a customer's store name.
+        """
+        system_prompt = (
+            f"{_SECURITY_PREAMBLE}\n"
+            "The store's WhatsApp assistant just asked an unknown visitor to reply with their "
+            "store/company name (and optionally a delivery address) so a customer account can "
+            "be created. Extract that registration information from the visitor's reply.\n"
+            "Set is_registration=true ONLY when the reply actually provides a plausible store/"
+            "company name (e.g. 'Toko Berkah Jaya', 'nama toko: Berkah', or a name line "
+            "optionally followed by an address or order details). A plausible store name is at "
+            "least 3 characters and is NOT a mere interjection, pronoun, slang word, random "
+            "word, greeting, question, or order-only message (e.g. 'apalah', 'terserah', "
+            "'wok', 'gitu aja', 'halo', 'pesan beras 2 karung').\n"
+            'JSON schema: {"is_registration": <bool>, "store_name": "<str|null>", '
+            '"delivery_address": "<str|null>", "confidence": 0.0-1.0}'
+        )
+        user_prompt = self._build_user_prompt(message=message, context=AgentContext())
+        return run_with_schema_retry(
+            lambda feedback: self._chat(system_prompt, user_prompt, feedback),
+            RegistrationReplyOutput,
+            max_retries=self._max_retries,
+        )
+
     def disambiguate_product(
         self,
         mentioned_name: str,
@@ -161,7 +194,8 @@ class NvidiaNimAIProvider:
             f"{_SECURITY_PREAMBLE}\n"
             "Write a concise, polite Indonesian WhatsApp clarification message to the B2B "
             "customer addressing ONLY the listed validation issues. Do not ask about items "
-            "that are already valid.\n"
+            "that are already valid. Use plain Indonesian only: no English words, no emojis, "
+            "no markdown, no internal codes (SKU/task numbers). "
             'JSON schema: {"message": "<indonesian whatsapp text>", "questions": ["<str>"]}'
         )
         payload = {

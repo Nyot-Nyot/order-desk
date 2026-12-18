@@ -115,6 +115,18 @@ class OrderInterpretationService:
 
         for item in extracted.items:
             if item.quantity is None or item.unit is None:
+                # If the product does not exist in the catalog at all, say so
+                # immediately instead of asking for the quantity of something
+                # that can never be fulfilled (observed 18 Dec 2026).
+                catalog_check = self._products.search_products(
+                    item.mentioned_name, include_inactive=False
+                )
+                if not catalog_check.candidates:
+                    unclear_issues.append(
+                        f"Produk '{item.mentioned_name}' belum tersedia di katalog kami. "
+                        "Mohon sebutkan nama produk lain yang ingin dipesan."
+                    )
+                    continue
                 unclear_items.append(
                     {
                         "mentioned_name": item.mentioned_name,
@@ -147,7 +159,12 @@ class OrderInterpretationService:
         for segment in extracted.unparsed_segments:
             unclear_issues.append(f"Permintaan '{segment}' belum dapat dipahami dengan jelas")
 
-        if not complete_inputs and not unclear_items and not extracted.unparsed_segments:
+        if (
+            not complete_inputs
+            and not unclear_items
+            and not extracted.unparsed_segments
+            and not unclear_issues
+        ):
             # Order intent stated without any identifiable item -> request clarification safely
             unclear_issues.append(
                 "Mohon sebutkan nama produk, jumlah, dan satuan yang ingin dipesan."

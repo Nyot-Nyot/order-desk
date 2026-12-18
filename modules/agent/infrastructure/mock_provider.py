@@ -11,6 +11,7 @@ from modules.agent.domain.schemas import (
     MessageIntent,
     OrderExtractionOutput,
     ProductCandidateChoiceOutput,
+    RegistrationReplyOutput,
 )
 
 _INJECTION_PATTERNS = (
@@ -48,6 +49,37 @@ _DELIVERY_INQUIRY_WORDS = (
     "status pengiriman",
     "kurir",
     "di jalan mana",
+)
+_NON_REGISTRATION_REPLIES = frozenset(
+    {
+        "apalah",
+        "terserah",
+        "entah",
+        "apa saja",
+        "apa aja",
+        "gitu",
+        "gitu aja",
+        "mau tau",
+        "gapapa",
+        "nggak tau",
+        "gak tau",
+        "maaf",
+        "makasih",
+        "terima kasih",
+        "siap",
+        "bro",
+        "wok",
+        "gan",
+        "bang",
+        "sis",
+        "oi",
+        "hah",
+        "hei",
+    }
+)
+_ORDER_HINT_MOCK_RE = re.compile(
+    r"\b\d+(?:[.,]\d+)?\s*(?:karung|dus|sak|kg|pcs|buah|botol|karton|box|pack|liter|l)\b",
+    re.IGNORECASE,
 )
 _ORDER_VERBS = ("pesan", "kirim", "order", "mau", "beli", "ambil", "tambah", "minta")
 _CLAUSE_SPLIT_RE = re.compile(r"(?:,|\n|;|\bsama\b|\bdan\b)", re.IGNORECASE)
@@ -196,6 +228,34 @@ class DeterministicMockAIProvider:
             delivery_request=delivery_req,
             confidence=intent_res.confidence,
             reasoning_summary=intent_res.reason,
+        )
+
+    def parse_registration_reply(
+        self,
+        message: str,
+    ) -> RegistrationReplyOutput:
+        """Deterministic stand-in for the LLM registration parser.
+
+        Mirrors the production heuristic: a plausible store name on the first
+        line registers; nonsense/slang/order-only replies are rejected.
+        """
+        cleaned = message.strip()
+        if not cleaned or len(cleaned) > 220:
+            return RegistrationReplyOutput()
+        lines = [ln.strip(" -–*,") for ln in cleaned.splitlines() if ln.strip(" -–*,")]
+        if not lines:
+            return RegistrationReplyOutput()
+        first = lines[0].lower()
+        if first in _NON_REGISTRATION_REPLIES:
+            return RegistrationReplyOutput()
+        if len(lines[0]) < 3 or len(lines[0]) > 120:
+            return RegistrationReplyOutput()
+        if _ORDER_HINT_MOCK_RE.search(lines[0]) or any(verb in first for verb in _ORDER_VERBS):
+            return RegistrationReplyOutput()
+        return RegistrationReplyOutput(
+            is_registration=True,
+            store_name=lines[0],
+            confidence=0.9,
         )
 
     def disambiguate_product(

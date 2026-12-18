@@ -177,8 +177,8 @@ def test_group_messages_never_create_conversations(db_session: Session) -> None:
     assert db_session.scalars(select(ConversationModel)).all() == []
 
 
-def test_inquiry_receives_catalog_guidance_without_draft(db_session: Session) -> None:
-    """Price/stock inquiries get the fixed catalog guidance and no order draft."""
+def test_product_inquiry_gets_grounded_price_answer_without_draft(db_session: Session) -> None:
+    """Price/stock inquiries get real catalog data (price + stock), no order draft."""
     _seed_catalog_and_customer(db_session)
     wa = MockWhatsAppGateway()
     intake = _intake(db_session, wa, _StubProvider(MessageIntent.INQUIRY, 0.9))
@@ -192,7 +192,92 @@ def test_inquiry_receives_catalog_guidance_without_draft(db_session: Session) ->
     )
 
     assert len(wa.store.sent_messages) == 1
-    assert "harga atau stok" in str(wa.store.sent_messages[0]["text"])
+    reply = str(wa.store.sent_messages[0]["text"])
+    assert "Rp 320.000" in reply
+    assert _order_task_count(db_session) == 0
+
+
+def test_catalog_question_gets_grounded_answer(db_session: Session) -> None:
+    """'What do you sell?' is answered from the real catalog without an AI call."""
+    _seed_catalog_and_customer(db_session)
+    wa = MockWhatsAppGateway()
+    # Stub says NON_ORDER, yet the high-precision catalog path answers directly.
+    intake = _intake(db_session, wa, _StubProvider(MessageIntent.NON_ORDER, 0.9))
+
+    intake.process_webhook(
+        _wa_payload(
+            sender="6281114443333",
+            message_id="wamid-cat-1",
+            text="apa saja barang yang ada di toko?",
+        )
+    )
+
+    assert len(wa.store.sent_messages) == 1
+    reply = str(wa.store.sent_messages[0]["text"])
+    assert "Beras Premium 25kg" in reply
+    assert "Rp 320.000" in reply
+    assert "stok" in reply
+    assert _order_task_count(db_session) == 0
+
+
+def test_discount_request_gets_official_price_and_owner_referral(db_session: Session) -> None:
+    """Discount requests get official prices and an owner referral — never a fake discount."""
+    _seed_catalog_and_customer(db_session)
+    wa = MockWhatsAppGateway()
+    intake = _intake(db_session, wa, _StubProvider(MessageIntent.INQUIRY, 0.9))
+
+    intake.process_webhook(
+        _wa_payload(
+            sender="6281114443334",
+            message_id="wamid-disc-1",
+            text="minta harga diskon beras premium dong",
+        )
+    )
+
+    assert len(wa.store.sent_messages) == 1
+    reply = str(wa.store.sent_messages[0]["text"])
+    assert "pemilik toko" in reply
+    assert "Rp 320.000" in reply
+    assert "%" not in reply
+
+
+def test_stock_question_answers_with_inventory(db_session: Session) -> None:
+    """Stock questions answer with the real inventory snapshot."""
+    _seed_catalog_and_customer(db_session)
+    wa = MockWhatsAppGateway()
+    intake = _intake(db_session, wa, _StubProvider(MessageIntent.INQUIRY, 0.9))
+
+    intake.process_webhook(
+        _wa_payload(
+            sender="6281114443335",
+            message_id="wamid-stock-1",
+            text="stok beras premium 25kg ada berapa?",
+        )
+    )
+
+    assert len(wa.store.sent_messages) == 1
+    reply = str(wa.store.sent_messages[0]["text"])
+    assert "Beras Premium 25kg" in reply
+    assert "50 karung" in reply
+
+
+def test_unknown_store_question_says_not_in_catalog(db_session: Session) -> None:
+    """A price/stock question for an unknown product gets a catalog fallback, not silence."""
+    _seed_catalog_and_customer(db_session)
+    wa = MockWhatsAppGateway()
+    intake = _intake(db_session, wa, _StubProvider(MessageIntent.INQUIRY, 0.9))
+
+    intake.process_webhook(
+        _wa_payload(
+            sender="6281114443336",
+            message_id="wamid-unknown-1",
+            text="stok gula pasir ada?",
+        )
+    )
+
+    assert len(wa.store.sent_messages) == 1
+    reply = str(wa.store.sent_messages[0]["text"])
+    assert "belum tersedia di katalog" in reply
     assert _order_task_count(db_session) == 0
 
 
@@ -327,6 +412,53 @@ def test_registered_customer_does_not_get_nudge(db_session: Session) -> None:
         )
     )
     assert wa.store.sent_messages == []
+
+
+def test_nonsense_reply_is_not_accepted_as_store_name(db_session: Session) -> None:
+    """A visitor answering the store-name prompt with nonsense stays unregistered."""
+    _seed_catalog_and_customer(db_session)
+    wa = MockWhatsAppGateway()
+    intake = MessageIntakeService(
+        db_session,
+        whatsapp=wa,
+        ai_provider=DeterministicMockAIProvider(),
+        allow_demo_self_onboarding=True,
+    )
+    sender = "6281113332222"
+
+    intake.process_webhook(
+        _wa_payload(sender=sender, message_id="wamid-nr-1", text="Bro pesan beras 5 kg 10 karung")
+    )
+    assert len(wa.store.sent_messages) == 1  # onboarding prompt
+
+    # "apalah" (nonsense) must NOT become the store name, and gets no reply.
+    intake.process_webhook(_wa_payload(sender=sender, message_id="wamid-nr-2", text="apalah"))
+    assert len(wa.store.sent_messages) == 1
+
+    conv = db_session.scalar(
+        select(ConversationModel).where(ConversationModel.external_thread_id == "+6281113332222")
+    )
+    assert conv is not None
+    assert conv.customer_id is None
+
+
+def test_unknown_product_gets_catalog_message_not_quantity_question(db_session: Session) -> None:
+    """An order for a product outside the catalog says so instead of asking quantity."""
+    from modules.agent.application.services import OrderInterpretationService
+    from scripts.seed_demo import seed_demo_data
+
+    seed_demo_data(db_session)
+    service = OrderInterpretationService(db_session, DeterministicMockAIProvider())
+    result = service.interpret_message(
+        message="mau pesan babi panggang",
+        whatsapp_number="+6281234567890",
+    )
+    task = result.order_task
+    assert task is not None
+    summary_issues = (task.draft.validation_summary or {}).get("issues") or []
+    assert any("belum tersedia di katalog" in str(issue) for issue in summary_issues), (
+        summary_issues
+    )
 
 
 def test_resume_landing_on_human_review_still_replies(db_session: Session) -> None:

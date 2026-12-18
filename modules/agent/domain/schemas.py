@@ -78,6 +78,15 @@ class ClarificationMessageOutput(BaseModel):
     questions: list[str] = Field(default_factory=list)
 
 
+class RegistrationReplyOutput(BaseModel):
+    """Structured extraction of a store-registration reply (onboarding prompt answer)."""
+
+    is_registration: bool = False
+    store_name: str | None = Field(default=None, max_length=120)
+    delivery_address: str | None = Field(default=None, max_length=200)
+    confidence: float = Field(default=0.8, ge=0.0, le=1.0)
+
+
 class AgentContext(BaseModel):
     """Minimal step-scoped context passed to the AI provider (TDD Section 8.8)."""
 

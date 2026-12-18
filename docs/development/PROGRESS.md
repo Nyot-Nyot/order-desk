@@ -15,6 +15,11 @@
 - Intent baru `delivery_inquiry`/`delivery_confirmed`; provider OpenAI-compatible generik (`openai_compatible`) supaya gateway lain bisa dicolok via env.
 - Verifikasi: **204 test passed, 0 failed** (3 kegagalan lama ikut terselesaikan oleh keputusan gating baru), ruff/mypy bersih, ter-deploy + smoke live lulus.
 
+### Phase 19 (branch `dev`) — WhatsApp Resmi: Meta Embedded Signup + Perbaikan Onboarding
+
+- **Embedded Signup** (kode selesai, menunggu env Meta): tombol "Hubungkan WhatsApp Resmi" + `MetaEmbeddedSignupService` (code → token → WABA → phone_number_id → config tenant). Panduan setup Meta: `docs/development/PHASE19_TASKS.md`.
+- **Fix onboarding (lapangan 18 Des)**: balasan gabungan "nama toko\ndetail pesanan" kini diterima — sebelumnya semua balasan yang mengandung jumlah+satuan ditolak sehingga pengunjung terjebak loop pesan onboarding yang sama. Balasan berisi pesanan tanpa nama toko kini dapat nudge yang lebih jelas (bukan pengulangan pesan identik). Test: 2 kasus baru di `test_agent_conversation_gating.py`.
+
 ## Previous Milestone
 
 - **Milestone:** Phase 17: Multi-tenancy + WhatsApp Self-Setup

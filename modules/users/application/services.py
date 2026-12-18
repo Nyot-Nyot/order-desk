@@ -48,6 +48,7 @@ class UserProvisioningService:
         password: str | None,
         full_name: str,
         role: Role,
+        tenant_id: UUID | None = None,
     ) -> tuple[UserModel, str | None]:
         """Create a dashboard user and provision the matching identity account.
 
@@ -96,6 +97,8 @@ class UserProvisioningService:
             profile.full_name = full_name.strip()
             profile.role_id = role.value
             profile.is_active = True
+        if tenant_id is not None:
+            profile.tenant_id = tenant_id
         self._db.commit()
         self._db.refresh(profile)
         return profile, (None if password else temporary_password)
@@ -118,7 +121,9 @@ class UserProvisioningService:
         )
         return None if password else temporary_password
 
-    def sync_from_identity_provider(self, *, default_role: Role = Role.STAFF) -> UserSyncResult:
+    def sync_from_identity_provider(
+        self, *, default_role: Role = Role.STAFF, tenant_id: UUID | None = None
+    ) -> UserSyncResult:
         """Create missing local profiles for identity-provider accounts."""
         accounts = self._gateway.list_accounts()
         created: list[UUID] = []
@@ -139,6 +144,7 @@ class UserProvisioningService:
                 full_name=email.split("@")[0],
                 role_id=default_role.value,
                 is_active=True,
+                tenant_id=tenant_id,
             )
             self._users.add(user)
             created.append(account.user_id)

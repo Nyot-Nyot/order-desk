@@ -96,11 +96,14 @@ def register(
         full_name=payload.full_name,
         role=Role.OWNER,
     )
-    create_tenant_for_user(
+    tenant = create_tenant_for_user(
         db,
         owner_id=profile.id,
         name=payload.tenant_name or payload.full_name,
     )
+    # Link the owner account to its own tenant so user management and other
+    # tenant-scoped queries resolve without relying on tenant ownership alone.
+    profile.tenant_id = tenant.id
     db.commit()
     session, user = auth_service.login(email=payload.email, password=payload.password)
     user = _with_tenant(db, user)

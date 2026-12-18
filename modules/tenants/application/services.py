@@ -56,7 +56,17 @@ def get_default_tenant(db: Session) -> TenantModel:
 
 
 def resolve_tenant_for_user(db: Session, user_id: UUID) -> TenantModel:
-    """Resolve the tenant a user operates in: their own tenant, else the default."""
+    """Resolve the tenant a user operates in.
+
+    Priority: explicit ``users.tenant_id`` (set at registration or when an
+    admin provisions the account), then a tenant the user owns, then the
+    legacy default tenant.
+    """
+    user = db.get(UserModel, user_id)
+    if user is not None and user.tenant_id is not None:
+        assigned = db.get(TenantModel, user.tenant_id)
+        if assigned is not None and assigned.is_active:
+            return assigned
     tenant = get_tenant_for_owner(db, user_id)
     if tenant is not None:
         return tenant

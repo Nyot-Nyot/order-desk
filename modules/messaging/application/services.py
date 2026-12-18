@@ -27,6 +27,10 @@ from modules.integrations.whatsapp.contracts import (
 from modules.integrations.whatsapp.policy import MessagingPolicy
 from modules.messaging.domain.customer_formatter import (
     format_approval_pending_message,
+    format_delivery_confirmed_message,
+    format_delivery_status_message,
+    format_inquiry_guidance_message,
+    format_no_active_quotation_message,
     format_quotation_whatsapp_message,
     format_sales_order_confirmed_message,
     format_unknown_customer_message,
@@ -35,7 +39,7 @@ from modules.orders.application.ports import SalesOrderGateway
 from modules.orders.application.sales_orders import SalesOrderService
 from modules.orders.application.services import OrderDraftService
 from modules.orders.domain.rules import ValidationStatus, WorkflowState
-from modules.orders.infrastructure.models import OrderTaskModel
+from modules.orders.infrastructure.models import OrderTaskModel, SalesOrderModel
 from modules.quotations.application.services import QuotationService
 from modules.quotations.domain.enums import ConfirmationDecision, QuotationStatus
 from modules.quotations.infrastructure.repositories import QuotationRepository
@@ -99,6 +103,19 @@ _ORDER_VERB_RE = re.compile(
     r"\b(pesan|order|beli|kirim|tambah|minta|stok|harga)\b",
     re.IGNORECASE,
 )
+# WhatsApp group/broadcast/channel thread suffixes. The bridge already filters
+# these out; this is the backend-side defensive guard so group chatter can
+# never create conversations or trigger agent replies.
+_GROUP_THREAD_SUFFIXES = ("@g.us", "@broadcast", "@newsletter")
+# Minimum AI confidence required before a brand-new conversation engages the
+# order pipeline. Below this the message is treated as personal chatter.
+_MIN_ORDER_CONFIDENCE = 0.5
+
+
+def _is_group_thread(sender: str | None) -> bool:
+    """Whether an inbound sender identifies a group/broadcast/channel thread."""
+    lowered = (sender or "").strip().lower()
+    return any(lowered.endswith(suffix) for suffix in _GROUP_THREAD_SUFFIXES)
 _REGISTRATION_HINT_RE = re.compile(
     r"\b(nama\s*(toko|perusahaan|outlet|pemesan)|toko|perusahaan|alamat)\s*[:=-]",
     re.IGNORECASE,
@@ -221,6 +238,10 @@ class MessageIntakeService:
         for msg in inbound_msgs:
             if self._conv_repo.get_message_by_external_id(msg.external_id) is not None:
                 deduplicated += 1
+                continue
+            if _is_group_thread(msg.sender):
+                # Group/broadcast chatter is never the agent's responsibility.
+                ignored += 1
                 continue
             if not self._policy.is_allowed(msg.sender):
                 # Demo safety net: persist but never act on unknown senders.
@@ -354,9 +375,51 @@ class MessageIntakeService:
                     reprocess_last_order=True,
                 )
 
+        # Lifecycle after a sales order exists: delivery questions and receipt
+        # confirmations are answered here, before the order-intent gate.
+        if self._handle_post_order_message(
+            conv=conv,
+            sender=normalized_sender,
+            text=text,
+        ):
+            return None
+
         if not _looks_like_order_intent(text):
             # Random/personal chatter with no active order: stay silent.
             # No reply, no draft, no onboarding prompt.
+            return None
+
+        # AI arbitration: only messages with a clear ordering/commercial intent
+        # engage the pipeline. Personal chat, small talk, and low-confidence
+        # messages are silently ignored (product decision, 18 Dec 2026).
+        classification = self._ai.classify_intent(text, AgentContext())
+        if (
+            classification.intent == MessageIntent.NON_ORDER
+            or classification.intent in (
+                MessageIntent.DELIVERY_INQUIRY,
+                MessageIntent.DELIVERY_CONFIRMED,
+            )
+            or classification.confidence < _MIN_ORDER_CONFIDENCE
+        ):
+            return None
+
+        if classification.intent == MessageIntent.INQUIRY:
+            self._send_agent_reply(
+                conv=conv,
+                recipient=normalized_sender,
+                text=format_inquiry_guidance_message(),
+                order_task_id=None,
+            )
+            return None
+
+        if classification.intent in (MessageIntent.CONFIRM_ORDER, MessageIntent.CANCEL_ORDER):
+            # No active quotation to act on: politely say so instead of guessing.
+            self._send_agent_reply(
+                conv=conv,
+                recipient=normalized_sender,
+                text=format_no_active_quotation_message(),
+                order_task_id=None,
+            )
             return None
 
         return self._process_new_order_text(
@@ -365,6 +428,89 @@ class MessageIntakeService:
             sender=normalized_sender,
             text=text,
         )
+
+    def _handle_post_order_message(
+        self,
+        *,
+        conv: ConversationModel,
+        sender: str,
+        text: str,
+    ) -> bool:
+        """Answer delivery questions / record receipt for conversations with a sales order.
+
+        Returns True when the message was handled (a reply was sent or state
+        changed) and no further order interpretation should happen.
+        """
+        sales_order = self._latest_sales_order_for_conversation(conv.id)
+        if sales_order is None:
+            return False
+
+        classification = self._ai.classify_intent(
+            text,
+            AgentContext(current_workflow_state=WorkflowState.COMPLETED.value),
+        )
+
+        if (
+            classification.intent == MessageIntent.DELIVERY_CONFIRMED
+            and sales_order.status != "delivered"
+        ):
+            sales_order.status = "delivered"
+            customer_name = (
+                self._customers.get_customer(str(sales_order.customer_id)).name
+                if sales_order.customer_id
+                else None
+            )
+            AuditService(self._db).record(
+                actor_type=ActorType.CUSTOMER,
+                actor_id=sender,
+                action="order.delivery_confirmed",
+                entity_type="sales_order",
+                entity_id=str(sales_order.id),
+                tenant_id=conv.tenant_id,
+                details={"order_number": sales_order.order_number},
+            )
+            conv.status = "closed"
+            self._send_agent_reply(
+                conv=conv,
+                recipient=sender,
+                text=format_delivery_confirmed_message(
+                    customer_name=customer_name,
+                    order_number=sales_order.order_number,
+                ),
+                order_task_id=sales_order.order_task_id,
+            )
+            return True
+
+        if classification.intent == MessageIntent.DELIVERY_INQUIRY:
+            self._send_agent_reply(
+                conv=conv,
+                recipient=sender,
+                text=format_delivery_status_message(
+                    order_number=sales_order.order_number,
+                    item_count=len(sales_order.items),
+                    total_amount=sales_order.total_amount,
+                    status=sales_order.status,
+                    delivery_address=sales_order.delivery_address,
+                    currency=sales_order.currency,
+                ),
+                order_task_id=sales_order.order_task_id,
+            )
+            return True
+
+        return False
+
+    def _latest_sales_order_for_conversation(
+        self, conversation_id: UUID
+    ) -> SalesOrderModel | None:
+        """Return the most recent sales order created from this conversation."""
+        stmt = (
+            select(SalesOrderModel)
+            .join(OrderTaskModel, SalesOrderModel.order_task_id == OrderTaskModel.id)
+            .where(OrderTaskModel.conversation_id == conversation_id)
+            .order_by(SalesOrderModel.created_at.desc())
+            .limit(1)
+        )
+        return self._db.scalar(stmt)
 
     def quick_register_customer(
         self,

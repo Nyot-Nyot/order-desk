@@ -15,6 +15,8 @@ class MessageIntent(StrEnum):
     REQUEST_CHANGE = "request_change"
     CANCEL_ORDER = "cancel_order"
     INQUIRY = "inquiry"
+    DELIVERY_INQUIRY = "delivery_inquiry"
+    DELIVERY_CONFIRMED = "delivery_confirmed"
     NON_ORDER = "non_order"
     MANIPULATION_ATTEMPT = "manipulation_attempt"
 

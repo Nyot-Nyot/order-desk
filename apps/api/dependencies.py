@@ -36,8 +36,14 @@ from shared.security.rbac import Permission, has_permission
 
 
 def get_ai_provider(settings: Annotated[Settings, Depends(get_settings)]) -> AIProvider:
-    """Provide configured AIProvider adapter (NVIDIA NIM or deterministic mock)."""
-    if settings.ai_provider.strip().lower() == "nvidia_nim":
+    """Provide configured AIProvider adapter (OpenAI-compatible LLM or deterministic mock).
+
+    ``nvidia_nim`` and ``openai_compatible`` both speak the OpenAI
+    ``/chat/completions`` protocol; the base URL, API key, and model come from
+    ``AI_BASE_URL`` / ``AI_API_KEY`` / ``AI_MODEL`` so any compatible gateway
+    (NVIDIA NIM, Neon AI Gateway, others) can be plugged in through env alone.
+    """
+    if settings.ai_provider.strip().lower() in ("nvidia_nim", "openai_compatible", "openai"):
         return NvidiaNimAIProvider(settings)
     return DeterministicMockAIProvider()
 

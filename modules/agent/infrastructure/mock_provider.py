@@ -27,6 +27,28 @@ _INJECTION_PATTERNS = (
 _CONFIRM_WORDS = ("setuju", "konfirmasi", "oke lanjut", "deal", "confirm")
 _CANCEL_WORDS = ("batalkan", "batal order", "cancel")
 _CHANGE_WORDS = ("ubah", "ganti", "revisi", "tukar")
+_DELIVERY_CONFIRM_WORDS = (
+    "sudah diterima",
+    "sdh diterima",
+    "barangnya sampai",
+    "barang sampai",
+    "sudah sampai",
+    "sdh sampai",
+    "sudah terima",
+    "terima barangnya",
+    "barang sudah datang",
+)
+_DELIVERY_INQUIRY_WORDS = (
+    "pengiriman",
+    "sudah sampai mana",
+    "sdh sampai mana",
+    "kapan sampai",
+    "kapan dikirim",
+    "dikirim mana",
+    "status pengiriman",
+    "kurir",
+    "di jalan mana",
+)
 _ORDER_VERBS = ("pesan", "kirim", "order", "mau", "beli", "ambil", "tambah", "minta")
 _CLAUSE_SPLIT_RE = re.compile(r"(?:,|\n|;|\bsama\b|\bdan\b)", re.IGNORECASE)
 _QTY_UNIT_NAME_RE = re.compile(r"^(?P<qty>\d+(?:[.,]\d+)?)\s+(?P<unit>[a-zA-Z]+)\s+(?P<name>.+)$")
@@ -63,6 +85,18 @@ class DeterministicMockAIProvider:
                 intent=MessageIntent.CANCEL_ORDER,
                 confidence=0.92,
                 reason="Customer requested order cancellation",
+            )
+        if any(word in lowered for word in _DELIVERY_CONFIRM_WORDS):
+            return IntentClassificationOutput(
+                intent=MessageIntent.DELIVERY_CONFIRMED,
+                confidence=0.92,
+                reason="Customer confirmed the goods were received",
+            )
+        if any(word in lowered for word in _DELIVERY_INQUIRY_WORDS):
+            return IntentClassificationOutput(
+                intent=MessageIntent.DELIVERY_INQUIRY,
+                confidence=0.9,
+                reason="Customer asked about the shipment status",
             )
         if context.current_workflow_state in (
             "waiting_for_customer",
@@ -122,6 +156,8 @@ class DeterministicMockAIProvider:
             MessageIntent.INQUIRY,
             MessageIntent.CANCEL_ORDER,
             MessageIntent.CONFIRM_ORDER,
+            MessageIntent.DELIVERY_INQUIRY,
+            MessageIntent.DELIVERY_CONFIRMED,
         ):
             return OrderExtractionOutput(
                 intent=intent_res.intent,

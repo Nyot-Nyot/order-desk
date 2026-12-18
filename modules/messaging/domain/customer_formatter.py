@@ -266,6 +266,66 @@ def format_approval_pending_message(*, customer_name: str | None) -> str:
     )
 
 
+def format_delivery_status_message(
+    *,
+    order_number: str,
+    item_count: int,
+    total_amount: Decimal,
+    status: str,
+    delivery_address: str | None = None,
+    currency: str = "IDR",
+) -> str:
+    """Format an honest, deterministic delivery-status reply for a placed order."""
+    status_label = {
+        "created": "sediproses dan sedang disiapkan untuk dikirim",
+        "delivered": "selesai — barang tercatat sudah diterima",
+    }.get(status, f"dalam status {status}")
+    lines = [
+        "Halo! Berikut status pesanan Anda:",
+        f"- Nomor Pesanan: {order_number}",
+        f"- Item: {item_count} produk, total {format_rupiah(total_amount, currency)}",
+        f"- Status: {status_label}",
+    ]
+    if delivery_address:
+        lines.append(f"- Alamat pengiriman: {delivery_address}")
+    lines.append(
+        "Tim kami akan mengabari jadwal pengirimannya. "
+        "Balas 'barang sudah diterima' jika pesanan sudah sampai di tempat Anda."
+    )
+    return "\n".join(lines)
+
+
+def format_delivery_confirmed_message(
+    *,
+    customer_name: str | None,
+    order_number: str,
+) -> str:
+    """Format the thank-you reply when a customer confirms goods receipt."""
+    greeting = f"Terima kasih {customer_name}!" if customer_name else "Terima kasih!"
+    return (
+        f"{greeting} Pesanan {order_number} kami tandai sudah diterima. "
+        "Senang bisa melayani Anda — jangan ragu memesan lagi kapan saja!"
+    )
+
+
+def format_inquiry_guidance_message() -> str:
+    """Fixed catalog-guidance reply for price/stock inquiries (no AI, no hallucination)."""
+    return (
+        "Halo! Untuk mengecek harga atau stok, tuliskan nama produknya ya. "
+        "Contoh: 'harga minyak goreng 1 liter' atau 'stok beras premium 5 kg'. "
+        "Kalau siap memesan, langsung sebutkan produk, jumlah, dan satuannya "
+        "(misal: 'pesan beras premium 5 kg 2 karung')."
+    )
+
+
+def format_no_active_quotation_message() -> str:
+    """Reply when a customer tries to confirm/cancel but nothing is pending."""
+    return (
+        "Halo! Saat ini tidak ada penawaran atau pesanan yang menunggu konfirmasi Anda. "
+        "Silakan kirim detail pesanan baru (contoh: 'pesan beras premium 5 kg 2 karung')."
+    )
+
+
 def format_unknown_customer_message(*, reason: str | None) -> str:
     """Format friendly onboarding prompt for unrecognized or conflicted WhatsApp numbers."""
     lowered = (reason or "").lower()

@@ -31,6 +31,7 @@ from modules.messaging.domain.customer_formatter import (
     format_delivery_status_message,
     format_inquiry_guidance_message,
     format_no_active_quotation_message,
+    format_onboarding_followup_message,
     format_quotation_whatsapp_message,
     format_sales_order_confirmed_message,
     format_unknown_customer_message,
@@ -57,12 +58,16 @@ _NON_STORE_REPLIES = frozenset(
 )
 
 
-def _parse_demo_onboarding_reply(text: str) -> tuple[str, str | None] | None:
-    """Extract (store_name, delivery_address) from a visitor's onboarding WhatsApp reply."""
+def _parse_demo_onboarding_reply(text: str) -> tuple[str, str | None, str | None] | None:
+    """Extract (store_name, delivery_address, order_text) from an onboarding reply.
+
+    Accepts "nama toko: X" / "alamat: Y" patterns, a bare store-name line, and
+    the common combined reply ``store name\\norder details`` — order lines are
+    returned as ``order_text`` so intake can register the store and immediately
+    reprocess the order in one step (real visitors answer with both at once).
+    """
     cleaned = text.strip()
     if not cleaned or len(cleaned) > 220:
-        return None
-    if _ORDER_HINT_RE.search(cleaned):
         return None
     if cleaned.lower().strip("!.?, ") in _NON_STORE_REPLIES:
         return None
@@ -84,19 +89,33 @@ def _parse_demo_onboarding_reply(text: str) -> tuple[str, str | None] | None:
         if not addr_match and "alamat" in raw_store.lower():
             raw_store = re.split(r",?\s*alamat\b", raw_store, flags=re.IGNORECASE)[0]
         store_name = raw_store.strip(" -–*,;")
-    else:
-        if re.search(r"\b(?:pesan|order|mau beli|beli)\b", cleaned, re.IGNORECASE):
+        if len(store_name) < 2 or len(store_name) > 120:
             return None
-        lines = [ln.strip(" -–*,") for ln in cleaned.splitlines() if ln.strip(" -–*,")]
-        if not lines:
-            return None
-        store_name = lines[0]
-        if address is None and len(lines) > 1:
-            address = ", ".join(lines[1:])
+        return store_name, (address[:200] if address else None), None
 
-    if len(store_name) < 2 or len(store_name) > 120:
+    lines = [ln.strip(" -–*,") for ln in cleaned.splitlines() if ln.strip(" -–*,")]
+    if not lines:
         return None
-    return store_name, (address[:200] if address else None)
+    first = lines[0]
+    if len(first) < 2 or len(first) > 120:
+        return None
+    if _ORDER_HINT_RE.search(first) or re.search(
+        r"\b(?:pesan|order|mau beli|beli)\b", first, re.IGNORECASE
+    ):
+        # The reply leads with an order, not a store name.
+        return None
+
+    rest = lines[1:]
+    if rest:
+        rest_text = "\n".join(rest)
+        if _ORDER_HINT_RE.search(rest_text) or re.search(
+            r"\b(?:pesan|order|mau beli|beli)\b", rest_text, re.IGNORECASE
+        ):
+            return first, None, rest_text
+        if address is None:
+            address = ", ".join(rest)
+
+    return first, (address[:200] if address else None), None
 
 
 _ORDER_VERB_RE = re.compile(
@@ -365,13 +384,15 @@ class MessageIntakeService:
         ):
             parsed = _parse_demo_onboarding_reply(text)
             if parsed is not None:
-                store_name, delivery_address = parsed
+                store_name, delivery_address, order_text = parsed
                 return self._onboard_and_reprocess(
                     conv=conv,
                     sender=normalized_sender,
                     store_name=store_name,
                     delivery_address=delivery_address,
                     trigger_message_id=inbound_row.id,
+                    trigger_message=inbound_row,
+                    order_text=order_text,
                     reprocess_last_order=True,
                 )
 
@@ -512,6 +533,19 @@ class MessageIntakeService:
         )
         return self._db.scalar(stmt)
 
+    def _conversation_has_onboarding_prompt(self, conversation_id: UUID) -> bool:
+        """Whether the agent already asked this conversation for its store name."""
+        stmt = (
+            select(MessageModel.id)
+            .where(
+                MessageModel.conversation_id == conversation_id,
+                MessageModel.direction == "outbound",
+                MessageModel.content["text"].as_string().like("%belum terdaftar%"),
+            )
+            .limit(1)
+        )
+        return self._db.scalar(stmt) is not None
+
     def quick_register_customer(
         self,
         *,
@@ -554,6 +588,8 @@ class MessageIntakeService:
         trigger_message_id: UUID | None,
         reprocess_last_order: bool,
         actor_id: UUID | None = None,
+        trigger_message: MessageModel | None = None,
+        order_text: str | None = None,
     ) -> str | None:
         customer = self._get_or_create_demo_customer(
             whatsapp_number=sender,
@@ -584,23 +620,29 @@ class MessageIntakeService:
             .limit(1)
         )
         source_inbound: MessageModel | None = None
-        if reprocess_last_order:
+        source_text: str | None = order_text
+        if source_text is None and reprocess_last_order:
             source_inbound = self._find_pending_order_message(
                 conv_id=conv.id,
                 pending_task_id=pending_task.id if pending_task else None,
                 exclude_message_id=trigger_message_id,
             )
-        if pending_task is not None and source_inbound is not None:
-            pending_task.workflow_state = WorkflowState.CANCELLED.value
-            self._db.commit()
-            pending_text = str(source_inbound.content.get("text") or "").strip()
-            if pending_text:
-                return self._process_new_order_text(
-                    conv=conv,
-                    inbound_row=source_inbound,
-                    sender=sender,
-                    text=pending_text,
-                )
+            if source_inbound is not None:
+                source_text = str(source_inbound.content.get("text") or "").strip() or None
+                if source_text is None:
+                    source_inbound = None
+        if source_text is not None and source_inbound is None:
+            source_inbound = trigger_message
+        if source_text is not None and source_inbound is not None:
+            if pending_task is not None:
+                pending_task.workflow_state = WorkflowState.CANCELLED.value
+                self._db.commit()
+            return self._process_new_order_text(
+                conv=conv,
+                inbound_row=source_inbound,
+                sender=sender,
+                text=source_text,
+            )
 
         conv.status = "open"
         self._send_agent_reply(
@@ -701,10 +743,16 @@ class MessageIntakeService:
             self._issue_and_send_quotation(conv=conv, task=task, sender=sender)
         elif task.validation_status == ValidationStatus.REQUIRES_HUMAN_REVIEW.value:
             conv.status = "waiting_customer"
+            if self._conversation_has_onboarding_prompt(conv.id):
+                # The visitor already got the store-name prompt once (e.g. they
+                # replied with another order instead) — nudge, don't repeat.
+                prompt_text = format_onboarding_followup_message()
+            else:
+                prompt_text = format_unknown_customer_message(reason=task.attention_reason)
             self._send_agent_reply(
                 conv=conv,
                 recipient=sender,
-                text=format_unknown_customer_message(reason=task.attention_reason),
+                text=prompt_text,
                 order_task_id=task.id,
             )
         elif interp.reply_text:

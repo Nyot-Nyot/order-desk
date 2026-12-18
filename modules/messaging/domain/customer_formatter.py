@@ -326,6 +326,15 @@ def format_no_active_quotation_message() -> str:
     )
 
 
+def format_onboarding_followup_message() -> str:
+    """Follow-up prompt when a visitor keeps ordering without giving a store name."""
+    return (
+        "Pesanan Anda sudah kami catat. Satu langkah lagi: mohon balas pesan ini "
+        "hanya dengan *Nama Toko / Perusahaan* Anda (satu baris saja), supaya akun "
+        "toko langsung aktif dan pesanan bisa kami proses."
+    )
+
+
 def format_unknown_customer_message(*, reason: str | None) -> str:
     """Format friendly onboarding prompt for unrecognized or conflicted WhatsApp numbers."""
     lowered = (reason or "").lower()

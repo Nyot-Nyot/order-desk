@@ -105,9 +105,7 @@ class _StubProvider(DeterministicMockAIProvider):
         self._intent = intent
         self._confidence = confidence
 
-    def classify_intent(
-        self, message: str, context: AgentContext
-    ) -> IntentClassificationOutput:
+    def classify_intent(self, message: str, context: AgentContext) -> IntentClassificationOutput:
         return IntentClassificationOutput(
             intent=self._intent,
             confidence=self._confidence,
@@ -198,6 +196,81 @@ def test_inquiry_receives_catalog_guidance_without_draft(db_session: Session) ->
     assert _order_task_count(db_session) == 0
 
 
+def test_onboarding_accepts_store_name_plus_order_in_one_reply(db_session: Session) -> None:
+    """A visitor answering the onboarding prompt with 'store name\\norder details'
+    gets registered AND their order reprocessed in one step (no onboarding loop)."""
+    _seed_catalog_and_customer(db_session)
+    wa = MockWhatsAppGateway()
+    intake = MessageIntakeService(
+        db_session,
+        whatsapp=wa,
+        ai_provider=DeterministicMockAIProvider(),
+        allow_demo_self_onboarding=True,
+    )
+    sender = "6281119998888"
+
+    # 1. Unknown number sends an order -> onboarding prompt asking for the store name.
+    intake.process_webhook(
+        _wa_payload(sender=sender, message_id="wamid-onb-1", text="Bro pesan beras 5 kg 10 karung")
+    )
+    assert len(wa.store.sent_messages) == 1
+    assert "belum terdaftar" in str(wa.store.sent_messages[0]["text"])
+
+    # 2. Reply combines the store name (first line) with the order (second line).
+    intake.process_webhook(
+        _wa_payload(
+            sender=sender,
+            message_id="wamid-onb-2",
+            text="Toko tes\npesan beras premium 25kg 2 karung",
+        )
+    )
+
+    conv = db_session.scalar(
+        select(ConversationModel).where(ConversationModel.external_thread_id == "+6281119998888")
+    )
+    assert conv is not None
+    assert conv.customer_id is not None, "visitor must be registered as a customer"
+
+    # The second reply is the quotation, not another onboarding prompt.
+    assert len(wa.store.sent_messages) == 2
+    second = str(wa.store.sent_messages[1]["text"])
+    assert "belum terdaftar" not in second
+    assert "ringkasan penawaran" in second
+
+
+def test_onboarding_still_rejects_order_only_replies(db_session: Session) -> None:
+    """An order-only reply (no store name) is not treated as a store registration."""
+    _seed_catalog_and_customer(db_session)
+    wa = MockWhatsAppGateway()
+    intake = MessageIntakeService(
+        db_session,
+        whatsapp=wa,
+        ai_provider=DeterministicMockAIProvider(),
+        allow_demo_self_onboarding=True,
+    )
+    sender = "6281117776666"
+
+    intake.process_webhook(
+        _wa_payload(sender=sender, message_id="wamid-onb-3", text="Bro pesan beras 5 kg 10 karung")
+    )
+    intake.process_webhook(
+        _wa_payload(
+            sender=sender, message_id="wamid-onb-4", text="pesan beras premium 25kg 2 karung"
+        )
+    )
+
+    conv = db_session.scalar(
+        select(ConversationModel).where(ConversationModel.external_thread_id == "+6281117776666")
+    )
+    assert conv is not None
+    assert conv.customer_id is None, "order-only reply must not fabricate a store name"
+    # The repeat gets a helpful nudge, not the identical onboarding prompt.
+    assert len(wa.store.sent_messages) == 2
+    second = str(wa.store.sent_messages[1]["text"])
+    assert "belum terdaftar" not in second
+    assert "Nama Toko" in second
+
+
 def test_delivery_lifecycle_inquiry_and_receipt(db_session: Session) -> None:
     """After a sales order the agent answers delivery questions and records receipt."""
     _seed_catalog_and_customer(db_session)
@@ -258,9 +331,7 @@ def test_delivery_lifecycle_inquiry_and_receipt(db_session: Session) -> None:
     assert "sudah diterima" in str(wa.store.sent_messages[3]["text"])
 
     conv = db_session.scalar(
-        select(ConversationModel).where(
-            ConversationModel.external_thread_id == "+6281234567890"
-        )
+        select(ConversationModel).where(ConversationModel.external_thread_id == "+6281234567890")
     )
     assert conv is not None
     assert conv.status == "closed"

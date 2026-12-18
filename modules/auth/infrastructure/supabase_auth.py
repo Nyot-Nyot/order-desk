@@ -188,8 +188,7 @@ class SupabaseAuthGateway:
                 return existing.user_id
             raise ExternalServiceError(
                 message=(
-                    "Supabase Auth could not create the account "
-                    f"(status {response.status_code})"
+                    f"Supabase Auth could not create the account (status {response.status_code})"
                 ),
                 status_code=502,
             )

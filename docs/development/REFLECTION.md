@@ -626,3 +626,24 @@ Status: Completed (18 Dec 2026)
 ### Follow-up
 - Tracking pengiriman nyata (webhook kurir) bila toko butuh.
 - Evaluasi kualitas jawaban Qwen 35B-A3B dengan eval harness yang ada (phase 8) pada data percakapan nyata.
+
+## Milestone: Phase 19b — Fleksibilitas Store Q&A + Validasi Onboarding (18 Dec 2026)
+
+Status: Completed
+
+### Implemented
+- Store Q&A grounded: daftar barang, stok, harga, dan permintaan diskon dijawab dari tabel katalog/harga/stok nyata (StoreQuestionService), bypass pemanggilan AI untuk pertanyaan toko yang jelas.
+- Permintaan diskon: harga resmi + arahan ke pemilik toko, tidak pernah mengarang diskon.
+- Validasi balasan pendaftaran via AI (parse_registration_reply) supaya slang/nonsense tidak menjadi nama toko.
+- Produk di luar katalog langsung dijawab belum tersedia, bukan ditanya jumlah.
+- Nudge satu kali untuk pengunjung baru (opsi 3) dengan whitelist nomor owner/test.
+
+### Technical Decisions
+- Jawaban store Q&A bersifat deterministik dan grounded (bukan generasi LLM) untuk mencegah halusinasi harga/stok/diskon.
+- Matching produk pada pesan bebas memakai token overlap terhadap nama/SKU/alias setelah stopword Indonesia, karena search_products didesain untuk query pendek.
+- Pesan dengan kata kunci toko (harga/stok/diskon/ready/tersedia/katalog/daftar barang) tanpa aksi pesan (pesan/order/beli/kirim/tambah) dijawab langsung; pesan dengan aksi pesan tetap masuk pipeline order/AI.
+- Balasan onboarding gabungan tetap mendukung nama toko + pesanan; validasi AI menolak balasan tidak masuk akal sebelum fallback regex.
+
+### Verification
+- 221 test passed, ruff + mypy (212 file) bersih; backend production ter-deploy dan /health ok.
+- Laporan thread +6281365572913: nama toko 'apalah' dicegah, produk 'babi panggang' tidak lagi ditanya jumlah.

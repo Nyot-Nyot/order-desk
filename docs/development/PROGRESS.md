@@ -19,6 +19,10 @@
 
 - **Embedded Signup** (kode selesai, menunggu env Meta): tombol "Hubungkan WhatsApp Resmi" + `MetaEmbeddedSignupService` (code → token → WABA → phone_number_id → config tenant). Panduan setup Meta: `docs/development/PHASE19_TASKS.md`.
 - **Fix onboarding (lapangan 18 Des)**: balasan gabungan "nama toko\ndetail pesanan" kini diterima — sebelumnya semua balasan yang mengandung jumlah+satuan ditolak sehingga pengunjung terjebak loop pesan onboarding yang sama. Balasan berisi pesanan tanpa nama toko kini dapat nudge yang lebih jelas (bukan pengulangan pesan identik). Test: 2 kasus baru di `test_agent_conversation_gating.py`.
+- **Nudge satu kali untuk pengunjung baru (opsi 3)**: pesan mirip pesanan dari nomor baru yang tidak terdaftar mendapat satu nudge klarifikasi deterministik; nomor owner/test di-whitelist via `WHATSAPP_NUDGE_EXCLUDE_NUMBERS`; pelanggan terdaftar & percakapan yang sudah dinudge tetap diam. 3 test baru.
+- **Validasi balasan onboarding**: balasan nama toko sekarang divalidasi AI (`parse_registration_reply`) — kata slang/nonsense ("apalah", "wok") tidak lagi tersimpan sebagai nama toko; fallback regex hanya saat AI tidak yakin/tidak tersedia.
+- **Pesan produk tak ada di katalog**: interpretasi pesanan dengan produk di luar katalog langsung menjawab "belum tersedia di katalog" alih-alih menanyakan jumlah untuk produk yang tak bisa dipenuhi.
+- **Store Q&A fleksibel (18 Des)**: pertanyaan terkait toko — daftar barang, stok tersedia, harga, permintaan diskon — dijawab langsung dari data nyata (katalog aktif, harga berlaku, stok terakhir) tanpa panggilan AI; diskon selalu diarahkan ke pemilik toko dan tidak pernah dikarang; produk tak dikenal dapat fallback katalog. Implementasi: `modules/messaging/application/store_questions.py`. Total **221 test passed**, ruff/mypy bersih, ter-deploy ke production (backend).
 
 ## Previous Milestone
 

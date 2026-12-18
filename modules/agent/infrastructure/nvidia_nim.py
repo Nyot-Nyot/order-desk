@@ -225,7 +225,10 @@ class NvidiaNimAIProvider:
             "temperature": 0.0,
             "max_tokens": 1024,
         }
-        if "nemotron" in self._model.lower():
+        # Reasoning variants (Nemotron, Qwen4) burn tokens/time on hidden
+        # chain-of-thought; structured classification prefers it disabled.
+        model_l = self._model.lower()
+        if "nemotron" in model_l or "qwen" in model_l:
             body["chat_template_kwargs"] = {"enable_thinking": False}
 
         headers = {

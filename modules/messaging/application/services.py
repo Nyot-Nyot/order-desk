@@ -408,7 +408,25 @@ class MessageIntakeService:
         if not text:
             return None
 
+        store_question = self._store_questions.is_store_inquiry(text)
+        order_action = bool(_ORDER_ACTION_RE.search(text))
+        order_like = _looks_like_order_intent(text)
+        is_store_question = store_question and (
+            not order_action or not _ORDER_HINT_RE.search(text)
+        )
+
         if active_task is not None:
+            if is_store_question:
+                # A store question (catalog/price/stock/help) must be answered
+                # with real data even while an order clarification is pending;
+                # keep the waiting draft untouched so the customer can resume.
+                self._send_agent_reply(
+                    conv=conv,
+                    recipient=normalized_sender,
+                    text=self._store_questions.answer(text) or format_inquiry_guidance_message(),
+                    order_task_id=None,
+                )
+                return str(active_task.id)
             return self._route_to_active_task(
                 conv=conv,
                 inbound_row=inbound_row,
@@ -446,11 +464,7 @@ class MessageIntakeService:
         ):
             return None
 
-        store_question = self._store_questions.is_store_inquiry(text)
-        order_action = bool(_ORDER_ACTION_RE.search(text))
-        order_like = _looks_like_order_intent(text)
-
-        if store_question and (not order_action or not _ORDER_HINT_RE.search(text)):
+        if is_store_question:
             # Store-related question (catalog list, price, stock, discount):
             # answer directly from real records without an AI classification call.
             self._send_agent_reply(

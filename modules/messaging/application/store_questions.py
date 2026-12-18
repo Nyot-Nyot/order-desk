@@ -27,10 +27,17 @@ from modules.tenants.infrastructure.models import TenantModel
 _CATALOG_RE = re.compile(
     r"\b(?:ada\s+apa(?:\s+(?:saja|aja))?"
     r"|apa\s+(?:saja|aja)\s+(?:barang|produk|yang\s+(?:ada|dijual|tersedia))"
-    r"|(?:barang|produk)\s+apa(?:\s+(?:saja|aja))?(?:\s+(?:yang\s+)?(?:ada|dijual|tersedia))?"
-    r"|(?:daftar|list)\s+(?:barang|produk|harga)"
-    r"|katalog"
-    r"|stok\s+(?:apa|barang|produk)\b)\b",
+    r"|apa\s+yang\s+(?:ada|dijual|tersedia)"
+    r"|(?:barang|produk)(?:nya)?\s+apa(?:\s+(?:saja|aja))?"
+    r"(?:\s+(?:yang\s+)?(?:ada|dijual|tersedia))?"
+    r"|(?:daftar|list)\s+(?:barang|produk|harga)(?:nya)?"
+    r"|(?:berikan|beri|kasih|tampilkan|tunjukkan|lihat)\s+(?:saya\s+)?"
+    r"(?:daftar\s+|list\s+|katalog\s+)?(?:barang|produk|harga)(?:nya)?"
+    r"(?:\s+(?:yang\s+)?(?:ada|tersedia|dijual))?"
+    r"|(?:yang\s+)?dijual\s+apa(?:\s+(?:saja|aja))?"
+    r"|jual(?:an)?\s+apa(?:\s+(?:saja|aja))?"
+    r"|katalog(?:nya)?"
+    r"|stok\s+(?:apa|barang|produk))\b",
     re.IGNORECASE,
 )
 # Any store-related question (price, stock, catalog, discount) — used to answer
@@ -38,16 +45,28 @@ _CATALOG_RE = re.compile(
 # whether a message is a store chat worth replying to.
 _INQUIRY_RE = re.compile(
     r"\b(?:harga(?:nya)?|stok(?:nya)?|ready|tersedia|sedia|diskon|promo|"
-    r"potongan\s+harga|katalog|daftar\s+(?:barang|produk|harga)|"
-    r"list\s+(?:barang|produk|harga)|jual(?:an)?\s+apa|menjual|"
-    r"produk\s+apa|barang\s+apa|apa\s+(?:saja|aja)\s+(?:barang|produk)|"
-    r"ada\s+apa)\b",
+    r"potongan\s+harga|katalog(?:nya)?|daftar\s+(?:barang|produk|harga)(?:nya)?|"
+    r"list\s+(?:barang|produk|harga)(?:nya)?|jual(?:an)?\s+apa|menjual|"
+    r"produk(?:nya)?\s+apa|barang(?:nya)?\s+apa|"
+    r"apa\s+(?:saja|aja)\s+(?:barang|produk)|ada\s+apa)\b",
     re.IGNORECASE,
 )
 # Discount/promo requests — answered with official prices + owner referral.
 _DISCOUNT_RE = re.compile(
     r"\b(?:diskon|promo|potongan\s+harga|harga\s+(?:khusus|murah|urah|bisa\s+kurang)"
     r"|minta\s+(?:harga\s+)?murah|kurangi\s+harga(?:nya)?|bisa\s+kurang(?:in)?\s+harga)\b",
+    re.IGNORECASE,
+)
+# Capability/help questions ("apa saja yang bisa kamu lakukan?") get a short
+# deterministic explanation of supported store tasks instead of silence/retry.
+_HELP_RE = re.compile(
+    r"\b(?:"
+    r"apa\s+(?:(?:saja|aja)\s+)?(?:yang\s+)?(?:bisa|dapat)\s+"
+    r"(?:kamu|anda|kalian)?\s*(?:lakukan|bantu)"
+    r"|(?:kamu|anda|kalian)\s+(?:bisa|dapat)\s+(?:apa|bantu\s+apa)"
+    r"|bisa\s+bantu\s+apa"
+    r"|apa\s+fitur(?:mu|nya)?"
+    r")\b",
     re.IGNORECASE,
 )
 
@@ -237,12 +256,17 @@ class StoreQuestionService:
         """Whether the message asks for a discount, promo, or special price."""
         return bool(_DISCOUNT_RE.search(message))
 
+    def is_help_request(self, message: str) -> bool:
+        """Whether the message asks what the assistant can do."""
+        return bool(_HELP_RE.search(message))
+
     def is_store_inquiry(self, message: str) -> bool:
-        """Whether the message is a store-related question (catalog/price/stock/discount)."""
+        """Whether the message is a store-related question (catalog/price/stock/discount/help)."""
         return bool(
             _CATALOG_RE.search(message)
             or _DISCOUNT_RE.search(message)
             or _INQUIRY_RE.search(message)
+            or _HELP_RE.search(message)
         )
 
     # -- Data access ---------------------------------------------------------
@@ -409,6 +433,14 @@ class StoreQuestionService:
         lines.append("Ada produk lain yang bisa kami bantu?")
         return "\n".join(lines)
 
+    def _help_answer(self) -> str:
+        return (
+            "Halo! Saya bisa bantu cek daftar barang, harga, stok, dan informasi "
+            "diskon (permintaan diskon diteruskan ke pemilik toko), serta mencatat "
+            "pesanan Anda. Contoh: 'daftar barang', 'harga beras premium', atau "
+            "'pesan beras premium 5 kg 2 karung'."
+        )
+
     # -- Entry point -----------------------------------------------------------
 
     def answer(self, message: str) -> str | None:
@@ -417,6 +449,8 @@ class StoreQuestionService:
         Returns None when the message does not map to a supported store question
         (the caller then falls back to the fixed inquiry guidance).
         """
+        if self.is_help_request(message):
+            return self._help_answer()
         if self.is_discount_request(message):
             return self._discount_answer(message)
         if self.is_catalog_request(message):

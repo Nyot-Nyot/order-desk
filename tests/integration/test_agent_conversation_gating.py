@@ -337,6 +337,108 @@ def test_incomplete_clarification_reply_gets_retry_prompt_not_409(db_session: Se
     assert task.workflow_state == "waiting_for_customer"
 
 
+def test_store_questions_are_answered_during_pending_order_clarification(
+    db_session: Session,
+) -> None:
+    """Catalog/help questions while a draft awaits clarification use grounded store Q&A.
+
+    Production case (+6281365572913): a pending ambiguous 'beras' clarification
+    swallowed 'barang apa aja yang ada sekarang?' / 'berikan saya list produk
+    yang tersedia' into the generic clarification retry prompt.
+    """
+    from modules.orders.application.services import OrderDraftService
+
+    customer = _seed_catalog_and_customer(db_session)
+    orders = OrderDraftService(db_session)
+    task = orders.create_pending_clarification_draft(
+        customer_identifier=customer.customer_code,
+        unclear_items=[{"mentioned_name": "beras", "quantity": None, "unit": None}],
+        issues=["Ambiguous product 'beras'"],
+    )
+    conv = ConversationModel(
+        customer_id=customer.id,
+        channel="whatsapp",
+        external_thread_id="+6281234567890",
+        status="waiting_customer",
+    )
+    db_session.add(conv)
+    db_session.flush()
+    task.conversation_id = conv.id
+    db_session.commit()
+
+    wa = MockWhatsAppGateway()
+    # A stub that never extracts orders; store Q&A must bypass AI entirely.
+    intake = _intake(db_session, wa, _StubProvider(MessageIntent.NON_ORDER, 0.95))
+
+    intake.process_webhook(
+        _wa_payload(
+            sender="6281234567890",
+            message_id=f"wamid-q-{uuid4().hex[:6]}",
+            text="barang apa aja yang ada sekarang?",
+        )
+    )
+    assert len(wa.store.sent_messages) == 1
+    catalog_reply = str(wa.store.sent_messages[0]["text"])
+    assert "Beras Premium 25kg" in catalog_reply
+    assert "Rp 320.000" in catalog_reply
+    assert "lengkapi detail pesanan" not in catalog_reply.lower()
+
+    intake.process_webhook(
+        _wa_payload(
+            sender="6281234567890",
+            message_id=f"wamid-q-{uuid4().hex[:6]}",
+            text="berikan saya list produk yang tersedia",
+        )
+    )
+    assert len(wa.store.sent_messages) == 2
+    assert "Beras Premium 25kg" in str(wa.store.sent_messages[1]["text"])
+
+    intake.process_webhook(
+        _wa_payload(
+            sender="6281234567890",
+            message_id=f"wamid-q-{uuid4().hex[:6]}",
+            text="apa saja yang bisa kamu lakukan?",
+        )
+    )
+    assert len(wa.store.sent_messages) == 3
+    help_reply = str(wa.store.sent_messages[2]["text"])
+    assert "daftar barang" in help_reply
+    assert "lengkapi detail pesanan" not in help_reply.lower()
+
+    db_session.refresh(task)
+    assert task.workflow_state == "waiting_for_customer"
+    assert _order_task_count(db_session) == 1
+
+
+def test_catalog_question_variants_get_grounded_catalog_answer(db_session: Session) -> None:
+    """Common Indonesian catalog-list phrasings all answer with real products."""
+    _seed_catalog_and_customer(db_session)
+    wa = MockWhatsAppGateway()
+    intake = _intake(db_session, wa, _StubProvider(MessageIntent.NON_ORDER, 0.9))
+
+    for index, text in enumerate(
+        (
+            "berikan saya list barangnya",
+            "produknya apa aja?",
+            "katalognya",
+            "jual apa aja",
+            "mau lihat produk",
+        )
+    ):
+        intake.process_webhook(
+            _wa_payload(
+                sender="6281234567890",
+                message_id=f"wamid-catvar-{index}-{uuid4().hex[:6]}",
+                text=text,
+            )
+        )
+
+    assert len(wa.store.sent_messages) == 5
+    for sent in wa.store.sent_messages:
+        assert "Beras Premium 25kg" in str(sent["text"])
+    assert _order_task_count(db_session) == 0
+
+
 def test_onboarding_accepts_store_name_plus_order_in_one_reply(db_session: Session) -> None:
     """A visitor answering the onboarding prompt with 'store name\\norder details'
     gets registered AND their order reprocessed in one step (no onboarding loop)."""

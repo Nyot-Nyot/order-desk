@@ -153,6 +153,7 @@ async def receive_whatsapp_webhook(
         policy=MessagingPolicy.from_settings(settings),
         allow_demo_self_onboarding=settings.app_env.strip().lower() != "production",
         tenant=tenant,
+        nudge_exclude_numbers=settings.whatsapp_nudge_exclude_numbers_list,
     )
     result = service.process_webhook(payload)
     return ok(

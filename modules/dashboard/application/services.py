@@ -478,6 +478,7 @@ class DashboardService:
             auto_approve_max_total=settings.auto_approve_max_total,
             allow_demo_self_onboarding=settings.app_env.strip().lower() != "production",
             tenant=self._tenant,
+            nudge_exclude_numbers=settings.whatsapp_nudge_exclude_numbers_list,
         )
         payload: dict[str, object] = {
             "object": "whatsapp_business_account",

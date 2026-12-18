@@ -233,6 +233,7 @@ def quick_register_conversation_customer(
         policy=MessagingPolicy.from_settings(settings),
         allow_demo_self_onboarding=settings.app_env.strip().lower() != "production",
         tenant=resolve_tenant_for_user(db, user.id),
+        nudge_exclude_numbers=settings.whatsapp_nudge_exclude_numbers_list,
     )
     conv = intake.quick_register_customer(
         conversation_id=conversation_id,

@@ -87,6 +87,9 @@ class Settings(BaseSettings):
     whatsapp_template_default_language: str = "id"
     # Comma-separated E.164 numbers allowed to interact in demo mode (empty = all).
     whatsapp_demo_allowed_numbers: str = ""
+    # Comma-separated numbers that never receive the ambiguous-order clarification
+    # nudge (owner/test phones). Matching ignores "+" and formatting.
+    whatsapp_nudge_exclude_numbers: str = ""
     # WhatsApp Web bridge (zero-cost demo path, no Meta approval required)
     whatsapp_bridge_url: str = "http://localhost:8787"
     whatsapp_bridge_secret: str = ""
@@ -126,6 +129,15 @@ class Settings(BaseSettings):
         return [
             number.strip()
             for number in self.whatsapp_demo_allowed_numbers.split(",")
+            if number.strip()
+        ]
+
+    @property
+    def whatsapp_nudge_exclude_numbers_list(self) -> list[str]:
+        """Parse numbers that never receive the ambiguous-order clarification nudge."""
+        return [
+            number.strip()
+            for number in self.whatsapp_nudge_exclude_numbers.split(",")
             if number.strip()
         ]
 

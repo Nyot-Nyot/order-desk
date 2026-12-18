@@ -271,6 +271,64 @@ def test_onboarding_still_rejects_order_only_replies(db_session: Session) -> Non
     assert "Nama Toko" in second
 
 
+def test_ambiguous_order_like_message_gets_one_nudge_for_new_visitors(
+    db_session: Session,
+) -> None:
+    """A new visitor sending order-words the AI cannot act on gets one nudge."""
+    _seed_catalog_and_customer(db_session)
+    wa = MockWhatsAppGateway()
+    intake = _intake(db_session, wa, _StubProvider(MessageIntent.NON_ORDER, 0.9))
+    sender = "6281115554444"
+
+    intake.process_webhook(
+        _wa_payload(sender=sender, message_id="wamid-nudge-1", text="minta tolong dibantu ya")
+    )
+    assert len(wa.store.sent_messages) == 1
+    nudge = str(wa.store.sent_messages[0]["text"])
+    assert "beras premium 5 kg 2 karung" in nudge
+
+    # The one-time nudge is not repeated for further ambiguous messages.
+    intake.process_webhook(
+        _wa_payload(sender=sender, message_id="wamid-nudge-2", text="minta info dong")
+    )
+    assert len(wa.store.sent_messages) == 1
+
+
+def test_whitelisted_number_never_receives_nudge(db_session: Session) -> None:
+    """Owner/test numbers on the exclusion list stay silent even when ambiguous."""
+    _seed_catalog_and_customer(db_session)
+    wa = MockWhatsAppGateway()
+    intake = MessageIntakeService(
+        db_session,
+        whatsapp=wa,
+        ai_provider=_StubProvider(MessageIntent.NON_ORDER, 0.9),
+        nudge_exclude_numbers=["0811-5554-444"],
+    )
+    intake.process_webhook(
+        _wa_payload(
+            sender="+628115554444",
+            message_id="wamid-excl-1",
+            text="minta tolong dibantu ya",
+        )
+    )
+    assert wa.store.sent_messages == []
+
+
+def test_registered_customer_does_not_get_nudge(db_session: Session) -> None:
+    """Known customers never receive the ambiguous-order nudge."""
+    _seed_catalog_and_customer(db_session)
+    wa = MockWhatsAppGateway()
+    intake = _intake(db_session, wa, _StubProvider(MessageIntent.NON_ORDER, 0.9))
+    intake.process_webhook(
+        _wa_payload(
+            sender="6281234567890",
+            message_id="wamid-reg-1",
+            text="minta tolong dibantu ya",
+        )
+    )
+    assert wa.store.sent_messages == []
+
+
 def test_resume_landing_on_human_review_still_replies(db_session: Session) -> None:
     """A clarification reply that re-validates into human review must not end in silence.
 

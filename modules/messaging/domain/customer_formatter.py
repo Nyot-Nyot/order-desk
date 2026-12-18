@@ -340,6 +340,16 @@ def format_resume_review_message() -> str:
     )
 
 
+def format_ambiguous_order_nudge_message() -> str:
+    """One-time clarification nudge for new visitors whose message looks like an
+    order but the AI cannot extract actionable details from."""
+    return (
+        "Halo! Kami siap membantu pesanan Anda. Mohon sebutkan nama produk, "
+        "jumlah, dan satuannya dalam satu pesan. "
+        "Contoh: beras premium 5 kg 2 karung."
+    )
+
+
 def format_onboarding_followup_message() -> str:
     """Follow-up prompt when a visitor keeps ordering without giving a store name."""
     return (

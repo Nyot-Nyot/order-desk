@@ -26,6 +26,7 @@ from modules.integrations.whatsapp.contracts import (
 )
 from modules.integrations.whatsapp.policy import MessagingPolicy
 from modules.messaging.domain.customer_formatter import (
+    format_ambiguous_order_nudge_message,
     format_approval_pending_message,
     format_delivery_confirmed_message,
     format_delivery_status_message,
@@ -188,6 +189,7 @@ class MessageIntakeService:
         policy: MessagingPolicy | None = None,
         allow_demo_self_onboarding: bool = False,
         tenant: TenantModel | None = None,
+        nudge_exclude_numbers: list[str] | None = None,
     ) -> None:
         self._db = db
         self._tenant = tenant
@@ -234,6 +236,21 @@ class MessageIntakeService:
         self._auto_approve_max_total = auto_approve_max_total
         self._policy = policy or MessagingPolicy()
         self._allow_demo_self_onboarding = allow_demo_self_onboarding
+        self._nudge_exclude_digits = self._normalized_number_set(nudge_exclude_numbers)
+
+    @staticmethod
+    def _normalized_number_set(numbers: list[str] | None) -> set[str]:
+        """Digit-only canonical form of a list of phone numbers (ID-aware)."""
+        result: set[str] = set()
+        for number in numbers or []:
+            cleaned = number.strip()
+            if not cleaned:
+                continue
+            try:
+                result.add(normalize_whatsapp_number(cleaned).lstrip("+"))
+            except ValidationAppError:
+                result.add("".join(ch for ch in cleaned if ch.isdigit()))
+        return result
 
     def process_webhook(self, payload: dict[str, object]) -> WebhookProcessResult:
         """Process incoming Meta WhatsApp webhook messages and delivery statuses."""
@@ -422,6 +439,21 @@ class MessageIntakeService:
             )
             or classification.confidence < _MIN_ORDER_CONFIDENCE
         ):
+            if (
+                classification.intent == MessageIntent.NON_ORDER
+                and conv.customer_id is None
+                and not self._is_nudge_excluded(normalized_sender)
+                and not self._conversation_has_nudge(conv.id)
+            ):
+                # Product decision (18 Dec 2026, option 3): a brand-new visitor
+                # whose message merely looks like an order gets ONE clarification
+                # nudge; the owner's/test numbers stay silent (whitelisted).
+                self._send_agent_reply(
+                    conv=conv,
+                    recipient=normalized_sender,
+                    text=format_ambiguous_order_nudge_message(),
+                    order_task_id=None,
+                )
             return None
 
         if classification.intent == MessageIntent.INQUIRY:
@@ -541,6 +573,31 @@ class MessageIntakeService:
                 MessageModel.conversation_id == conversation_id,
                 MessageModel.direction == "outbound",
                 MessageModel.content["text"].as_string().like("%belum terdaftar%"),
+            )
+            .limit(1)
+        )
+        return self._db.scalar(stmt) is not None
+
+    def _is_nudge_excluded(self, sender: str) -> bool:
+        """Whether the sender is on the owner/test whitelist (never nudged)."""
+        if not self._nudge_exclude_digits:
+            return False
+        try:
+            sender_digits = normalize_whatsapp_number(sender).lstrip("+")
+        except ValidationAppError:
+            sender_digits = "".join(ch for ch in sender if ch.isdigit())
+        return sender_digits in self._nudge_exclude_digits
+
+    def _conversation_has_nudge(self, conversation_id: UUID) -> bool:
+        """Whether the one-time ambiguous-order nudge was already sent here."""
+        stmt = (
+            select(MessageModel.id)
+            .where(
+                MessageModel.conversation_id == conversation_id,
+                MessageModel.direction == "outbound",
+                MessageModel.content["text"].as_string().like(
+                    "%Kami siap membantu pesanan Anda%"
+                ),
             )
             .limit(1)
         )

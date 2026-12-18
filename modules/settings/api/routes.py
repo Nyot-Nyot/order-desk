@@ -12,6 +12,7 @@ from modules.integrations.whatsapp.runtime import (
 )
 from modules.settings.api.schemas import AutomationPolicyOut, UpdateAutomationPolicyRequest
 from modules.settings.application.services import AutomationPolicyService
+from modules.tenants.application.services import resolve_tenant_for_user
 from modules.users.domain.entities import AuthenticatedUser
 from shared.database.session import get_db
 from shared.schemas.api import ApiResponse, PaginatedData, PaginatedMeta, ok
@@ -45,8 +46,9 @@ def list_automation_policies(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> ApiResponse[PaginatedData[AutomationPolicyOut]]:
-    """List all automation policy rules."""
-    items = AutomationPolicyService(db).list_policies()
+    """List the caller tenant's automation policy rules."""
+    tenant = resolve_tenant_for_user(db, _user.id)
+    items = AutomationPolicyService(db, tenant=tenant).list_policies()
     return ok(
         PaginatedData(
             items=[_to_policy_out(p) for p in items[offset : offset + limit]],
@@ -65,7 +67,8 @@ def upsert_automation_policy(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[AutomationPolicyOut]:
     """Insert or update a single automation policy rule (Owner and Manager only)."""
-    policy = AutomationPolicyService(db).upsert_policy(
+    tenant = resolve_tenant_for_user(db, _user.id)
+    policy = AutomationPolicyService(db, tenant=tenant).upsert_policy(
         policy_key=policy_key,
         policy_value=payload.policy_value,
         description=payload.description,
@@ -83,5 +86,6 @@ def delete_automation_policy(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[dict[str, str]]:
     """Delete an automation policy rule by its key (Owner and Manager only)."""
-    AutomationPolicyService(db).delete_policy(policy_key)
+    tenant = resolve_tenant_for_user(db, _user.id)
+    AutomationPolicyService(db, tenant=tenant).delete_policy(policy_key)
     return ok({"status": "deleted", "policy_key": policy_key})

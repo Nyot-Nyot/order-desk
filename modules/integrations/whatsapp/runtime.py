@@ -113,10 +113,11 @@ def resolve_whatsapp_settings(
     """
     if settings.app_env.strip().lower() == "production":
         return settings
+    from modules.tenants.application.services import get_default_tenant, get_whatsapp_config
+    from modules.tenants.infrastructure.models import TenantModel
+
     if tenant_id is not None:
         try:
-            from modules.tenants.application.services import get_whatsapp_config
-
             config = get_whatsapp_config(db, tenant_id)
         except SQLAlchemyError:
             config = None
@@ -131,8 +132,27 @@ def resolve_whatsapp_settings(
                 "whatsapp_verify_token": config.whatsapp_verify_token,
             }
             return _apply_raw_whatsapp_overrides(settings, raw_tenant)
+        # Without a per-tenant config only the default tenant inherits the
+        # legacy global policy; other tenants start from a clean "not
+        # connected" state so demo/instance settings never leak into (or get
+        # borrowed by) a newly registered store.
+        tenant = db.get(TenantModel, tenant_id)
+        if tenant is not None and tenant.slug != "default":
+            return settings.model_copy(
+                update={
+                    "whatsapp_mode": "mock",
+                    "whatsapp_bridge_url": "",
+                    "whatsapp_bridge_secret": "",
+                    "whatsapp_access_token": "",
+                    "whatsapp_app_secret": "",
+                    "whatsapp_phone_number_id": "",
+                    "whatsapp_verify_token": "",
+                }
+            )
     try:
-        policy = AutomationPolicyRepository(db).get_by_key(WHATSAPP_RUNTIME_POLICY_KEY)
+        policy = AutomationPolicyRepository(db).get_by_key(
+            WHATSAPP_RUNTIME_POLICY_KEY, get_default_tenant(db)
+        )
     except SQLAlchemyError:
         return settings
     if policy is None or not policy.is_active or not isinstance(policy.policy_value, dict):
@@ -184,8 +204,11 @@ def update_whatsapp_runtime_config(
             whatsapp_verify_token=whatsapp_verify_token,
         )
 
+    from modules.tenants.application.services import get_default_tenant
+
+    default_tenant = get_default_tenant(db)
     repo = AutomationPolicyRepository(db)
-    existing = repo.get_by_key(WHATSAPP_RUNTIME_POLICY_KEY)
+    existing = repo.get_by_key(WHATSAPP_RUNTIME_POLICY_KEY, default_tenant)
     existing_val = (
         existing.policy_value
         if existing is not None and isinstance(existing.policy_value, dict)
@@ -246,6 +269,7 @@ def update_whatsapp_runtime_config(
         },
         description="Runtime WhatsApp bridge settings for non-production live booth demos",
         is_active=True,
+        tenant=default_tenant,
     )
     AuditService(db).record(
         actor_type=ActorType.USER,

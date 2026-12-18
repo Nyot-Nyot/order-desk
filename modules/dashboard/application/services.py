@@ -41,7 +41,7 @@ from modules.workflows.infrastructure.models import (
     ToolExecutionModel,
     WorkflowEventModel,
 )
-from scripts.seed_demo import seed_demo_data
+from scripts.seed_demo import DemoSeedSummary, seed_demo_data
 from shared.config import Settings
 from shared.exceptions.errors import AuthorizationError, ExternalServiceError, ValidationAppError
 
@@ -477,6 +477,7 @@ class DashboardService:
             quotation_validity_hours=settings.quotation_validity_hours,
             auto_approve_max_total=settings.auto_approve_max_total,
             allow_demo_self_onboarding=settings.app_env.strip().lower() != "production",
+            tenant=self._tenant,
         )
         payload: dict[str, object] = {
             "object": "whatsapp_business_account",
@@ -504,7 +505,7 @@ class DashboardService:
             ],
         }
         result = intake.process_webhook(payload)
-        conv = ConversationRepository(self._db).get_by_thread(
+        conv = ConversationRepository(self._db, tenant=self._tenant).get_by_thread(
             channel="whatsapp",
             external_thread_id=normalized_sender,
         )
@@ -514,6 +515,7 @@ class DashboardService:
             action="demo.message_simulated",
             entity_type="conversation",
             entity_id=str(conv.id) if conv is not None else normalized_sender,
+            tenant_id=self._tenant.id if self._tenant is not None else None,
             details={"sender": normalized_sender, "text": text_body.strip()[:120]},
         )
         self._db.commit()
@@ -537,33 +539,64 @@ class DashboardService:
                 message="Demo reset is disabled in production environments",
             )
 
+        # Tenant-scoped reset: a store owner may only clear their own
+        # transactions; other tenants' data (and the demo dataset) stay intact.
+        from modules.tenants.application.services import is_default_tenant
+
+        order_task_scope = select(OrderTaskModel.id).where(self._tf(OrderTaskModel.tenant_id))
+        quotation_scope = select(QuotationModel.id).where(self._tf(QuotationModel.tenant_id))
+        sales_order_scope = select(SalesOrderModel.id).where(self._tf(SalesOrderModel.tenant_id))
+        order_draft_scope = select(OrderDraftModel.id).where(
+            OrderDraftModel.order_task_id.in_(order_task_scope)
+        )
+
         # Detach optional FK before deleting order_tasks; preserve append-only audit history.
-        self._db.execute(update(AuditLogModel).values(order_task_id=None))
-        for model in (
-            SalesOrderItemModel,
-            SalesOrderModel,
-            ApprovalModel,
-            CustomerConfirmationModel,
-            QuotationModel,
-            MessageModel,
-            ConversationModel,
-            OutboxEventModel,
-            ToolExecutionModel,
-            WorkflowEventModel,
-            OrderItemModel,
-            OrderDraftModel,
-            OrderTaskModel,
+        self._db.execute(
+            update(AuditLogModel)
+            .where(self._tf(AuditLogModel.tenant_id))
+            .values(order_task_id=None)
+        )
+        for model, condition in (
+            (SalesOrderItemModel, SalesOrderItemModel.sales_order_id.in_(sales_order_scope)),
+            (SalesOrderModel, self._tf(SalesOrderModel.tenant_id)),
+            (ApprovalModel, self._tf(ApprovalModel.tenant_id)),
+            (
+                CustomerConfirmationModel,
+                CustomerConfirmationModel.quotation_id.in_(quotation_scope),
+            ),
+            (QuotationModel, self._tf(QuotationModel.tenant_id)),
+            (MessageModel, self._tf(MessageModel.tenant_id)),
+            (ConversationModel, self._tf(ConversationModel.tenant_id)),
+            (OutboxEventModel, OutboxEventModel.order_task_id.in_(order_task_scope)),
+            (ToolExecutionModel, ToolExecutionModel.order_task_id.in_(order_task_scope)),
+            (WorkflowEventModel, WorkflowEventModel.order_task_id.in_(order_task_scope)),
+            (OrderItemModel, OrderItemModel.order_draft_id.in_(order_draft_scope)),
+            (OrderDraftModel, OrderDraftModel.order_task_id.in_(order_task_scope)),
+            (OrderTaskModel, self._tf(OrderTaskModel.tenant_id)),
         ):
-            self._db.execute(delete(model))
+            self._db.execute(delete(model).where(condition))
         self._db.commit()
 
-        summary = seed_demo_data(self._db)
+        # The seeded demo dataset belongs to the default tenant only.
+        if self._tenant is None or is_default_tenant(self._tenant):
+            summary = seed_demo_data(self._db)
+        else:
+            summary = DemoSeedSummary(
+                users=0,
+                products=0,
+                customers=0,
+                price_lists=0,
+                unit_conversions=0,
+                inventory_records=0,
+                order_tasks=0,
+            )
         AuditService(self._db).record(
             actor_type=ActorType.USER,
             actor_id=str(actor_id),
             action="demo.reset_completed",
             entity_type="system",
             entity_id="demo_dataset",
+            tenant_id=self._tenant.id if self._tenant is not None else None,
             details={"order_tasks": summary.order_tasks},
         )
         self._db.commit()

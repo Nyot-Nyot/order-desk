@@ -72,14 +72,6 @@ def get_sales_order_gateway(
     return InternalDatabaseSalesOrderGateway()
 
 
-def get_whatsapp_gateway(
-    settings: Annotated[Settings, Depends(get_settings)],
-    db: Annotated[Session, Depends(get_db)],
-) -> WhatsAppGateway:
-    """Provide configured WhatsApp gateway (Cloud API, Web bridge, or offline mock)."""
-    return build_whatsapp_gateway(resolve_whatsapp_settings(settings, db))
-
-
 def get_stt_provider(settings: Annotated[Settings, Depends(get_settings)]) -> STTProvider:
     """Provide configured Speech-to-Text provider (HTTP adapter or deterministic mock)."""
     if settings.stt_provider.strip().lower() in ("http", "openai", "nvidia_nim"):
@@ -93,6 +85,45 @@ def get_auth_service(
 ) -> AuthService:
     """Provide AuthService instance bound to current request DB session."""
     return AuthService(gateway=gateway, users=UserRepository(db))
+
+
+def get_optional_current_user(
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+    db: Annotated[Session, Depends(get_db)],
+    authorization: Annotated[str | None, Header()] = None,
+) -> AuthenticatedUser | None:
+    """Best-effort authentication for endpoints that also serve anonymous callers.
+
+    Webhooks (Meta) call without a session; authenticated dashboard callers get
+    their tenant resolved so tenant-specific gateways can be built. Any auth
+    failure degrades to ``None`` instead of raising.
+    """
+    if not authorization:
+        return None
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        return None
+    try:
+        user = auth_service.authenticate_token(token.strip())
+    except AuthenticationError:
+        return None
+    tenant = resolve_tenant_for_user(db, user.id)
+    return replace(user, tenant_id=tenant.id, tenant_name=tenant.name)
+
+
+def get_whatsapp_gateway(
+    settings: Annotated[Settings, Depends(get_settings)],
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[AuthenticatedUser | None, Depends(get_optional_current_user)] = None,
+) -> WhatsAppGateway:
+    """Provide configured WhatsApp gateway (Cloud API, Web bridge, or offline mock).
+
+    When the caller is authenticated the gateway is built from that user's
+    tenant configuration; anonymous callers (webhooks) fall back to the
+    default/global configuration.
+    """
+    tenant_id = user.tenant_id if user is not None else None
+    return build_whatsapp_gateway(resolve_whatsapp_settings(settings, db, tenant_id=tenant_id))
 
 
 def get_user_provisioning_service(

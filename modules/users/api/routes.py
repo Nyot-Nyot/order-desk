@@ -7,6 +7,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from apps.api.dependencies import get_user_provisioning_service, require_permission
+from modules.tenants.application.services import (
+    can_access_tenant,
+    resolve_tenant_for_user,
+    tenant_id_filter,
+)
 from modules.users.api.schemas import (
     CreateUserRequest,
     CreateUserResponse,
@@ -42,17 +47,20 @@ def _to_user_out(user: UserModel) -> UserOut:
 
 @router.get("", response_model=ApiResponse[PaginatedData[UserOut]])
 def list_users(
-    _user: Annotated[
+    current_user: Annotated[
         AuthenticatedUser, Depends(require_permission(Permission.MANAGE_AUTOMATION_POLICIES))
     ],
     db: Annotated[Session, Depends(get_db)],
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> ApiResponse[PaginatedData[UserOut]]:
-    """List dashboard users with their RBAC roles (Owner and Manager only)."""
-    total = db.scalar(select(func.count(UserModel.id))) or 0
+    """List dashboard users of the caller's tenant with their RBAC roles."""
+    tenant = resolve_tenant_for_user(db, current_user.id)
+    scope = tenant_id_filter(UserModel.tenant_id, tenant)
+    total = db.scalar(select(func.count(UserModel.id)).where(scope)) or 0
     stmt = (
         select(UserModel)
+        .where(scope)
         .order_by(UserModel.created_at.desc())
         .offset(offset)
         .limit(limit)
@@ -72,12 +80,13 @@ def create_user(
     _user: Annotated[AuthenticatedUser, Depends(require_permission(Permission.MANAGE_USERS))],
     provisioning: Annotated[UserProvisioningService, Depends(get_user_provisioning_service)],
 ) -> ApiResponse[CreateUserResponse]:
-    """Create a dashboard user and provision the matching Supabase Auth account."""
+    """Create a dashboard user in the caller's tenant with a fresh auth account."""
     user, temporary_password = provisioning.create_user(
         email=payload.email,
         password=payload.password,
         full_name=payload.full_name,
         role=payload.role,
+        tenant_id=_user.tenant_id,
     )
     return ok(
         CreateUserResponse(
@@ -94,7 +103,9 @@ def sync_auth_accounts(
     provisioning: Annotated[UserProvisioningService, Depends(get_user_provisioning_service)],
 ) -> ApiResponse[SyncUserAuthResponse]:
     """Create missing local profiles for Supabase Auth accounts."""
-    result = provisioning.sync_from_identity_provider(default_role=payload.default_role)
+    result = provisioning.sync_from_identity_provider(
+        default_role=payload.default_role, tenant_id=_user.tenant_id
+    )
     return ok(
         SyncUserAuthResponse(
             created=result.created,
@@ -110,9 +121,13 @@ def sync_auth_account(
     user_id: str,
     _user: Annotated[AuthenticatedUser, Depends(require_permission(Permission.MANAGE_USERS))],
     provisioning: Annotated[UserProvisioningService, Depends(get_user_provisioning_service)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> ApiResponse[SyncUserAccountResponse]:
     """Ensure a dashboard user has a matching Supabase Auth account."""
     user = provisioning.get_user(user_id)
+    tenant = resolve_tenant_for_user(db, _user.id)
+    if not can_access_tenant(user.tenant_id, tenant):
+        raise NotFoundError(code="USER_NOT_FOUND", message=f"User '{user_id}' was not found")
     temporary_password = provisioning.ensure_identity_account(user)
     return ok(
         SyncUserAccountResponse(
@@ -140,7 +155,8 @@ def update_user_role(
         ) from exc
 
     user = db.get(UserModel, target_uuid)
-    if user is None:
+    tenant = resolve_tenant_for_user(db, _user.id)
+    if user is None or not can_access_tenant(user.tenant_id, tenant):
         raise NotFoundError(code="USER_NOT_FOUND", message=f"User '{user_id}' was not found")
 
     role = db.get(RoleModel, payload.role.value)

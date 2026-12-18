@@ -670,12 +670,23 @@ Status: Completed
 
 ### Discoveries
 - Root cause thread +6281365572913: draft `ORD-TASK-A84490DC` (produk ambigu "beras") berstatus `waiting_for_customer`; semua pesan berikutnya masuk `_route_to_active_task` sebelum gate Store Q&A. "barang apa aja yang ada sekarang?" dan "berikan saya list produk yang tersedia" diproses `handle_customer_reply` -> tidak ada item lengkap -> `CLARIFICATION_UNRESOLVED` -> dibalas "Mohon lengkapi detail pesanan dalam satu pesan...".
-- `state.lastError` bridge tidak pernah di-reset saat forward sukses sehingga `/health` dan dashboard menampilkan "OrderDesk webhook responded with HTTP 401" basi; pesan masuk terbaru tetap tersimpan.
+- `state.lastError` bridge tidak pernah di-reset saat forward sukses sehingga `/health` dan dashboard bisa menampilkan "OrderDesk webhook responded with HTTP 401" basi; pesan masuk terbaru tetap tersimpan.
+- Secret bridge di `tenant_whatsapp_configs` tenant default cocok dengan bridge aktif (request ber-autoritas ke `/qr` lokal memakai secret tersebut mengembalikan `404 no_active_qr`, bukan 401), jadi 401 bukan lagi masalah secret aktif dan tidak perlu rotasi.
+- Tunnel Serveo anonim (`ab50841...serveousercontent.com`) kedaluwarsa setelah 10 menit sehingga dashboard produksi sempat menampilkan `Bridge returned HTTP 502`; tunnel Cloudflare quick (`doubt-...trycloudflare.com`) yang sudah berjalan di proses cloudflared lokal masih sehat, sehingga `bridge_url` runtime produksi diperbarui via API dashboard dengan secret yang sama (tanpa menjalankan bridge kedua).
 
 ### Problems and Limitations
-- Bridge yang sedang berjalan di mesin presenter harus di-restart agar perubahan pembersihan `lastError` aktif (tidak dilakukan otomatis dari sesi ini).
+- Proses bridge Node yang sedang berjalan dimulai sebelum perubahan `client.js`, jadi pembersihan `lastError` otomatis saat forward sukses baru aktif setelah restart bridge berikutnya (tidak di-restart agar sesi WhatsApp live tidak terputus; `/health` saat ini sudah `last_error=null`).
+- Tunnel anonim (Serveo 10 menit; Cloudflare quick berganti URL saat proses restart) tidak stabil untuk operasional jangka panjang; `bridge_url` produksi harus diperbarui di dashboard bila URL tunnel berubah.
 - Pelanggan pada thread lama masih memiliki draft klarifikasi "beras" yang menggantung; balasan katalog baru sudah benar, tetapi draft perlu dilengkapi pelanggan atau ditutup operator.
 
 ### Follow-up
+- Gunakan tunnel bernama/persisten (atau perbaiki `scripts/whatsapp_live.ps1` agar hanya AutoConfigure setelah URL quick tunnel benar-benar terverifikasi dan tidak jatuh ke Serveo anonim) untuk booth live.
 - Pertimbangkan balasan klarifikasi yang menyebut unit spesifik produk agar jawaban seperti "Beras premium 5 kg, 2" bisa langsung diproses tanpa retry.
-- Pastikan dashboard WhatsApp Langsung menampilkan status error yang sudah bersih setelah restart bridge.
+- Pastikan dashboard WhatsApp Langsung menampilkan status error yang bersih setelah restart bridge berikutnya.
+
+### Verification
+- `uv run pytest -q`: **229 passed** (18 warnings); test regresi baru di `tests/integration/test_agent_conversation_gating.py` lulus 20/20 untuk file tersebut.
+- `uv run ruff check .`: bersih; `uv run mypy apps modules shared`: bersih (215 file).
+- Bridge `npm test`: 9 passed.
+- Frontend `npm test` (9 passed), `typecheck`, `lint`, `build`: bersih.
+- Deploy backend Vercel production selesai (`/health/ready` HTTP 200); `/api/v1/dashboard/whatsapp-live?include_qr=true` melaporkan `whatsapp_mode=web_bridge`, `bridge_reachable=true`, `bridge_status=connected`, `connected=true`, `connected_phone=+6285169172562`, `last_error=null`; frontend `/inventory` HTTP 200.

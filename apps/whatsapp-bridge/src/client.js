@@ -67,6 +67,7 @@ export async function forwardToOrderDesk(payload) {
       state.lastError = `OrderDesk webhook responded with HTTP ${response.status}`;
       return false;
     }
+    state.lastError = null;
     return true;
   } catch (error) {
     state.lastError = `Unable to reach OrderDesk webhook: ${error.message}`;

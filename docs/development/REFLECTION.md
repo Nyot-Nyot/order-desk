@@ -529,3 +529,40 @@ Status: Completed
 - Perbaiki 3 test gagal lama (keputusan produk: apakah pesan santai dari pelanggan terdaftar harus dibalas).
 - Multi-tenancy per owner bila jumlah pemilik bisnis nyata bertambah.
 - Push sudah dilakukan setelah author commit ditulis ulang ke noreply GitHub (GH007); deploy CLI berikutnya butuh author gmail atau `vercel git connect`.
+
+---
+
+## Milestone: Phase 17 — Multi-tenancy + WhatsApp Self-Setup
+
+Status: Completed (18 Dec 2026)
+
+### Implemented
+- Modul `modules/tenants`: tabel `tenants` + `tenant_whatsapp_configs`, resolusi tenant per user (milik user, fallback tenant default), `tenant_id_filter()` untuk scoping query, upsert config WA per tenant.
+- Kolom `tenant_id` (nullable FK) di 10 tabel top-level (customers, products, order_tasks, quotations, sales_orders, approvals, conversations, messages, audit_logs, price_lists); tabel anak mewarisi via parent. Backfill baris legacy ke tenant default.
+- `AuthenticatedUser.tenant_id/tenant_name` diisi di `get_current_user` dan respons login/register; `POST /auth/register` membuat tenant baru dari `tenant_name`.
+- Scoping API di products, customers, orders, quotations, conversations, approvals, dashboard, audit — list & detail (lintas tenant = 404).
+- Konfigurasi WhatsApp per tenant mendahului policy global; webhook di-route ke tenant via `phone_number_id` dengan verify token per tenant.
+- Frontend: field nama toko di `/register`, "Toko Anda" di Pengaturan, kartu onboarding WA saat mode mock.
+- Migrasi live Neon terpasang + backfill terverifikasi; backend & frontend ter-deploy Vercel; smoke test live 2 owner lulus (tenant terpisah, SKU sama boleh, list terisolasi, config WA tidak bocor).
+
+### Technical Decisions
+- Scoping di lapisan aplikasi (filter query eksplisit), bukan RLS per-tenant — lebih sederhana, dapat diuji tanpa DB Postgres; RLS per-tenant jadi follow-up.
+- `tenant_id` nullable: `NULL` = data legacy, hanya tenant default yang melihatnya; owner baru hanya melihat baris dengan `tenant_id` = tenantnya.
+- Keunikan SKU/kode pelanggan/thread percakapan berubah menjadi per-tenant (unique index `(tenant_id, kolom)`), constraint global lama di-drop.
+- DDL migrasi ditulis statis (bukan plpgsql `FOREACH/format('%I')`) agar file yang sama jalan di psycopg dan psql.
+
+### Discoveries
+- psycopg menolak `%I`/`%s` di dalam SQL (dianggap placeholder) meski tanpa parameter — migrasi dengan `format()` dinamis gagal saat apply live. DDL statis 30 statement solves both paths.
+- `APP_ENV` di Vercel production bernilai `demo` (bukan `production`), jadi register mandiri tetap aktif di deploy live — konsisten dengan `AUTH_MODE=local_demo`.
+- Test keamanan migrasi memindai frasa "for all" termasuk di komentar SQL — tulis komentar migrasi tanpa frasa itu.
+- `vercel env pull` tanpa flag menarik environment `development` (hanya `VERCEL_OIDC_TOKEN`); wajib `--environment=production`.
+
+### Problems and Limitations
+- Isolasi masih di lapisan aplikasi: bug filter di satu query bisa membocorkan lintas tenant; RLS per-tenant belum ada.
+- Webhook dengan `phone_number_id` yang tidak terdaftar jatuh ke tenant default (perilaku lama dipertahankan).
+- 3 test gagal lama tetap ada (bukan regresi fase ini).
+
+### Follow-up
+- Phase 18: Meta Embedded Signup (OAuth) agar koneksi WhatsApp cukup beberapa klik tanpa salin-tempel kredensial.
+- RLS per-tenant sebagai hardening kedua.
+- User yang dibuat admin (staff/manager) belum bisa ditugaskan ke tenant tertentu — mereka fallback ke tenant default. Butuh kolom `users.tenant_id` + pilihan tenant saat provisioning sebelum multi-owner sungguhan.

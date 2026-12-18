@@ -17,4 +17,11 @@ Sumber rencana: `C:\Users\dzaki\.opencode\plan\phase17.md`
 - [x] Task 17.4: Registrasi membuat tenant — `POST /auth/register` buat tenant dari `tenant_name`, respons login memuat `tenant_id`/`tenant_name`, + test
 - [x] Task 17.5: WhatsApp per-tenant — resolve settings dari config tenant, status/update endpoint per tenant, webhook routing via `phone_number_id`, masking per tenant, + test
 - [x] Task 17.6: Frontend — field nama toko di /register, nama tenant di Pengaturan, kartu onboarding WhatsApp bila belum terhubung
-- [ ] Task 17.7: Verifikasi penuh + migrasi live Neon + deploy Vercel (backend, lalu frontend) + smoke test 2 owner
+- [x] Task 17.7: Verifikasi penuh + migrasi live Neon + deploy Vercel (backend, lalu frontend) + smoke test 2 owner
+
+## Verifikasi 17.7 (18 Dec 2026)
+
+- `ruff` bersih, `mypy` bersih (206 files), frontend typecheck/lint/test/build bersih, `pytest` hanya menyisakan 3 kegagalan lama yang sudah gagal sebelum Phase 17 (takeover operator, transkripsi STT, formatter pelanggan tak dikenal).
+- Migrasi `20261217130000_phase17_tenants.sql` terpasang di Neon live. Blok DO `FOREACH/format('%I')` awalnya ditolak psycopg (placeholder `%`), diganti DDL statis; diverifikasi ulang setelah perbaiki: tenant default ter-seed (owner = owner pertama), seluruh baris legacy ter-backfill (customers 21/21, products 100/100, order_tasks 9/9, conversations 5/5), index `uq_*_per_tenant` terbentuk.
+- Deploy Vercel production: backend `orderdesk-api-tau` lalu frontend `orderdesk-web` (keduanya HTTP 200).
+- Smoke test live (2 owner baru via `POST /auth/register`): tenant berbeda, SKU identik boleh ada di kedua tenant, list produk terisolasi (masing-masing 1), detail lintas tenant 404, config WhatsApp tenant A tidak bocor ke status tenant B. **Lulus.**

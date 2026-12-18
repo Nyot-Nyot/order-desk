@@ -2,6 +2,21 @@
 
 ## Current Milestone
 
+- **Milestone:** Phase 17: Multi-tenancy + WhatsApp Self-Setup
+- **Status:** Completed (18 Dec 2026)
+- **Checklist:** [`docs/development/PHASE17_TASKS.md`](PHASE17_TASKS.md)
+
+### Phase 17 — Completed
+
+- Setiap pemilik bisnis yang daftar di `/register` langsung mendapat **tenant (toko) sendiri**; seluruh data bisnis (produk, pelanggan, pesanan, kuotasi, percakapan, persetujuan, audit) di-scope per `tenant_id` di lapisan aplikasi. Data lama masuk tenant default (`default`, milik owner pertama).
+- Kode unik (SKU produk, kode pelanggan, thread percakapan) menjadi unik **per tenant**, bukan global.
+- **Konfigurasi WhatsApp per tenant** (tabel `tenant_whatsapp_configs`): tiap toko menyimpan kredensial Meta Cloud API miliknya sendiri; webhook di-route ke tenant via `phone_number_id`. Config global lama tetap fallback untuk tenant default.
+- Frontend: field nama toko saat daftar, nama toko tampil di Pengaturan, kartu onboarding WhatsApp saat belum terhubung.
+- Migrasi live Neon terpasang & terverifikasi (backfill lengkap); backend + frontend ter-deploy ke Vercel; smoke test live 2 owner lulus (registrasi, isolasi data, isolasi config WhatsApp).
+- Test: `tests/integration/test_tenant_isolation.py` (2 passed) mencakup isolasi penuh dua owner; sisanya hanya 3 kegagalan lama yang sudah gagal sebelum fase ini.
+
+## Previous Milestone
+
 - **Milestone:** Phase 15: UI Redesign — Libadwaita / GNOME GTK4 Design System
 - **Status:** Completed
 - **Analysis:** [`docs/development/PHASE15_ANALYSIS.md`](PHASE15_ANALYSIS.md)

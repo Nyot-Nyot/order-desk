@@ -2,6 +2,21 @@
 
 ## Current Milestone
 
+- **Milestone:** Phase 18: Kemampuan AI Agent — Percakapan End-to-End + Gate Intent
+- **Status:** Completed (18 Dec 2026)
+- **Checklist:** [`docs/development/PHASE18_TASKS.md`](PHASE18_TASKS.md)
+
+### Phase 18 — Completed
+
+- Agent kini memakai LLM asli **Qwen 35B-A3B (`qwen/qwen4-35b-a3b`) via NVIDIA NIM** (sebelumnya mock di production); reasoning token dimatikan untuk klasifikasi terstruktur.
+- **Gate intent**: agent hanya membalas pesan dengan intent komersial jelas (pesan/stok/harga/konfirmasi/pengiriman). Chat pribadi, sapaan santai, dan intent low-confidence (<0.5) didiamkan — tidak ada balasan maupun draft.
+- **Chat grup/broadcast tidak pernah dibalas** (filter di bridge + guard defensif di backend).
+- **Siklus penuh**: chat pertama (onboarding pelanggan baru) → pesan barang (draft+penawaran) → konfirmasi → sales order → tanya pengiriman (status faktual) → "barang sudah diterima" (SO `delivered`, ucapan terima kasih, percakapan ditutup, audit).
+- Intent baru `delivery_inquiry`/`delivery_confirmed`; provider OpenAI-compatible generik (`openai_compatible`) supaya gateway lain bisa dicolok via env.
+- Verifikasi: **204 test passed, 0 failed** (3 kegagalan lama ikut terselesaikan oleh keputusan gating baru), ruff/mypy bersih, ter-deploy + smoke live lulus.
+
+## Previous Milestone
+
 - **Milestone:** Phase 17: Multi-tenancy + WhatsApp Self-Setup
 - **Status:** Completed (18 Dec 2026)
 - **Checklist:** [`docs/development/PHASE17_TASKS.md`](PHASE17_TASKS.md)

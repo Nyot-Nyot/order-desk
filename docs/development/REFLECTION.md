@@ -594,3 +594,35 @@ Status: Completed (18 Dec 2026)
 
 ### Follow-up
 - Phase 18: Meta Embedded Signup; RLS per-tenant; pemilihan tenant saat provisioning user.
+
+---
+
+## Milestone: Phase 18 — Kemampuan AI Agent (Gate Intent + Siklus Pengiriman + Qwen via NIM)
+
+Status: Completed (18 Dec 2026)
+
+### Implemented
+- Intent baru `delivery_inquiry` / `delivery_confirmed` di schemas + prompt + mock provider.
+- Gate intent di intake percakapan baru: pre-filter regex -> klasifikasi AI; non_order / confidence < 0.5 = diam total; inquiry = panduan katalog tetap; confirm/cancel tanpa penawaran aktif = informasi; hanya intent pesanan masuk pipeline draft.
+- Guard grup/broadcast/channel di backend (bridge sudah filter di hulu).
+- Siklus pasca-pesanan: status pengiriman faktual (formatter deterministic) + konfirmasi terima barang (SO status `delivered`, percakapan ditutup, audit `order.delivery_confirmed`).
+- Provider `openai_compatible` generik; production memakai NVIDIA NIM `qwen/qwen4-35b-a3b` (keputusan user; Neon AI Gateway ditolak plan-nya).
+
+### Technical Decisions
+- Chat santai/tidak jelas DIDIAMKAN (keputusan produk user 18 Des 2026) — menggantikan perilaku lama "balas sopan" untuk non_order; ini sekaligus menyelesaikan 3 test yang dulu gagal.
+- `chat_template_kwargs.enable_thinking=false` untuk model Qwen/Nemotron: hemat token & latensi untuk klasifikasi JSON terstruktur ( diverifikasi: 36 -> 2 completion tokens).
+- Balasan inquiry/panduan dibuat deterministic (bukan AI) supaya tidak halusin harga/kebijakan toko.
+- Percakapan dengan draft aktif tetap dibalas apa pun isinya (resume workflow) — gate hanya untuk percakapan tanpa konteks pesanan.
+
+### Discoveries
+- Production sebelumnya `AI_PROVIDER=mock` — "AI agent" live selama ini deterministik, bukan LLM.
+- `vercel env rm` butuh konfirmasi `--confirm-name` (CLI baru); env add via pipe stdin bekerja non-interaktif.
+- Response `content` bisa null pada reasoning model bila `max_tokens` habis di reasoning token.
+
+### Problems and Limitations
+- Status pengiriman masih manual (`created`/`delivered`); belum ada integrasi kurir/tracking nyata.
+- Intent gating memakai 1 panggilan klasifikasi AI per kandidat pesan (biaya token kecil, thinking off).
+
+### Follow-up
+- Tracking pengiriman nyata (webhook kurir) bila toko butuh.
+- Evaluasi kualitas jawaban Qwen 35B-A3B dengan eval harness yang ada (phase 8) pada data percakapan nyata.

@@ -188,3 +188,144 @@ def test_whatsapp_config_is_per_tenant(client: TestClient) -> None:
     ]
     assert status_a["phone_number_id"] == "111111"
     assert status_a["cloud_configured"] is True
+
+
+def test_settings_user_management_is_tenant_scoped(
+    client: TestClient, db_session, fake_auth
+) -> None:
+    """User management only covers the caller's own business accounts."""
+    from shared.security.rbac import Role
+    from tests.conftest import seed_user
+
+    seed_user(db_session, fake_auth, email="demo.owner@orderdesk.test", role=Role.OWNER)
+    seed_user(db_session, fake_auth, email="demo.staff@orderdesk.test", role=Role.STAFF)
+    demo_token = fake_auth.sign_in_with_password(
+        "demo.owner@orderdesk.test", "secret123"
+    ).access_token
+
+    new_token, _tenant, _name = _register_owner(
+        client, email="new.owner@settings.test", full_name="New", tenant_name="Toko Baru"
+    )
+
+    # The demo owner still sees every account of the default tenant.
+    demo_emails = {
+        u["email"]
+        for u in client.get("/api/v1/users", headers=_headers(demo_token)).json()["data"]["items"]
+    }
+    assert {"demo.owner@orderdesk.test", "demo.staff@orderdesk.test"} <= demo_emails
+
+    # A brand-new owner sees only their own account — no demo staff.
+    new_emails = {
+        u["email"]
+        for u in client.get("/api/v1/users", headers=_headers(new_token)).json()["data"]["items"]
+    }
+    assert new_emails == {"new.owner@settings.test"}
+
+    # The new owner provisions staff inside their own tenant.
+    created = client.post(
+        "/api/v1/users",
+        headers=_headers(new_token),
+        json={
+            "email": "staff.toko.baru@orderdesk.test",
+            "password": "rahasia123",
+            "full_name": "Staff Baru",
+            "role": "staff",
+        },
+    )
+    assert created.status_code == 200, created.text
+    staff_id = created.json()["data"]["user"]["id"]
+
+    demo_emails_after = {
+        u["email"]
+        for u in client.get("/api/v1/users", headers=_headers(demo_token)).json()["data"]["items"]
+    }
+    assert "staff.toko.baru@orderdesk.test" not in demo_emails_after
+    new_emails_after = {
+        u["email"]
+        for u in client.get("/api/v1/users", headers=_headers(new_token)).json()["data"]["items"]
+    }
+    assert "demo.staff@orderdesk.test" not in new_emails_after
+    assert "staff.toko.baru@orderdesk.test" in new_emails_after
+
+    # Cross-tenant role changes are hidden (404), both directions.
+    forbidden = client.patch(
+        f"/api/v1/users/{staff_id}/role",
+        headers=_headers(demo_token),
+        json={"role": "manager"},
+    )
+    assert forbidden.status_code == 404
+    allowed = client.patch(
+        f"/api/v1/users/{staff_id}/role",
+        headers=_headers(new_token),
+        json={"role": "manager"},
+    )
+    assert allowed.status_code == 200, allowed.text
+
+
+def test_policies_and_wa_settings_do_not_leak_to_new_tenants(
+    client: TestClient, db_session, fake_auth
+) -> None:
+    """Automation policies and the demo WhatsApp bridge stay with the default tenant."""
+    from shared.security.rbac import Role
+    from tests.conftest import seed_user
+
+    seed_user(db_session, fake_auth, email="demo.wa@orderdesk.test", role=Role.OWNER)
+    demo_token = fake_auth.sign_in_with_password("demo.wa@orderdesk.test", "secret123").access_token
+    new_token, _tenant, _name = _register_owner(
+        client, email="new.wa@orderdesk.test", full_name="New", tenant_name="Toko WA Baru"
+    )
+
+    # Demo owner configures a web bridge for their store.
+    put_demo = client.put(
+        "/api/v1/dashboard/whatsapp-live",
+        headers=_headers(demo_token),
+        json={
+            "whatsapp_mode": "web_bridge",
+            "bridge_url": "https://bridge.example.com",
+            "bridge_secret": "rahasia-bridge",
+        },
+    )
+    assert put_demo.status_code == 200, put_demo.text
+
+    status_demo = client.get(
+        "/api/v1/dashboard/whatsapp-live", headers=_headers(demo_token)
+    ).json()["data"]
+    assert status_demo["whatsapp_mode"] == "web_bridge"
+    assert status_demo["bridge_url"] == "https://bridge.example.com"
+
+    # Demo owner saves an automation policy.
+    put_policy = client.put(
+        "/api/v1/settings/policies/booth_welcome",
+        headers=_headers(demo_token),
+        json={"policy_value": {"enabled": True}, "description": "Demo policy"},
+    )
+    assert put_policy.status_code == 200, put_policy.text
+    demo_policies = client.get("/api/v1/settings/policies", headers=_headers(demo_token)).json()[
+        "data"
+    ]["items"]
+    assert any(p["policy_key"] == "booth_welcome" for p in demo_policies)
+
+    # New tenant: no policies, no demo bridge, no demo secrets.
+    new_policies = client.get("/api/v1/settings/policies", headers=_headers(new_token)).json()[
+        "data"
+    ]["items"]
+    assert new_policies == []
+
+    status_new = client.get("/api/v1/dashboard/whatsapp-live", headers=_headers(new_token)).json()[
+        "data"
+    ]
+    assert status_new["whatsapp_mode"] != "web_bridge"
+    assert status_new["bridge_url"] is None
+    assert status_new["has_bridge_secret"] is False
+
+    # A policy saved by the new tenant is invisible to the demo owner.
+    put_new_policy = client.put(
+        "/api/v1/settings/policies/toko_barujam",
+        headers=_headers(new_token),
+        json={"policy_value": {"enabled": False}, "description": "Policy toko baru"},
+    )
+    assert put_new_policy.status_code == 200, put_new_policy.text
+    demo_policies_after = client.get(
+        "/api/v1/settings/policies", headers=_headers(demo_token)
+    ).json()["data"]["items"]
+    assert all(p["policy_key"] != "toko_barujam" for p in demo_policies_after)

@@ -350,6 +350,15 @@ def format_ambiguous_order_nudge_message() -> str:
     )
 
 
+def format_clarification_retry_message() -> str:
+    """Reply when a clarification answer still lacks complete item details."""
+    return (
+        "Terima kasih. Mohon lengkapi detail pesanan dalam satu pesan: "
+        "nama produk, jumlah, dan satuannya. "
+        "Contoh: beras premium 5 kg 2 karung."
+    )
+
+
 def format_onboarding_followup_message() -> str:
     """Follow-up prompt when a visitor keeps ordering without giving a store name."""
     return (

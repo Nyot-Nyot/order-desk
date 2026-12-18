@@ -29,6 +29,7 @@ from modules.messaging.application.store_questions import StoreQuestionService
 from modules.messaging.domain.customer_formatter import (
     format_ambiguous_order_nudge_message,
     format_approval_pending_message,
+    format_clarification_retry_message,
     format_delivery_confirmed_message,
     format_delivery_status_message,
     format_inquiry_guidance_message,
@@ -1063,11 +1064,24 @@ class MessageIntakeService:
                 )
 
         if task.workflow_state == WorkflowState.WAITING_FOR_CUSTOMER.value:
-            resumed = self._workflows.handle_customer_reply(
-                str(task.id),
-                message=text,
-                idempotency_key=f"wa-msg:{external_id}",
-            )
+            try:
+                resumed = self._workflows.handle_customer_reply(
+                    str(task.id),
+                    message=text,
+                    idempotency_key=f"wa-msg:{external_id}",
+                )
+            except ConflictError as exc:
+                if exc.code != "CLARIFICATION_UNRESOLVED":
+                    raise
+                # An incomplete clarification answer (e.g. missing unit) must
+                # not surface as a webhook 409 / silent drop: ask again politely.
+                self._send_agent_reply(
+                    conv=conv,
+                    recipient=sender,
+                    text=format_clarification_retry_message(),
+                    order_task_id=task.id,
+                )
+                return str(task.id)
             if resumed.task.workflow_state == WorkflowState.QUOTATION_READY.value:
                 self._issue_and_send_quotation(
                     conv=conv,

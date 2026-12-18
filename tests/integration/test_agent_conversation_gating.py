@@ -7,7 +7,13 @@ from uuid import uuid4
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from modules.agent.domain.schemas import AgentContext, IntentClassificationOutput, MessageIntent
+from modules.agent.domain.schemas import (
+    AgentContext,
+    ExtractedOrderItem,
+    IntentClassificationOutput,
+    MessageIntent,
+    OrderExtractionOutput,
+)
 from modules.agent.infrastructure.mock_provider import DeterministicMockAIProvider
 from modules.conversations.infrastructure.models import ConversationModel
 from modules.customers.infrastructure.models import CustomerModel
@@ -279,6 +285,56 @@ def test_unknown_store_question_says_not_in_catalog(db_session: Session) -> None
     reply = str(wa.store.sent_messages[0]["text"])
     assert "belum tersedia di katalog" in reply
     assert _order_task_count(db_session) == 0
+
+
+def test_incomplete_clarification_reply_gets_retry_prompt_not_409(db_session: Session) -> None:
+    """An unfinished clarification answer (missing unit) gets a polite retry, not HTTP 409."""
+    from modules.orders.application.services import OrderDraftService
+
+    customer = _seed_catalog_and_customer(db_session)
+    orders = OrderDraftService(db_session)
+    task = orders.create_pending_clarification_draft(
+        customer_identifier=customer.customer_code,
+        unclear_items=[{"mentioned_name": "beras", "quantity": None, "unit": None}],
+        issues=["Mohon informasikan jumlah dan satuan produk."],
+    )
+    conv = ConversationModel(
+        customer_id=customer.id,
+        channel="whatsapp",
+        external_thread_id="+6281234567890",
+        status="waiting_customer",
+    )
+    db_session.add(conv)
+    db_session.flush()
+    task.conversation_id = conv.id
+    db_session.commit()
+
+    class _IncompleteExtractionProvider(DeterministicMockAIProvider):
+        def extract_order(self, message: str, context: AgentContext) -> OrderExtractionOutput:
+            return OrderExtractionOutput(
+                intent=MessageIntent.CLARIFICATION_REPLY,
+                items=[
+                    ExtractedOrderItem(mentioned_name="beras premium", quantity=None, unit=None)
+                ],
+            )
+
+    wa = MockWhatsAppGateway()
+    intake = MessageIntakeService(
+        db_session, whatsapp=wa, ai_provider=_IncompleteExtractionProvider()
+    )
+    intake.process_webhook(
+        _wa_payload(
+            sender="6281234567890",
+            message_id=f"wamid-inc-{uuid4().hex[:6]}",
+            text="Beras premium 5 kg, 2",
+        )
+    )
+
+    assert len(wa.store.sent_messages) == 1
+    reply = str(wa.store.sent_messages[0]["text"])
+    assert "lengkapi detail pesanan" in reply.lower()
+    db_session.refresh(task)
+    assert task.workflow_state == "waiting_for_customer"
 
 
 def test_onboarding_accepts_store_name_plus_order_in_one_reply(db_session: Session) -> None:

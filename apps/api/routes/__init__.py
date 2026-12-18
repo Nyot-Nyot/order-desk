@@ -10,6 +10,7 @@ from modules.conversations.api.routes import router as conversations_router
 from modules.customers.api.routes import router as customers_router
 from modules.dashboard.api.routes import router as dashboard_router
 from modules.integrations.meta.api.routes import router as meta_router
+from modules.inventory.api.routes import router as inventory_router
 from modules.messaging.api.routes import router as webhooks_router
 from modules.orders.api.routes import router as orders_router
 from modules.products.api.routes import router as products_router
@@ -22,6 +23,7 @@ api_v1_router = APIRouter()
 api_v1_router.include_router(auth_router)
 api_v1_router.include_router(customers_router)
 api_v1_router.include_router(products_router)
+api_v1_router.include_router(inventory_router)
 api_v1_router.include_router(agent_router)
 api_v1_router.include_router(orders_router)
 api_v1_router.include_router(quotations_router)

@@ -2,10 +2,13 @@
 
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from modules.inventory.infrastructure.models import InventoryRecordModel
+from modules.products.infrastructure.models import ProductModel
+from modules.tenants.application.services import tenant_id_filter
+from modules.tenants.infrastructure.models import TenantModel
 
 
 class InventoryRepository:
@@ -13,6 +16,29 @@ class InventoryRepository:
 
     def __init__(self, db: Session) -> None:
         self._db = db
+
+    def list_products_with_records(
+        self,
+        *,
+        warehouse_id: str = "MAIN",
+        tenant: TenantModel | None = None,
+    ) -> list[tuple[ProductModel, InventoryRecordModel | None]]:
+        """List catalog products outer-joined with their stock record for a warehouse."""
+        stmt = (
+            select(ProductModel, InventoryRecordModel)
+            .outerjoin(
+                InventoryRecordModel,
+                and_(
+                    InventoryRecordModel.product_id == ProductModel.id,
+                    InventoryRecordModel.warehouse_id == warehouse_id,
+                ),
+            )
+            .order_by(ProductModel.sku.asc())
+        )
+        if tenant is not None:
+            stmt = stmt.where(tenant_id_filter(ProductModel.tenant_id, tenant))
+        rows = self._db.execute(stmt).all()
+        return [(row[0], row[1]) for row in rows]
 
     def get_record(
         self, *, product_id: UUID, warehouse_id: str = "MAIN"

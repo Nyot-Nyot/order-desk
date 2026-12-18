@@ -14,6 +14,15 @@ class InventoryCheckStatus(StrEnum):
     SOURCE_UNAVAILABLE = "source_unavailable"
 
 
+class InventoryStockStatus(StrEnum):
+    """Admin-facing stock status for a catalog product snapshot."""
+
+    AVAILABLE = "available"
+    OUT_OF_STOCK = "out_of_stock"
+    STALE = "stale"
+    UNRECORDED = "unrecorded"
+
+
 def is_inventory_fresh(
     *,
     recorded_at: datetime,

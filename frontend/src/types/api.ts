@@ -507,3 +507,17 @@ export interface QuickRegisterCustomerRequest {
   delivery_address?: string | null;
   reprocess_last_order?: boolean;
 }
+
+export interface MetaSignupConfig {
+  enabled: boolean;
+  app_id: string | null;
+  config_id: string | null;
+  graph_api_version: string;
+}
+
+export interface EmbeddedSignupOut {
+  phone_number_id: string;
+  display_phone_number: string | null;
+  waba_id: string;
+  waba_name: string | null;
+}

@@ -9,6 +9,7 @@ from modules.auth.api.routes import router as auth_router
 from modules.conversations.api.routes import router as conversations_router
 from modules.customers.api.routes import router as customers_router
 from modules.dashboard.api.routes import router as dashboard_router
+from modules.integrations.meta.api.routes import router as meta_router
 from modules.messaging.api.routes import router as webhooks_router
 from modules.orders.api.routes import router as orders_router
 from modules.products.api.routes import router as products_router
@@ -31,4 +32,5 @@ api_v1_router.include_router(settings_router)
 api_v1_router.include_router(users_router)
 api_v1_router.include_router(conversations_router)
 api_v1_router.include_router(dashboard_router)
+api_v1_router.include_router(meta_router)
 api_v1_router.include_router(webhooks_router)

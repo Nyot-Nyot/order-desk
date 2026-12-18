@@ -15,8 +15,10 @@ import type {
   CustomerRecord,
   DashboardSummary,
   DemoResetOut,
+  EmbeddedSignupOut,
   ExceptionItem,
   LoginResponse,
+  MetaSignupConfig,
   OrderTask,
   PaginatedData,
   ProductImportResult,
@@ -528,5 +530,15 @@ export const api = {
       method: "POST",
       token,
       body: {},
+    }),
+
+  getMetaSignupConfig: (token: string) =>
+    request<MetaSignupConfig>("/integrations/whatsapp/meta/config", { token }),
+
+  completeEmbeddedSignup: (token: string, code: string, wabaId?: string | null) =>
+    request<EmbeddedSignupOut>("/integrations/whatsapp/meta/embedded-signup", {
+      method: "POST",
+      token,
+      body: { code, waba_id: wabaId ?? null },
     }),
 };

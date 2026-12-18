@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Link2, QrCode, RefreshCw, Smartphone, Unplug } from "lucide-react";
+import { BadgeCheck, CheckCircle2, Link2, Loader2, QrCode, RefreshCw, Smartphone, Unplug } from "lucide-react";
 import { API_BASE_URL, api, ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { requestEmbeddedSignup } from "@/lib/metaSdk";
 import { hasPermission } from "@/lib/rbac";
-import type { WhatsAppLiveOut } from "@/types/api";
+import type { MetaSignupConfig, WhatsAppLiveOut } from "@/types/api";
 
 export function WhatsAppLivePanel({
   compact = false,
@@ -30,6 +31,8 @@ export function WhatsAppLivePanel({
   const [cloudVerifyInput, setCloudVerifyInput] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [metaConfig, setMetaConfig] = useState<MetaSignupConfig | null>(null);
+  const [metaBusy, setMetaBusy] = useState(false);
 
   const loadLive = useCallback(
     async (silent = false) => {
@@ -65,6 +68,22 @@ export function WhatsAppLivePanel({
   useEffect(() => {
     void loadLive(false);
   }, [loadLive]);
+
+  useEffect(() => {
+    if (!token || !canManage) return;
+    let cancelled = false;
+    void api
+      .getMetaSignupConfig(token)
+      .then((cfg) => {
+        if (!cancelled) setMetaConfig(cfg);
+      })
+      .catch(() => {
+        if (!cancelled) setMetaConfig(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, canManage]);
 
   useEffect(() => {
     if (!live || live.whatsapp_mode !== "web_bridge" || live.connected) return;
@@ -116,6 +135,40 @@ export function WhatsAppLivePanel({
       setError(err instanceof ApiClientError ? err.message : "Gagal menyimpan konfigurasi bridge.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleMetaSignup = async () => {
+    if (!token || !metaConfig?.enabled || !metaConfig.app_id || !metaConfig.config_id) return;
+    setMetaBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const signup = await requestEmbeddedSignup({
+        appId: metaConfig.app_id,
+        configId: metaConfig.config_id,
+      });
+      const result = await api.completeEmbeddedSignup(token, signup.code, signup.wabaId);
+      await loadLive(true);
+      setNotice(
+        `WhatsApp resmi terhubung: ${result.display_phone_number || result.phone_number_id}` +
+          (result.waba_name ? ` (${result.waba_name})` : "") +
+          ". Pelanggan bisa pesan langsung ke nomor bisnis Anda.",
+      );
+    } catch (err) {
+      if (err instanceof Error && /dibatalkan/.test(err.message)) {
+        // Owner closed the dialog — not an error worth surfacing as failure.
+      } else {
+        setError(
+          err instanceof ApiClientError
+            ? err.message
+            : err instanceof Error
+              ? err.message
+              : "Gagal menyelesaikan pendaftaran WhatsApp resmi.",
+        );
+      }
+    } finally {
+      setMetaBusy(false);
     }
   };
 
@@ -196,7 +249,41 @@ export function WhatsAppLivePanel({
         </button>
       </div>
 
-      {live?.whatsapp_mode === "mock" && (
+      {metaConfig?.enabled && (
+        <div className="space-y-2 rounded-sm border border-divider bg-content1 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-1 text-[11px] font-semibold text-foreground">
+                <BadgeCheck className="h-3.5 w-3.5 text-primary" />
+                <span>WhatsApp Resmi (Meta Cloud API)</span>
+              </div>
+              <p className="text-[11px] text-default-500">
+                {live?.whatsapp_mode === "cloud" && live.cloud_configured
+                  ? `Nomor resmi aktif: ${live.connected_phone || live.phone_number_id || ""}`.trim()
+                  : "Hubungkan nomor WhatsApp bisnis Anda lewat alur resmi Meta — tanpa script, tanpa tunnel."}
+              </p>
+            </div>
+            {live?.whatsapp_mode === "cloud" && live.cloud_configured ? (
+              <span className="inline-flex items-center gap-1 rounded-xs border border-success bg-success-50 px-1.5 py-0.5 text-[10px] font-semibold text-success-700">
+                <CheckCircle2 className="h-3 w-3" />
+                Terhubung
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="focus-ring inline-flex items-center gap-1 rounded-sm border border-primary bg-primary px-2.5 py-1.5 text-[11px] font-semibold text-primary-foreground hover:bg-primary-800 transition-colors disabled:opacity-60"
+                onClick={() => void handleMetaSignup()}
+                disabled={metaBusy}
+              >
+                {metaBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Smartphone className="h-3.5 w-3.5" />}
+                {metaBusy ? "Memproses…" : "Hubungkan WhatsApp Resmi"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {live?.whatsapp_mode === "mock" && !metaConfig?.enabled && (
         <div className="callout callout-warning">
           <div className="callout-icon">
             <Smartphone className="h-3.5 w-3.5 text-warning-700" />

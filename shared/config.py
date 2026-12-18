@@ -89,6 +89,13 @@ class Settings(BaseSettings):
     whatsapp_bridge_secret: str = ""
     whatsapp_bridge_timeout_seconds: float = 20.0
 
+    # Meta Embedded Signup (official WhatsApp Cloud API onboarding, Phase 19)
+    meta_app_id: str = ""
+    meta_app_secret: str = ""
+    meta_embedded_signup_config_id: str = ""
+    meta_graph_api_version: str = "v21.0"
+    meta_graph_api_base_url: str = "https://graph.facebook.com"
+
     # AI Provider
     ai_provider: str = "mock"
     ai_api_key: str = ""
@@ -128,6 +135,15 @@ class Settings(BaseSettings):
     def whatsapp_uses_web_bridge(self) -> bool:
         """Whether the zero-cost WhatsApp Web bridge is the active transport."""
         return self.whatsapp_mode.strip().lower() in ("web_bridge", "web-bridge", "bridge")
+
+    @property
+    def meta_embedded_signup_enabled(self) -> bool:
+        """Whether Meta Embedded Signup is fully configured for this deployment."""
+        return bool(
+            self.meta_app_id.strip()
+            and self.meta_app_secret.strip()
+            and self.meta_embedded_signup_config_id.strip()
+        )
 
 
 @lru_cache

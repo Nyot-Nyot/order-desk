@@ -17,7 +17,10 @@ from modules.agent.domain.schemas import (
 from modules.audit.application.services import AuditService
 from modules.audit.domain.enums import ActorType
 from modules.customers.application.services import CustomerService
-from modules.messaging.domain.customer_formatter import format_customer_clarification_issues
+from modules.messaging.domain.customer_formatter import (
+    format_customer_clarification_issues,
+    format_resume_review_message,
+)
 from modules.orders.application.services import OrderDraftService, OrderItemInput
 from modules.orders.domain.rules import ValidationStatus, WorkflowState
 from modules.orders.infrastructure.models import OrderTaskModel
@@ -376,6 +379,11 @@ class WorkflowService:
                     payload={"order_task_id": str(updated_task.id)},
                 )
             )
+        else:
+            # Terminal customer-facing states (e.g. human_required from a stale
+            # inventory snapshot, blocked, failed) must never end in silence:
+            # tell the customer the order is under review instead.
+            reply_text = format_resume_review_message()
 
         self._db.commit()
         return WorkflowResumeResult(

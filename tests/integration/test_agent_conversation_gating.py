@@ -271,6 +271,44 @@ def test_onboarding_still_rejects_order_only_replies(db_session: Session) -> Non
     assert "Nama Toko" in second
 
 
+def test_resume_landing_on_human_review_still_replies(db_session: Session) -> None:
+    """A clarification reply that re-validates into human review must not end in silence.
+
+    Production case (18 Dec 2026): the demo inventory snapshot was older than
+    the freshness threshold, so the customer's reply moved the order to
+    human_required and the intake sent nothing back.
+    """
+    from datetime import UTC, datetime, timedelta
+
+    from modules.inventory.infrastructure.models import InventoryRecordModel
+    from modules.orders.application.services import OrderDraftService
+    from modules.workflows.application.services import WorkflowService
+
+    _seed_catalog_and_customer(db_session)
+    for rec in db_session.query(InventoryRecordModel).all():
+        rec.recorded_at = datetime.now(UTC) - timedelta(days=3)
+    db_session.commit()
+
+    orders = OrderDraftService(db_session)
+    task = orders.create_pending_clarification_draft(
+        customer_identifier="CUST-GATE-001",
+        unclear_items=[{"mentioned_name": "beras", "quantity": None, "unit": None}],
+        issues=["Mohon informasikan jumlah dan satuan produk."],
+    )
+    db_session.commit()
+
+    wf = WorkflowService(db_session, ai_provider=DeterministicMockAIProvider(), orders=orders)
+    result = wf.handle_customer_reply(
+        str(task.id),
+        message="pesan beras premium 25kg 2 karung",
+        idempotency_key="test-resume-human-review",
+    )
+
+    assert result.task.workflow_state == "human_required"
+    assert result.reply_text is not None
+    assert "ditinjau" in result.reply_text
+
+
 def test_delivery_lifecycle_inquiry_and_receipt(db_session: Session) -> None:
     """After a sales order the agent answers delivery questions and records receipt."""
     _seed_catalog_and_customer(db_session)

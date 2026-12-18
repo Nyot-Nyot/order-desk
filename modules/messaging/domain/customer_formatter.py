@@ -326,6 +326,20 @@ def format_no_active_quotation_message() -> str:
     )
 
 
+def format_resume_review_message() -> str:
+    """Reply when a customer's clarification re-validates into a non-customer state.
+
+    Happens e.g. when the inventory snapshot is too stale to confirm stock: the
+    order moves to human review, and the customer must still hear what happens
+    next instead of being left in silence.
+    """
+    return (
+        "Terima kasih atas konfirmasinya. Pesanan Anda saat ini sedang ditinjau "
+        "oleh tim kami karena data stok perlu diverifikasi ulang. "
+        "Kami akan segera mengabari hasilnya — mohon menunggu sebentar ya."
+    )
+
+
 def format_onboarding_followup_message() -> str:
     """Follow-up prompt when a visitor keeps ordering without giving a store name."""
     return (

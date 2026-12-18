@@ -1,5 +1,6 @@
 import type {
   ActivityItem,
+  AdjustInventoryStockRequest,
   ApiResponse,
   ApprovalItem,
   AutomationPolicyOut,
@@ -17,6 +18,9 @@ import type {
   DemoResetOut,
   EmbeddedSignupOut,
   ExceptionItem,
+  InventoryItem,
+  InventoryListResponse,
+  InventoryStockStatus,
   LoginResponse,
   MetaSignupConfig,
   OrderTask,
@@ -29,6 +33,7 @@ import type {
   RegisterRequest,
   Role,
   SalesOrder,
+  SetInventoryStockRequest,
   SimulateDemoMessageOut,
   SimulateDemoMessageRequest,
   SyncUserAuthResponse,
@@ -445,6 +450,54 @@ export const api = {
       `/products/${productId}`,
       { method: "PATCH", token, body },
     ),
+
+  listInventory: (
+    token: string,
+    params: {
+      search?: string;
+      status?: InventoryStockStatus | "";
+      warehouse_id?: string;
+      limit?: number;
+      offset?: number;
+    } = {},
+  ) => {
+    const qs = new URLSearchParams();
+    if (params.search) qs.set("search", params.search);
+    if (params.status) qs.set("status", params.status);
+    if (params.warehouse_id) qs.set("warehouse_id", params.warehouse_id);
+    qs.set("limit", String(params.limit ?? 50));
+    qs.set("offset", String(params.offset ?? 0));
+    return request<InventoryListResponse>(`/inventory?${qs.toString()}`, { token });
+  },
+
+  getInventoryItem: (token: string, productIdentifier: string, warehouseId?: string) => {
+    const qs = warehouseId ? `?warehouse_id=${encodeURIComponent(warehouseId)}` : "";
+    return request<InventoryItem>(`/inventory/${encodeURIComponent(productIdentifier)}${qs}`, {
+      token,
+    });
+  },
+
+  setInventoryStock: (
+    token: string,
+    productIdentifier: string,
+    body: SetInventoryStockRequest,
+  ) =>
+    request<InventoryItem>(`/inventory/${encodeURIComponent(productIdentifier)}`, {
+      method: "PUT",
+      token,
+      body,
+    }),
+
+  adjustInventoryStock: (
+    token: string,
+    productIdentifier: string,
+    body: AdjustInventoryStockRequest,
+  ) =>
+    request<InventoryItem>(`/inventory/${encodeURIComponent(productIdentifier)}/adjust`, {
+      method: "POST",
+      token,
+      body,
+    }),
 
   listAuditLogs: (
     token: string,

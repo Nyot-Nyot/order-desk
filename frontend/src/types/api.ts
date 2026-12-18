@@ -430,6 +430,52 @@ export interface UpdateProductRequest {
   status?: string;
 }
 
+export type InventoryStockStatus = "available" | "out_of_stock" | "stale" | "unrecorded";
+
+export interface InventoryItem {
+  product_id: string;
+  sku: string;
+  product_name: string;
+  product_status: string;
+  base_unit: string;
+  selling_unit: string;
+  warehouse_id: string;
+  has_inventory_record: boolean;
+  available_quantity: string | null;
+  reserved_quantity: string | null;
+  sellable_quantity: string | null;
+  unit: string | null;
+  recorded_at: string | null;
+  is_fresh: boolean;
+  stock_status: InventoryStockStatus;
+}
+
+export interface InventorySummary {
+  total_products: number;
+  available_count: number;
+  out_of_stock_count: number;
+  stale_count: number;
+  unrecorded_count: number;
+}
+
+export interface InventoryListResponse {
+  items: InventoryItem[];
+  meta: PaginatedMeta;
+  summary: InventorySummary;
+}
+
+export interface SetInventoryStockRequest {
+  available_quantity: number;
+  unit?: string | null;
+  warehouse_id?: string;
+}
+
+export interface AdjustInventoryStockRequest {
+  delta: number;
+  unit?: string | null;
+  warehouse_id?: string;
+}
+
 export interface OrderItemInput {
   product_query: string;
   sku?: string | null;

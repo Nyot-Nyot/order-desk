@@ -30,6 +30,10 @@ test("formatHumanStatus maps technical enums to friendly Indonesian labels", () 
   assert.equal(formatHumanStatus("human_takeover"), "Ditangani Admin");
   assert.equal(formatHumanStatus("requires_human_review"), "Perlu Verifikasi Toko");
   assert.equal(formatHumanStatus("completed"), "Selesai");
+  assert.equal(formatHumanStatus("available"), "Tersedia");
+  assert.equal(formatHumanStatus("out_of_stock"), "Stok Habis");
+  assert.equal(formatHumanStatus("stale"), "Data Usang");
+  assert.equal(formatHumanStatus("unrecorded"), "Belum Tercatat");
 });
 
 test("hasPermission enforces PRD Section 3 RBAC matrix", () => {

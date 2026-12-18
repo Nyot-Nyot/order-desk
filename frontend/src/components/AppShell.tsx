@@ -7,6 +7,7 @@ import { Drawer, DrawerBody, DrawerContent, Spinner } from "@heroui/react";
 import {
   Activity,
   AlertTriangle,
+  Boxes,
   CheckSquare,
   LayoutDashboard,
   LogOut,
@@ -35,6 +36,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/exceptions", label: "Perlu Perhatian", icon: AlertTriangle, group: "operations" },
   { href: "/customers", label: "Pelanggan", icon: Users, group: "master" },
   { href: "/products", label: "Produk", icon: Package, group: "master" },
+  { href: "/inventory", label: "Stok Barang", icon: Boxes, group: "master" },
   { href: "/activity", label: "Riwayat Aktivitas", icon: Activity, group: "system" },
   { href: "/settings", label: "Pengaturan", icon: Settings, group: "system" },
 ];

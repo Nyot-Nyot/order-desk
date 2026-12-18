@@ -39,6 +39,10 @@ const STATUS_CONFIG: Record<string, { variant: "success" | "warning" | "danger" 
   superseded: { variant: "muted" },
   closed: { variant: "muted" },
   draft: { variant: "muted" },
+  available: { variant: "success" },
+  out_of_stock: { variant: "danger" },
+  stale: { variant: "warning" },
+  unrecorded: { variant: "muted" },
 };
 
 export function StatusBadge({

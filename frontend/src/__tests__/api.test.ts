@@ -164,3 +164,80 @@ test("failed refresh clears the stored session and surfaces the original error",
   assert.equal(store.has(ACCESS_TOKEN_KEY), false);
   assert.equal(store.has(REFRESH_TOKEN_KEY), false);
 });
+
+test("inventory endpoints build stock listing and mutation requests", async () => {
+  installBrowserStub();
+  const calls: Array<{
+    url: string;
+    method?: string;
+    body?: unknown;
+    authorization?: string;
+  }> = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+    const url = String(input);
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    calls.push({
+      url,
+      method: init?.method,
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      authorization: headers.Authorization,
+    });
+    return jsonResponse(200, {
+      success: true,
+      data: {
+        items: [],
+        meta: { total: 0, limit: 200, offset: 0 },
+        summary: {
+          total_products: 0,
+          available_count: 0,
+          out_of_stock_count: 0,
+          stale_count: 0,
+          unrecorded_count: 0,
+        },
+      },
+    });
+  }) as typeof fetch;
+
+  try {
+    const result = await api.listInventory("owner-access", {
+      search: "minyak",
+      status: "stale",
+      limit: 200,
+    });
+    assert.equal(result.meta.total, 0);
+    await api.getInventoryItem("owner-access", "SKU-1", "GUDANG-B");
+    await api.setInventoryStock("owner-access", "SKU-1", {
+      available_quantity: 12,
+      unit: "botol",
+    });
+    await api.adjustInventoryStock("owner-access", "SKU-1", {
+      delta: -2,
+      unit: "botol",
+      warehouse_id: "MAIN",
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  assert.equal(calls.length, 4);
+  assert.ok(calls[0]?.url.includes("/inventory?"));
+  assert.ok(calls[0]?.url.includes("search=minyak"));
+  assert.ok(calls[0]?.url.includes("status=stale"));
+  assert.ok(calls[0]?.url.includes("limit=200"));
+  assert.equal(calls[0]?.authorization, "Bearer owner-access");
+
+  assert.ok(calls[1]?.url.endsWith("/inventory/SKU-1?warehouse_id=GUDANG-B"));
+
+  assert.equal(calls[2]?.method, "PUT");
+  assert.ok(calls[2]?.url.endsWith("/inventory/SKU-1"));
+  assert.deepEqual(calls[2]?.body, { available_quantity: 12, unit: "botol" });
+
+  assert.equal(calls[3]?.method, "POST");
+  assert.ok(calls[3]?.url.endsWith("/inventory/SKU-1/adjust"));
+  assert.deepEqual(calls[3]?.body, {
+    delta: -2,
+    unit: "botol",
+    warehouse_id: "MAIN",
+  });
+});

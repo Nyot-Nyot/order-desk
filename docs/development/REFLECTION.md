@@ -647,3 +647,35 @@ Status: Completed
 ### Verification
 - 221 test passed, ruff + mypy (212 file) bersih; backend production ter-deploy dan /health ok.
 - Laporan thread +6281365572913: nama toko 'apalah' dicegah, produk 'babi panggang' tidak lagi ditanya jumlah.
+
+---
+
+## Milestone: Manajemen Stok Barang + Store Q&A saat Klarifikasi Aktif (18 Dec 2026)
+
+Status: Completed
+
+### Implemented
+- API stok tenant-scoped `/api/v1/inventory`: `GET /inventory` (ringkasan seluruh katalog tenant + daftar produk dengan status stok), `GET /inventory/{product_id}`, `PUT /inventory/{product_id}` (set jumlah/opname), `POST /inventory/{product_id}/adjust` (penyesuaian +/− dengan konversi satuan).
+- Status stok baru `InventoryStockStatus`: `available`, `out_of_stock`, `stale`, `unrecorded`; stok tidak diketahui tidak pernah dianggap tersedia.
+- Validasi: `available` tidak boleh di bawah `reserved` (`INVENTORY_BELOW_RESERVED`); perubahan satuan ditolak saat `reserved > 0` (`INVENTORY_UNIT_LOCKED`); adjust negatif pada catatan yang belum ada ditolak (`INVENTORY_RECORD_MISSING`); audit `inventory.stock_updated` dan `inventory.stock_adjusted`; baca wajib autentikasi, tulis wajib `MANAGE_PRODUCTS` (Owner/Manager).
+- Dashboard `/inventory` ("Stok Barang" di Data Toko): kartu ringkasan dapat diklik untuk filter status, pencarian + filter status, tabel stok, modal dua mode (Set Jumlah / Sesuaikan +/−), staff hanya bisa membaca.
+- Store Q&A saat draft pesanan aktif: pertanyaan toko (katalog/harga/stok/diskon/kemampuan bot) dijawab grounded sebelum routing active task dan tidak mengubah draft `waiting_for_customer`.
+- Pola katalog diperluas untuk variasi umum Indonesia: "berikan saya list barangnya", "produknya apa aja?", "katalognya", "jual apa aja", "mau lihat produk", "apa saja yang bisa kamu lakukan?".
+- Bridge WhatsApp membersihkan `state.lastError` setelah forward webhook berhasil (sebelumnya error 401 lama menempel di `/health` walau pesan berikutnya sudah masuk).
+
+### Technical Decisions
+- Store Q&A tetap deterministik dan grounded; saat ada active task, jawaban tidak boleh memicu `handle_customer_reply` karena pertanyaan non-pesanan akan berujung `CLARIFICATION_UNRESOLVED` dan template retry generik.
+- Draft pesanan yang menunggu klarifikasi dibiarkan utuh saat pelanggan menanyakan katalog/harga/stok; pesan yang memuat aksi pesan + jumlah/satuan tetap masuk workflow order.
+- Ringkasan stok selalu menghitung seluruh katalog tenant agar kartu ringkasan tidak berubah mengikuti filter pencarian/status.
+
+### Discoveries
+- Root cause thread +6281365572913: draft `ORD-TASK-A84490DC` (produk ambigu "beras") berstatus `waiting_for_customer`; semua pesan berikutnya masuk `_route_to_active_task` sebelum gate Store Q&A. "barang apa aja yang ada sekarang?" dan "berikan saya list produk yang tersedia" diproses `handle_customer_reply` -> tidak ada item lengkap -> `CLARIFICATION_UNRESOLVED` -> dibalas "Mohon lengkapi detail pesanan dalam satu pesan...".
+- `state.lastError` bridge tidak pernah di-reset saat forward sukses sehingga `/health` dan dashboard menampilkan "OrderDesk webhook responded with HTTP 401" basi; pesan masuk terbaru tetap tersimpan.
+
+### Problems and Limitations
+- Bridge yang sedang berjalan di mesin presenter harus di-restart agar perubahan pembersihan `lastError` aktif (tidak dilakukan otomatis dari sesi ini).
+- Pelanggan pada thread lama masih memiliki draft klarifikasi "beras" yang menggantung; balasan katalog baru sudah benar, tetapi draft perlu dilengkapi pelanggan atau ditutup operator.
+
+### Follow-up
+- Pertimbangkan balasan klarifikasi yang menyebut unit spesifik produk agar jawaban seperti "Beras premium 5 kg, 2" bisa langsung diproses tanpa retry.
+- Pastikan dashboard WhatsApp Langsung menampilkan status error yang sudah bersih setelah restart bridge.
